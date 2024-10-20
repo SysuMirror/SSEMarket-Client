@@ -1,8 +1,5 @@
 <template>
-  <router-link
-    class="post"
-    :to="'/postdetail/' + postData.PostID"
-  >
+  <div class="postDetail">
     <basic-card
       :card-data="postData"
       :like-handler="like"
@@ -25,13 +22,13 @@
         />
       </template>
     </basic-card>
-  </router-link>
+  </div>
 </template>
 <script setup>
 import { ref, inject, onMounted } from 'vue';
 
 import { showMsg } from '@/components/MessageBox';
-import BasicCard from './card/BasicCard.vue';
+import BasicCard from './BasicCard.vue';
 import MarkdownEditor from '../MarkdownEditor.vue';
 
 import { savePost, likePost } from '@/api/SaveAndLike.js/SaveAndLike';
@@ -42,31 +39,35 @@ const props = defineProps({
 		type: Object,
 		required: true,
 	},
-    commentHandler:{
-        type:Function,
-        required:true
-    }
+	commentHandler: {
+		type: Function,
+		required: true,
+	},
 });
 // 不能直接修改props，所以要用ref包装
 const postData = ref(props.post);
 
-const commentButtonIsShow = ref(false)
-const commentContent = ref('')
+const commentButtonIsShow = ref(false);
+const commentContent = ref('');
 
 const userInfo = inject('userInfo');
 
 /**
  * @description 发送评论
  */
- const sendCommentFunc = async () => {
+const sendCommentFunc = async () => {
 	const res = await sendComment(
 		commentContent.value,
 		Number(postData.value.PostID),
 		userInfo.value.phone
 	);
-    if(!res){
-        return;
-    }
+	if (res) {
+		commentContent.value = '';
+		commentButtonIsShow.value = false;
+		return true;
+	} else {
+		return false;
+	}
 };
 
 /**
@@ -95,7 +96,5 @@ const like = async () => {
 	await likePost();
 };
 
-onMounted(() => {
-
-});
+onMounted(() => {});
 </script>
