@@ -30,12 +30,16 @@
   </div>
 </template>
 <script setup>
-import { ref, inject } from 'vue';
+import { ref, inject, onMounted } from 'vue';
 
 import BasicCard from './BasicCard.vue';
 import MarkdownEditor from '../MarkdownEditor.vue';
 
-import { sendPComment,delComment,delCcomment } from '@/api/editPostAndComment/editComment';
+import {
+	sendPComment,
+	delComment,
+	delCcomment,
+} from '@/api/editPostAndComment/editComment';
 import {
 	likePostComment,
 	likeCommentComment,
@@ -63,36 +67,18 @@ const props = defineProps({
 });
 // 不能直接修改props，所以要用ref包装
 // 后端命名真该死啊
-const commentData = (function () {
-	if (props.comment.PcommentID) {
-		return ref({
-			UserName: props.comment.Author,
-			UserAvatar: props.comment.AuthorAvatar,
-			UserIdentity: props.comment.AuthorIdentity,
-			UserScore: props.comment.AuthorScore,
-			IsLiked: props.comment.IsLiked,
-			Like: props.comment.LikeNum,
-			Content: props.comment.Content,
-			PcommentID: props.comment.PcommentID,
-			UserTelephone: props.comment.AuthorTelephone,
-			Comment: props.comment.SubComments.length,
-		});
-	}
-	if (props.comment.ccommentID) {
-		return ref({
-			UserName: props.comment.author,
-			UserAvatar: props.comment.authorAvatar,
-			UserIdentity: props.comment.authorIdentity,
-			UserScore: props.comment.authorScore,
-			IsLiked: props.comment.isLiked,
-			Like: props.comment.likeNum,
-			Content: props.comment.content,
-			PcommentID: props.comment.ccommentID,
-			UserTelephone: props.comment.authorTelephone,
-			userTargetName: props.comment.userTargetName,
-		});
-	}
-})();
+const commentData = ref({
+	UserName: props.comment.Author,
+	UserAvatar: props.comment.AuthorAvatar,
+	UserIdentity: props.comment.AuthorIdentity,
+	UserScore: props.comment.AuthorScore,
+	IsLiked: props.comment.IsLiked,
+	Like: props.comment.LikeNum,
+	Content: props.comment.Content,
+	PcommentID: props.comment.PcommentID,
+	UserTelephone: props.comment.AuthorTelephone,
+	Comment: props.comment.SubComments.length,
+});
 
 const commentButtonIsShow = ref(false);
 const commentContent = ref('');
@@ -102,45 +88,31 @@ const userInfo = inject('userInfo');
 /**
  * @description 发送评论
  */
- const sendCommentFunc = async (phone, id) => {
-    try {
-        let sendingData = {
-            content: await commentContent.value,
-            userTelephone: phone,
-            postID: id,
-        };
+const sendCommentFunc = async (phone, id) => {
+	try {
+		// 等待 props.comment 数据就绪
+		await Promise.resolve();
+		let sendingData = {
+			content: await commentContent.value,
+			userTelephone: phone,
+			postID: id,
+			pcommentID: commentData.value.PcommentID,
+		};
 
-        // 等待 props.comment 数据就绪
-        await Promise.resolve();
-
-        if (props.comment?.userTargetName) {
-            sendingData['userTargetName'] = props.comment.author;
-        }
-
-        if (props.comment?.PcommentID) {
-            sendingData['pcommentID'] = props.comment.PcommentID;
-        } else {
-            sendingData['pcommentID'] = props.pCommentId;
-        }
-
-        if (props.comment?.ccommentID) {
-            sendingData['ccommentID'] = props.comment.ccommentID;
-        }
-
-        const res = await sendPComment(sendingData);
-        if (res) {
-            commentContent.value = '';
-            commentButtonIsShow.value = false;
-            return true;
-        }
-        return false;
-    } catch (error) {
-        console.error('Error in sendCommentFunc:', error);
-        return false;
-    }
+		const res = await sendPComment(sendingData);
+		if (res) {
+			commentContent.value = '';
+			commentButtonIsShow.value = false;
+			return true;
+		}
+		return false;
+	} catch (error) {
+		console.error('Error in sendCommentFunc:', error);
+		return false;
+	}
 };
 
-const deleteFunc = async () =>{
+const deleteFunc = async () => {
 	let id;
 	if (props.comment.hasOwnProperty('ccommentID')) {
 		id = props.comment.ccommentID;
@@ -160,51 +132,54 @@ const deleteFunc = async () =>{
 			return false;
 		}
 	}
-
-}
+};
 
 /**
  * @description 点赞。
  */
 const like = async () => {
 	//后端没有返回数据，不要赋值后再更新
-	if(props.comment.hasOwnProperty('PcommentID')){
-		try{
+	if (props.comment.hasOwnProperty('PcommentID')) {
+		try {
 			const res = await likePostComment(
 				props.comment.IsLiked,
 				props.comment.PcommentID,
 				userInfo.value.phone
-			);	
-			if(res){
+			);
+			if (res) {
 				return true;
-			}else{
+			} else {
 				return false;
 			}
-		}catch(e){
+		} catch (e) {
 			console.error(e);
 			showMsg('失败了:-(');
 			return false;
 		}
 	}
-	if(props.comment.hasOwnProperty('ccommentID')){
-		try{
+	if (props.comment.hasOwnProperty('ccommentID')) {
+		try {
 			const res = await likeCommentComment(
 				commentData.value.IsLiked,
 				props.comment.ccommentID,
 				userInfo.value.phone
 			);
-			if(res){
+			if (res) {
 				return true;
-			}else{
+			} else {
 				return false;
 			}
-		}catch(e){
+		} catch (e) {
 			console.error(e);
 			showMsg('失败了:-(');
 			return false;
 		}
 	}
 };
+
+onMounted(async () => {
+	await Promise.resolve();
+});
 </script>
 <style scoped>
 .commentButton {
@@ -212,7 +187,7 @@ const like = async () => {
 	margin-top: 10px;
 }
 
-.commentButton button{
+.commentButton button {
 	margin-left: 5px;
 	margin-right: 5px;
 }
