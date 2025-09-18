@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { Post } from '@/types/post'
-import { debounceAsync } from '@/utils/debounced'
 import { defineAsyncComponent, ref, useTemplateRef } from 'vue'
 import { sendComment } from '@/api/editPostAndComment/editComment'
-
 import { delPost } from '@/api/editPostAndComment/editPost'
-import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 
+import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import { showMsg } from '@/components/MessageBox'
 
 import { useUserStore } from '@/store/userStore'
+
+import { debounceAsync } from '@/utils/debounced'
 
 import BasicInfo from '../BasicInfo.vue'
 import MarkdownContainer from '../MarkdownContainer.vue'
@@ -76,6 +76,8 @@ async function handler(type: 'comment') {
   root.value?.dispatchEvent(event)
 }
 
+const handleUserActionDebounce = debounceAsync(handleUserAction)
+
 async function handleUserAction(type: 'delete' | 'save') {
   // 后端没有返回数据，不要赋值后再更新
   switch (type) {
@@ -136,7 +138,7 @@ function useCustomEvent(type: 'delete' | 'save' | 'like') {
         :user-name="post.UserName"
         :user-score="post.UserScore"
       />
-      <UserButton :is-saved="post.IsSaved" :is-self="post.UserTelephone === userInfo.phone" @user-action="handleUserAction" />
+      <UserButton :is-saved="post.IsSaved" :is-self="post.UserTelephone === userInfo.phone" @user-action="handleUserActionDebounce" />
     </div>
     <div
       class="card-title"
