@@ -18,14 +18,18 @@ export function debounceAsync<T extends (...args: any[]) => Promise<any>>(fn: T)
   let timeout: ReturnType<typeof setTimeout> | null = null
 
   return async (...args: Parameters<T>): Promise<ReturnType<T>> => {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       if (timeout) {
         clearTimeout(timeout)
       }
 
       timeout = setTimeout(async () => {
-        const result = await fn(...args)
-        resolve(result)
+        try {
+          const result = await fn(...args)
+          resolve(result)
+        } catch (error) {
+          reject(error)
+        }
       }, MIN_CLICK_GAP)
     })
   }
