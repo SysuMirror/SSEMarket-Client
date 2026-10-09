@@ -166,12 +166,12 @@ function isActive(to: string, exact?: boolean) {
   }
 
   &--active {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
+    background: var(--color-tag-bg);
+    color: var(--color-text);
+    font-weight: 700;
 
     .pc-sidebar__icon {
-      color: var(--accent);
+      color: var(--color-text);
     }
   }
 }

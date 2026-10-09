@@ -5,11 +5,12 @@
   min-width: 0;
 }
 
-/* 瀑布流：列等宽、纵向排布；卡片高度天然参差形成错落 */
+/* 瀑布流：列等宽、纵向排布；卡片高度天然参差形成错落。
+   列距对齐主流瀑布流社区的宽松节奏（PC ~24px） */
 .feed-list__columns {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 24px;
 }
 
 .feed-list__col {
@@ -17,7 +18,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 22px;
 }
 
 @media screen and (max-width: 768px) {
