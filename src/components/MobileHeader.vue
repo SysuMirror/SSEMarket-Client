@@ -1,6 +1,14 @@
 <script lang="ts" setup>
+import type { Ref } from 'vue'
 import { Icon } from '@iconify/vue'
+import { useTemplateRef } from 'vue'
 import ModeButton from '@/components/ModeButton.vue'
+import { useHeaderSearch } from '@/composables/useHeaderSearch'
+
+// 只读搜索胶囊：滚动热词照常轮换，点击整颗进搜索页（不在此处输入）。
+// useHeaderSearch 的 inputRef 仅 search() 提交时使用，胶囊场景不会触发，此处收窄复用其热词轮换
+const pill = useTemplateRef<HTMLAnchorElement>('pill')
+const { searchPlaceholder, showRollingPlaceholder } = useHeaderSearch(pill as unknown as Ref<HTMLInputElement | null>)
 </script>
 
 <template>
@@ -8,18 +16,21 @@ import ModeButton from '@/components/ModeButton.vue'
     <!-- 品牌：logo + 站名，点击回首页 -->
     <RouterLink to="/" class="site-header__brand" aria-label="软工集市首页">
       <img src="/favicon-32x32.png" alt="" class="site-header__logo" aria-hidden="true">
-      <span class="site-header__title">软工集市</span>
     </RouterLink>
 
-    <!-- 右侧动作：搜索 / 小秋 / 音乐 / 深色模式 -->
+    <!-- 搜索胶囊：滚动热词 + 放大镜，点击进入搜索页 -->
+    <RouterLink to="/search" ref="pill" class="site-header__search" aria-label="搜索">
+      <Transition name="hot-query-roll" mode="out-in">
+        <span v-if="showRollingPlaceholder" :key="searchPlaceholder" class="site-header__search-hot">
+          {{ searchPlaceholder }}
+        </span>
+        <span v-else class="site-header__search-hot site-header__search-hot--fallback">搜索感兴趣的内容</span>
+      </Transition>
+      <Icon icon="tabler:search" width="17" height="17" class="site-header__search-icon" aria-hidden="true" />
+    </RouterLink>
+
+    <!-- 右侧动作：小秋 / 音乐 / 深色模式 -->
     <nav class="site-header__actions" aria-label="快捷入口">
-      <RouterLink
-        to="/search"
-        class="site-header__action"
-        aria-label="搜索"
-      >
-        <Icon icon="tabler:search" width="22" height="22" aria-hidden="true" />
-      </RouterLink>
       <RouterLink
         to="/smart-xiaoqiu"
         class="site-header__action"
@@ -73,27 +84,64 @@ import ModeButton from '@/components/ModeButton.vue'
   object-fit: contain;
 }
 
-.site-header__title {
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  color: var(--accent);
-  white-space: nowrap;
-}
+/* 搜索胶囊：滚动热词轮换，点击整颗进搜索页 */
+.site-header__search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  margin-left: 4px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  text-decoration: none;
+  transition: background 0.15s ease;
 
-/* 极窄屏隐藏站名，保搜索与动作可用 */
-@media screen and (max-width: 359px) {
-  .site-header__title {
-    display: none;
+  &:active {
+    background: var(--color-hover);
   }
 }
 
-/* 右侧动作区：圆形图标按钮（搜索入口收进图标，点击进搜索页） */
+.site-header__search-hot {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.site-header__search-icon {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+/* 热词上下滚动过渡 */
+.hot-query-roll-enter-active,
+.hot-query-roll-leave-active {
+  transition:
+    opacity 0.24s ease,
+    transform 0.24s ease;
+}
+
+.hot-query-roll-enter-from {
+  opacity: 0;
+  transform: translateY(55%);
+}
+
+.hot-query-roll-leave-to {
+  opacity: 0;
+  transform: translateY(-55%);
+}
+
+/* 右侧动作区：圆形图标按钮 */
 .site-header__actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
   flex-shrink: 0;
 }
 
@@ -112,5 +160,4 @@ import ModeButton from '@/components/ModeButton.vue'
     color: var(--color-text);
   }
 }
-
 </style>
