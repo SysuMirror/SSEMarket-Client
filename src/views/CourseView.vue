@@ -33,7 +33,9 @@ watch(tag, async (newTag) => {
 </script>
 
 <template>
-  <div class="course-page w-full">
+  <!-- 根类名双写：特异性压过 DefaultLayout 的 `.content:not(.content--layout-fill) > *`，
+       否则下方 max-width 会被布局层的 max-width:100% 覆盖（样式注入更晚，同分特异胜出） -->
+  <div class="course-page course-page w-full">
     <header class="course-page__toolbar">
       <h2 class="course-page__title">
         课程专区
@@ -64,9 +66,11 @@ watch(tag, async (newTag) => {
 </template>
 
 <style scoped lang="scss">
-.course-page {
+/* 双写根类把特异性抬到与布局层打平；本页样式注入更晚，同分特异后者胜出。
+   内容列 ~900 居中，与下方瀑布流卡片列同宽 */
+.course-page.course-page {
   width: 100%;
-  max-width: 1480px;
+  max-width: 900px;
   margin: 0 auto;
   box-sizing: border-box;
   color: var(--color-text);
