@@ -3,6 +3,7 @@ import type { Partitions } from '@/store/postStore'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
 import {
+  computed,
   onMounted,
   ref,
   watch,
@@ -24,6 +25,8 @@ const { posts, update, isLoading, hasMore, initialize } = usePostView()
 
 const isDense = ref(false)
 const keyword = ref('')
+const searchInput = ref('')
+const filterOpen = ref(false)
 const timeFrom = ref('')
 const timeTo = ref('')
 const filtering = ref(false)
@@ -31,6 +34,7 @@ const isSmartMode = ref(false)
 const smartLoading = ref(false)
 const smartError = ref('')
 const initialized = ref(false)
+const _initFilterOpen = true
 
 async function runSearch() {
   isSmartMode.value = false
@@ -68,6 +72,23 @@ async function runSmartSearch() {
   }
 }
 
+const hasTimeFilter = computed(() => !!(conditions.timeFrom || conditions.timeTo))
+
+/** 页内搜索胶囊/模式切换的统一入口：同步关键词后按模式检索。
+ *  mode 缺省/误传事件对象时按当前模式处理 */
+function applyInput(mode?: 'normal' | 'smart') {
+  const m = mode === 'smart' || mode === 'normal' ? mode : (isSmartMode.value ? 'smart' : 'normal')
+  const input = searchInput.value.trim()
+  if (input)
+    keyword.value = input
+  if (!keyword.value)
+    return
+  if (m === 'smart')
+    void runSmartSearch()
+  else
+    void runSearch()
+}
+
 function clearTimeFilter() {
   timeFrom.value = ''
   timeTo.value = ''
@@ -86,6 +107,7 @@ async function initializeFromRoute() {
     return showMsg('未知的搜索')
   const sinfo = query.sinfo as string
   keyword.value = sinfo
+  searchInput.value = sinfo
   isDense.value = false
   timeFrom.value = ''
   timeTo.value = ''
@@ -142,94 +164,94 @@ watch(
 <template>
   <div class="search-page">
     <header class="search-page__head">
-      <div class="search-page__head-row">
-        <h2 class="search-page__title">
-          搜索
-        </h2>
-        <!-- 搜索模式切换：频道式胶囊 chips -->
+      <!-- 大搜索胶囊 + 模式切换 -->
+      <div class="search-page__searchrow">
+        <div class="search-page__input-pill">
+          <Icon icon="tabler:search" width="18" height="18" class="search-page__input-icon" aria-hidden="true" />
+          <input
+            v-model="searchInput"
+            class="search-page__input"
+            name="sinfo"
+            placeholder="搜索帖子内容…"
+            autocomplete="off"
+            @keydown.enter="applyInput('normal')"
+          >
+          <button type="button" class="search-page__input-go" aria-label="搜索" @click="applyInput('normal')">
+            <Icon icon="tabler:arrow-right" width="16" height="16" aria-hidden="true" />
+          </button>
+        </div>
         <div class="search-page__mode" role="group" aria-label="搜索模式">
           <button
             type="button"
             class="search-page__mode-btn"
             :class="{ 'search-page__mode-btn--active': !isSmartMode }"
             :aria-pressed="!isSmartMode"
-            @click="runSearch"
+            @click="applyInput('normal')"
           >
-            <Icon icon="tabler:search" width="14" height="14" aria-hidden="true" />
-            普通搜索
+            普通
           </button>
           <button
             type="button"
             class="search-page__mode-btn"
             :class="{ 'search-page__mode-btn--active': isSmartMode }"
             :aria-pressed="isSmartMode"
-            @click="runSmartSearch"
+            @click="applyInput('smart')"
           >
-            <Icon icon="tabler:sparkles" width="14" height="14" aria-hidden="true" />
-            智能搜索
+            智能
           </button>
         </div>
       </div>
-      <p v-if="keyword && !isSmartMode" class="search-page__keyword">
-        关键词：<span>{{ keyword }}</span>
-      </p>
-    </header>
 
-    <section v-if="!isSmartMode" class="search-page__filter" aria-label="发帖时间筛选">
-      <p class="search-page__filter-label">
-        发帖时间范围
-      </p>
-      <div class="search-page__filter-row">
-        <label class="search-page__field">
-          <span class="search-page__field-label">从</span>
-          <AppDatetimePicker v-model="timeFrom" placeholder="开始时间" />
-        </label>
-        <span class="search-page__sep" aria-hidden="true">—</span>
-        <label class="search-page__field">
-          <span class="search-page__field-label">到</span>
-          <AppDatetimePicker v-model="timeTo" placeholder="结束时间" />
-        </label>
-      </div>
-      <div class="search-page__filter-actions">
+      <!-- 筛选行：关键词 + 时间筛选 -->
+      <div class="search-page__filterrow">
+        <p v-if="keyword && !isSmartMode" class="search-page__keyword">
+          关键词：<span>{{ keyword }}</span>
+        </p>
         <button
           type="button"
-          class="search-page__btn search-page__btn--primary"
-          :disabled="filtering"
-          @click="runSearch"
+          class="search-page__filter-chip"
+          :class="{ 'search-page__filter-chip--on': hasTimeFilter }"
+          :aria-expanded="filterOpen"
+          @click="filterOpen = !filterOpen"
         >
-          <Icon icon="tabler:filter" width="16" height="16" aria-hidden="true" />
-          应用筛选
+          <Icon icon="tabler:filter" width="14" height="14" aria-hidden="true" />
+          时间筛选
+          <Icon
+            icon="tabler:chevron-down"
+            width="14"
+            height="14"
+            class="search-page__filter-chev"
+            :class="{ 'search-page__filter-chev--open': filterOpen }"
+            aria-hidden="true"
+          />
+          <span v-if="hasTimeFilter" class="search-page__filter-dot" aria-hidden="true" />
         </button>
         <button
-          v-if="conditions.timeFrom || conditions.timeTo"
+          v-if="hasTimeFilter"
           type="button"
-          class="search-page__btn"
-          :disabled="filtering"
+          class="search-page__filter-chip"
           @click="clearTimeFilter"
         >
           清除时间
         </button>
       </div>
-      <p
-        v-if="conditions.timeFrom || conditions.timeTo"
-        class="search-page__active-hint"
-      >
-        已筛选：
-        <template v-if="conditions.timeFrom">
-          {{ conditions.timeFrom.replace('T', ' ') }}
-        </template>
-        <template v-else>
-          不限
-        </template>
-        至
-        <template v-if="conditions.timeTo">
-          {{ conditions.timeTo.replace('T', ' ') }}
-        </template>
-        <template v-else>
-          不限
-        </template>
-      </p>
-    </section>
+
+      <div v-if="filterOpen" class="search-page__daterow">
+        <AppDatetimePicker v-model="timeFrom" placeholder="开始时间" />
+        <span class="search-page__sep" aria-hidden="true">—</span>
+        <AppDatetimePicker v-model="timeTo" placeholder="结束时间" />
+        <button
+          type="button"
+          class="search-page__apply"
+          :disabled="filtering"
+          @click="applyInput('normal')"
+        >
+          应用筛选
+        </button>
+      </div>
+    </header>
+
+
 
     <p v-if="smartLoading" class="search-page__status">
       智能检索中...
@@ -259,180 +281,210 @@ watch(
 }
 
 .search-page__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  margin-bottom: 10px;
-}
-
-.search-page__head-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
   width: 100%;
+  max-width: 720px;
+  margin: 0 auto 16px;
 }
 
-.search-page__title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--color-text);
-}
-
-/* 搜索模式切换：频道式胶囊 chips（激活浅灰底，克制不用主色） */
-.search-page__mode {
+/* 大搜索胶囊 + 模式切换 */
+.search-page__searchrow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+}
+
+.search-page__input-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+
+  &:focus-within {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+}
+
+.search-page__input-icon {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.search-page__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+}
+
+.search-page__input-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+
+.search-page__mode {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
 }
 
 .search-page__mode-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 6px 14px;
-  font-size: 13px;
-  font-weight: 500;
-  font-family: inherit;
-  color: var(--color-text-secondary);
-  background: transparent;
+  height: 44px;
+  padding: 0 14px;
   border: none;
   border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 13px;
   cursor: pointer;
-  transition:
-    color 0.15s ease,
-    background 0.15s ease;
+  white-space: nowrap;
 
   &:hover {
-    color: var(--color-text);
     background: var(--color-hover);
+    color: var(--color-text);
   }
 
   &--active {
-    color: var(--color-text);
-    background: var(--color-tag-bg);
-    font-weight: 700;
-
-    &:hover {
-      color: var(--color-text);
-      background: var(--color-tag-bg);
-    }
-  }
-}
-
-.search-page__keyword {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 14px;
-  color: var(--color-text-secondary);
-
-  span {
+    background: var(--accent-soft);
     color: var(--accent);
     font-weight: 600;
   }
 }
 
-/* 筛选区：通用内容卡（卡底 + 边框 + 16px 内边距，无阴影） */
-.search-page__filter {
-  margin-bottom: 12px;
-  padding: 16px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+/* 筛选行：关键词 + 时间筛选 chips */
+.search-page__filterrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: 720px;
+  margin: 12px auto 0;
 }
 
-.search-page__filter-label {
-  margin: 0 0 8px;
+.search-page__keyword {
+  margin: 0;
   font-size: 13px;
-  font-weight: 600;
   color: var(--color-text-secondary);
+
+  span {
+    color: var(--color-text);
+    font-weight: 600;
+  }
 }
 
-.search-page__filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.search-page__field {
-  flex: 1 1 140px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.search-page__field-label {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.search-page__sep {
-  flex-shrink: 0;
-  padding-bottom: 8px;
-  color: var(--color-text-muted);
-}
-
-.search-page__filter-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.search-page__btn {
+.search-page__filter-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  margin: 0;
-  padding: 0 16px;
-  border-radius: var(--radius-full);
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
   border: none;
+  border-radius: var(--radius-full);
   background: var(--color-tag-bg);
   color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  font-family: inherit;
+  font-size: 12.5px;
   cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 
   &:hover {
-    background: var(--color-hover);
     color: var(--color-text);
   }
 
-  &--primary {
-    background: var(--accent);
-    color: var(--color-button);
-    font-weight: 600;
-
-    &:hover {
-      background: var(--accent-hover);
-      color: var(--color-button);
-    }
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+  &--on {
+    color: var(--accent);
+    background: var(--accent-soft);
   }
 }
 
-.search-page__active-hint {
-  margin: 10px 0 0;
-  font-size: 12px;
+.search-page__filter-chev {
+  transition: transform 0.15s ease;
+
+  &--open {
+    transform: rotate(180deg);
+  }
+}
+
+.search-page__filter-dot {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-like);
+}
+
+/* 日期筛选行（展开态） */
+.search-page__daterow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: 720px;
+  margin: 10px auto 0;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  background: var(--color-tag-bg);
+
+  :deep(.search-page__sep) {
+    color: var(--color-text-muted);
+  }
+}
+
+.search-page__sep {
   color: var(--color-text-muted);
-  line-height: 1.45;
+}
+
+.search-page__apply {
+  height: 34px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--color-button);
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--accent-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
 }
 
 .search-page__status {
