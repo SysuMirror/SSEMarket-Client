@@ -240,10 +240,11 @@ async function submitComment() {
 </template>
 
 <style scoped lang="scss">
+/* 详情主卡：轻卡片外壳 */
 .rating-detail-card {
   border: none;
-  border-radius: var(--radius-lg, 8px);
-  background: var(--color-card, #fff);
+  border-radius: var(--radius-lg);
+  background: var(--hp-card, var(--color-card));
   box-shadow: var(--color-card-shadow);
   overflow: hidden;
 }
@@ -253,8 +254,8 @@ async function submitComment() {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--hp-border, var(--color-border));
 }
 
 .rd-card__author {
@@ -274,65 +275,79 @@ async function submitComment() {
 
 .rd-card__author-name {
   font-size: 13px;
-  font-weight: 700;
-  color: var(--color-text);
+  font-weight: 600;
+  color: var(--hp-text, var(--color-text));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .rd-card__time {
-  font-size: 11px;
-  color: var(--color-text-secondary);
+  font-size: 12px;
+  color: var(--hp-faint, var(--color-text-muted));
 }
 
 .rd-card__actions {
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
+  gap: 6px;
 }
 
+/* 胶囊操作钮：点赞激活走点缀红，删除走语义红 */
 .rd-card__act {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md, 8px);
-  background: transparent;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--hp-muted, var(--color-text-secondary));
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 
-  &--like-on {
-    color: var(--color-error, #ef4444);
-    border-color: var(--color-error-soft, rgba(239, 68, 68, 0.2));
-    background: var(--color-error-soft, rgba(239, 68, 68, 0.06));
+  &:hover {
+    background: var(--hp-hover, var(--color-hover));
+    color: var(--hp-text, var(--color-text));
+  }
+
+  &--like-on,
+  &--like-on:hover {
+    background: var(--hp-like-soft, var(--color-like-soft));
+    color: var(--hp-like, var(--color-like));
   }
 
   &--danger {
-    color: var(--color-error, #ef4444);
-    border-color: var(--color-error-soft, rgba(239, 68, 68, 0.2));
+    color: var(--hp-danger, var(--color-error));
+
+    &:hover {
+      background: var(--hp-danger-soft, var(--color-error-soft));
+      color: var(--hp-danger, var(--color-error));
+    }
   }
 }
 
+/* 分区入口：主色软底胶囊 */
 .rd-card__zone {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 8px 12px 0;
-  padding: 4px 10px;
+  margin: 10px 14px 0;
+  padding: 3px 10px;
   font-size: 11px;
-  font-weight: 700;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: var(--radius-sm, 4px);
+  font-weight: 600;
+  color: var(--hp-primary, var(--accent));
+  background: var(--hp-primary-soft, var(--accent-soft));
+  border-radius: var(--radius-full);
   text-decoration: none;
   width: fit-content;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 28px);
+  transition: opacity 0.15s ease;
 
   &:hover {
-    text-decoration: underline;
+    opacity: 0.8;
   }
 }
 
@@ -342,21 +357,22 @@ async function submitComment() {
 }
 
 .rd-card__title {
-  margin: 6px 12px 4px;
+  margin: 8px 14px 4px;
   padding: 0;
   font-size: 17px;
   font-weight: 800;
   line-height: 1.35;
-  color: var(--color-text);
+  color: var(--hp-text, var(--color-text));
+  overflow-wrap: anywhere;
 }
 
 .rd-card__stats {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 0 12px 8px;
-  font-size: 11px;
-  color: var(--color-text-secondary);
+  margin: 0 14px 10px;
+  font-size: 12px;
+  color: var(--hp-muted, var(--color-text-secondary));
 
   span {
     display: inline-flex;
@@ -366,41 +382,51 @@ async function submitComment() {
 }
 
 .rd-card__dist {
-  margin: 0 10px 10px;
+  margin: 0 12px 12px;
 }
 
 .rd-card__content {
-  padding: 0 12px 8px;
+  padding: 0 14px 8px;
   font-size: 14px;
   line-height: 1.55;
 }
 
 .rd-card__foot {
-  padding: 8px 12px;
-  border-top: 1px solid var(--color-border);
+  padding: 8px 14px 10px;
 }
 
+/* 写评论：主色软底胶囊，展开转实底 */
 .rd-card__compose-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
+  height: 34px;
+  padding: 0 14px;
   border: none;
-  border-radius: var(--radius-md, 8px);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 12px;
+  border-radius: var(--radius-full);
+  background: var(--hp-primary-soft, var(--accent-soft));
+  color: var(--hp-primary, var(--accent));
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    opacity: 0.85;
+  }
 
   &--open {
-    background: var(--accent);
-    color: var(--color-button, #fff);
+    background: var(--hp-primary, var(--accent));
+    color: var(--hp-score-fg, var(--color-button, #fff));
+
+    &:hover {
+      background: var(--accent-hover);
+      opacity: 1;
+    }
   }
 }
 
 .rd-card__compose {
-  padding: 0 10px 10px;
-  border-top: 1px dashed var(--color-border);
+  padding: 0 12px 12px;
 }
 </style>

@@ -352,33 +352,35 @@ defineExpose({ retry: loadPdf })
 </template>
 
 <style scoped lang="scss">
+/* PDF 预览外壳：工具栏 token 化；画布渲染逻辑不动 */
 .resume-pdf-preview {
   width: 100%;
   padding: 10px 12px 14px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', sans-serif;
 }
 
+/* 提示条：主色软底 */
 .resume-pdf-preview__tip {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: 0 0 10px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   font-size: 12px;
   line-height: 17px;
-  color: var(--chat-text-secondary, #616161);
-  background: rgba(0, 120, 212, 0.08);
-  border-radius: 6px;
+  color: var(--color-text-secondary);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
 }
 
+/* 工具栏：标签灰胶囊面板 */
 .resume-pdf-preview__toolbar {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-bottom: 10px;
-  padding: 8px 10px;
-  background: var(--chat-bg, #f5f5f5);
-  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-tag-bg);
+  border-radius: var(--radius-lg);
 }
 
 .resume-pdf-preview__zoom-row {
@@ -396,19 +398,20 @@ defineExpose({ retry: loadPdf })
   gap: 2px;
 }
 
+/* 缩放滑杆：主色填充 + 主色圆形滑块 */
 .resume-pdf-preview__slider {
   width: 100%;
   height: 4px;
   margin: 10px 0;
   appearance: none;
   -webkit-appearance: none;
-  border-radius: 2px;
+  border-radius: var(--radius-full);
   background: linear-gradient(
     to right,
-    #0078d4 0%,
-    #0078d4 var(--slider-pct, 25%),
-    rgba(0, 0, 0, 0.12) var(--slider-pct, 25%),
-    rgba(0, 0, 0, 0.12) 100%
+    var(--accent) 0%,
+    var(--accent) var(--slider-pct, 25%),
+    var(--color-border-strong) var(--slider-pct, 25%),
+    var(--color-border-strong) 100%
   );
   cursor: pointer;
   outline: none;
@@ -423,9 +426,9 @@ defineExpose({ retry: loadPdf })
     -webkit-appearance: none;
     width: 16px;
     height: 16px;
-    border-radius: 50%;
-    border: 2px solid #fff;
-    background: #0078d4;
+    border-radius: var(--radius-full);
+    border: 2px solid var(--color-card);
+    background: var(--accent);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     cursor: pointer;
   }
@@ -433,17 +436,17 @@ defineExpose({ retry: loadPdf })
   &::-moz-range-thumb {
     width: 16px;
     height: 16px;
-    border-radius: 50%;
-    border: 2px solid #fff;
-    background: #0078d4;
+    border-radius: var(--radius-full);
+    border: 2px solid var(--color-card);
+    background: var(--accent);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     cursor: pointer;
   }
 
   &::-moz-range-track {
     height: 4px;
-    border-radius: 2px;
-    background: rgba(0, 0, 0, 0.12);
+    border-radius: var(--radius-full);
+    background: var(--color-border-strong);
   }
 }
 
@@ -452,7 +455,7 @@ defineExpose({ retry: loadPdf })
   justify-content: space-between;
   font-size: 10px;
   line-height: 1;
-  color: var(--chat-text-secondary, #8a8a8a);
+  color: var(--color-text-muted);
   user-select: none;
 }
 
@@ -471,13 +474,14 @@ defineExpose({ retry: loadPdf })
   height: 32px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-full);
   background: transparent;
-  color: var(--chat-text, #242424);
+  color: var(--color-text);
   cursor: pointer;
+  transition: background 0.15s ease;
 
   &:hover:not(:disabled) {
-    background: rgba(0, 0, 0, 0.06);
+    background: var(--color-hover);
   }
 
   &:disabled {
@@ -487,11 +491,12 @@ defineExpose({ retry: loadPdf })
 
   &--text {
     width: auto;
-    padding: 0 10px;
+    padding: 0 12px;
     margin-left: 4px;
     font-size: 13px;
     font-weight: 600;
-    color: #0078d4;
+    font-family: inherit;
+    color: var(--accent);
   }
 }
 
@@ -500,45 +505,48 @@ defineExpose({ retry: loadPdf })
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--chat-text, #242424);
+  color: var(--color-text);
 }
 
 .resume-pdf-preview__rendering {
   margin-left: auto;
   font-size: 12px;
-  color: var(--chat-text-secondary, #616161);
+  color: var(--color-text-secondary);
 }
 
 .resume-pdf-preview__state {
   padding: 40px 16px;
   text-align: center;
-  color: var(--chat-text-secondary, #616161);
+  color: var(--color-text-secondary);
   font-size: 14px;
 }
 
 .resume-pdf-preview__retry {
   display: inline-flex;
   margin: 12px auto 0;
-  padding: 6px 14px;
-  border: 1px solid rgba(0, 0, 0, 0.14);
-  border-radius: 6px;
-  background: var(--chat-bg-elevated, #fff);
-  color: var(--chat-text, #242424);
+  padding: 6px 16px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
+  font-family: inherit;
   cursor: pointer;
+  transition: opacity 0.15s ease;
 
   &:hover {
-    background: var(--color-hover, rgba(0, 0, 0, 0.04));
+    opacity: 0.8;
   }
 }
 
+/* 画布视口：骨架灰底衬托白色纸页 */
 .resume-pdf-preview__viewport {
   position: relative;
   height: min(68vh, 560px);
   min-height: 220px;
-  background: #edebe9;
-  border-radius: 8px;
+  background: var(--color-skeleton);
+  border-radius: var(--radius-lg);
 
   &--scroll {
     overflow-x: hidden;
@@ -578,6 +586,7 @@ defineExpose({ retry: loadPdf })
   }
 }
 
+/* pdfjs 动态创建的页 canvas（类名由脚本写入，勿改） */
 .resume-pdf-preview__pan :deep(.resume-pdf-preview__page) {
   display: block;
   flex-shrink: 0;
@@ -587,21 +596,13 @@ defineExpose({ retry: loadPdf })
     0 1.6px 3.6px rgba(0, 0, 0, 0.13),
     0 0.3px 0.9px rgba(0, 0, 0, 0.11);
   border-radius: 2px;
-  background: #fff;
+  background: var(--color-card);
 }
 
 .resume-pdf-preview__pages-info {
   margin: 8px 0 0;
   text-align: center;
   font-size: 12px;
-  color: var(--chat-text-secondary, #616161);
-}
-
-:global(body.dark-mode) .resume-pdf-preview__viewport {
-  background: #1f1f1f;
-}
-
-:global(body.dark-mode) .resume-pdf-preview__toolbar {
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text-secondary);
 }
 </style>

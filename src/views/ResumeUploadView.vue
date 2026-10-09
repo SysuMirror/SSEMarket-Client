@@ -139,13 +139,14 @@ function goBack() {
   max-width: 520px;
   margin: 0 auto;
   padding: 0 14px 2rem;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
+/* 页头：幽灵圆形返回钮 + 页面标题 */
 .resume-upload-page__head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
   margin-bottom: 1.25rem;
 }
 
@@ -155,23 +156,35 @@ function goBack() {
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--chat-border);
-  border-radius: 10px;
-  background: var(--chat-bg-elevated);
-  color: var(--chat-text);
+  margin-left: -8px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 
 .resume-upload-page__title {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 800;
 }
 
+/* 表单即通用内容卡 */
 .resume-upload-page__form {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
 }
 
 .resume-upload-page__field {
@@ -181,13 +194,25 @@ function goBack() {
 
   input[type='text'],
   textarea {
-    padding: 0.55rem 0.75rem;
-    border-radius: 10px;
-    border: 1px solid var(--chat-border);
-    background: var(--chat-bg-elevated);
-    color: var(--chat-text);
+    padding: 10px 14px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: var(--color-tag-bg);
+    color: var(--color-text);
     font-size: 0.9rem;
+    font-family: inherit;
     resize: vertical;
+    transition: box-shadow 0.15s ease, background 0.15s ease;
+
+    &::placeholder {
+      color: var(--color-text-muted);
+    }
+
+    &:focus {
+      outline: none;
+      background: var(--color-card);
+      box-shadow: 0 0 0 1.5px var(--accent);
+    }
   }
 
   &--row {
@@ -195,51 +220,86 @@ function goBack() {
     align-items: center;
     gap: 0.5rem;
     font-size: 0.875rem;
+
+    input[type='checkbox'] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
   }
 }
 
-.resume-upload-page__label em {
-  color: #e11;
-  font-style: normal;
+.resume-upload-page__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+
+  em {
+    color: var(--color-like);
+    font-style: normal;
+  }
 }
 
 .resume-upload-page__file-input {
   display: none;
 }
 
+/* 文件选择：虚线胶囊按钮 */
 .resume-upload-page__file-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.55rem 0.9rem;
-  border-radius: 10px;
-  border: 1px dashed var(--chat-border);
-  background: var(--chat-bg);
-  color: var(--chat-text);
+  padding: 0.65rem 0.9rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
   font-size: 0.875rem;
+  font-family: inherit;
   cursor: pointer;
   text-align: left;
   word-break: break-all;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    border-color: var(--accent);
+  }
+
+  svg {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
 }
 
 .resume-upload-page__hint {
   margin: 0;
   font-size: 0.75rem;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-muted);
 }
 
+/* 主色主按钮（全局胶囊） */
 .resume-upload-page__submit {
   margin-top: 0.5rem;
-  padding: 0.65rem;
+  padding: 0.7rem;
   border: none;
-  border-radius: 10px;
-  background: var(--chat-accent);
-  color: #fff;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--color-button, #fff);
   font-size: 1rem;
+  font-weight: 600;
+  font-family: inherit;
   cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 
   &:disabled {
-    opacity: 0.6;
+    opacity: 0.5;
     cursor: not-allowed;
   }
 }

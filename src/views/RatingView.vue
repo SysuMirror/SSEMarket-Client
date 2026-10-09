@@ -183,9 +183,10 @@ watch(() => route.query.category, async () => {
         :post="p"
         @like-change="onLikeChange(p)"
       />
-      <p v-if="!isLoading && posts.length === 0" class="rating-feed__empty">
-        暂无内容
-      </p>
+      <div v-if="!isLoading && posts.length === 0" class="rating-feed__empty">
+        <Icon icon="tabler:star" width="36" height="36" aria-hidden="true" />
+        <p>暂无内容</p>
+      </div>
       <button
         v-if="hasMore && posts.length > 0"
         type="button"
@@ -216,7 +217,7 @@ watch(() => route.query.category, async () => {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   min-width: 0;
 }
 
@@ -227,9 +228,9 @@ watch(() => route.query.category, async () => {
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
-  color: var(--chat-accent);
+  color: var(--color-text);
   font-weight: 800;
-  font-size: 14px;
+  font-size: 20px;
 }
 
 .rating-page__brand-title {
@@ -243,34 +244,42 @@ watch(() => route.query.category, async () => {
   flex: 0 0 auto;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
+/* 胶囊按钮：创建分区为幽灵态，发布为点缀红主按钮 */
 .rating-page__btn {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-size: 11px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  border: 1px solid var(--hp-border, #e8eaed);
-  background: var(--hp-card, #fff);
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  transition: background 0.15s ease, color 0.15s ease;
 
-  &--primary {
-    border-color: var(--chat-accent);
-    background: var(--chat-accent);
-    color: var(--chat-unread-text);
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 
-  &--ghost {
-    color: var(--chat-accent);
-    background: var(--chat-accent-soft, #fff5eb);
-    border-color: transparent;
+  &--primary {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
+
+    &:hover {
+      background: var(--color-to-post-bg);
+      color: var(--color-to-post);
+      opacity: 0.9;
+    }
   }
 }
 
@@ -280,27 +289,39 @@ watch(() => route.query.category, async () => {
   }
 
   .rating-page__btn {
-    padding: 6px 7px;
+    padding: 0 10px;
   }
 }
 
+/* 胶囊搜索框：标签灰底、无边框，聚焦主色描边 */
 .rating-page__search {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 8px;
-  padding: 2px 2px 2px 10px;
-  border: 1px solid var(--hp-border, #e8eaed);
-  border-radius: 8px;
-  background: var(--hp-card, #fff);
+  height: 38px;
+  margin-bottom: 10px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+
+  &:focus-within {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
 
   input {
     flex: 1;
     min-width: 0;
     border: none;
     background: transparent;
-    font-size: 13px;
+    font-size: 14px;
+    color: var(--color-text);
     padding: 7px 0;
+
+    &::placeholder {
+      color: var(--color-text-muted);
+    }
 
     &:focus {
       outline: none;
@@ -309,22 +330,30 @@ watch(() => route.query.category, async () => {
 }
 
 .rating-page__search-ico {
-  color: var(--hp-muted, #8a9199);
+  color: var(--color-text-muted);
   flex-shrink: 0;
 }
 
 .rating-page__search-go {
   flex-shrink: 0;
-  padding: 6px 12px;
+  height: 30px;
+  padding: 0 14px;
+  margin-right: 2px;
   border: none;
-  border-radius: 6px;
-  background: var(--chat-accent);
-  color: var(--chat-unread-text);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--color-button, #fff);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--accent-hover);
+  }
 }
 
+/* 分区 chips：单行横滑，选中态标签灰胶囊 */
 .rating-page__cats {
   display: flex;
   flex-wrap: nowrap;
@@ -339,15 +368,15 @@ watch(() => route.query.category, async () => {
   touch-action: pan-x;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--hp-border, #d0d5dd) transparent;
+  scrollbar-color: var(--color-border) transparent;
 
   &::-webkit-scrollbar {
     height: 4px;
   }
 
   &::-webkit-scrollbar-thumb {
-    background: var(--hp-border, #d0d5dd);
-    border-radius: 4px;
+    background: var(--color-border);
+    border-radius: var(--radius-full);
   }
 }
 
@@ -356,60 +385,95 @@ watch(() => route.query.category, async () => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 11px;
-  border: 1px solid var(--hp-border, #e8eaed);
-  border-radius: 999px;
-  background: var(--hp-card, #fff);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--hp-text, #1a1a1a);
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--color-text-secondary);
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
 
-  &--active {
-    border-color: var(--chat-accent);
-    background: var(--chat-accent-soft, #fff5eb);
-    color: var(--chat-accent);
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
   }
-}
 
-.rating-cat-pill__n {
-  font-size: 10px;
-  font-weight: 700;
-  opacity: 0.75;
-}
-
-.rating-page__ctx {
-  margin: 0 0 6px;
-  font-size: 11px;
-  color: var(--hp-muted, #8a9199);
-
-  strong {
-    color: var(--chat-accent);
+  &--active,
+  &--active:hover {
+    background: var(--color-tag-bg);
+    color: var(--color-text);
     font-weight: 700;
   }
 }
 
+.rating-cat-pill__n {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.rating-cat-pill--active .rating-cat-pill__n {
+  color: var(--color-text-secondary);
+}
+
+.rating-page__ctx {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+
+  strong {
+    color: var(--accent);
+    font-weight: 700;
+  }
+}
+
+/* 单列信息流 */
 .rating-feed {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .rating-feed__empty {
-  text-align: center;
-  padding: 24px;
-  font-size: 13px;
-  color: var(--hp-muted, #8a9199);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  color: var(--color-text-muted);
+
+  p {
+    margin: 0;
+    font-size: 14px;
+  }
 }
 
 .rating-feed__more {
-  padding: 8px;
-  border: 1px solid var(--hp-border, #e8eaed);
-  border-radius: 8px;
-  background: var(--hp-card, #fff);
-  font-size: 12px;
-  color: var(--chat-accent);
+  align-self: center;
+  min-width: 120px;
+  margin-top: 4px;
+  padding: 8px 20px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 }
 </style>
