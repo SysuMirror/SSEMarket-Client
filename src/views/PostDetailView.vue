@@ -129,43 +129,71 @@ const overlayCoverPastel = computed(() => {
   return textCoverColorFor(post.value.PostID)
 })
 
-function runCoverIntro() {
-  const snap = consumeDetailCover()
-  if (!snap || !isOverlay.value) {
-    coverRevealed.value = true
-    return
-  }
-  coverGhost.value = snap
-  coverGhostStyle.value = {
-    left: `${snap.x}px`,
-    top: `${snap.y}px`,
-    width: `${snap.width}px`,
-    height: `${snap.height}px`,
-    borderRadius: `${snap.radius}px`,
-  }
-  nextTick(() => {
-    requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLElement>('[data-overlay-cover]')
-      if (!target) {
-        coverGhost.value = null
-        coverRevealed.value = true
+let introCancelled = false
+
+/** 轮询等待元素出现（帖子接口返回后媒体区才渲染）。
+ *  用 setInterval 而非 rAF：rAF 在非前台标签页会被暂停，动效链路会卡死 */
+function waitForSelector(selector: string, timeoutMs = 4000): Promise<HTMLElement | null> {
+  return new Promise((resolve) => {
+    const tick = () => {
+      if (introCancelled) {
+        clearInterval(timer)
+        resolve(null)
         return
       }
-      const rect = target.getBoundingClientRect()
-      coverGhostMoving.value = true
-      coverGhostStyle.value = {
-        left: `${rect.left}px`,
-        top: `${rect.top}px`,
-        width: `${rect.width}px`,
-        height: `${rect.height}px`,
-        borderRadius: '12px',
+      const el = document.querySelector(selector)
+      if (el) {
+        clearInterval(timer)
+        resolve(el as HTMLElement)
+        return
       }
-      window.setTimeout(() => {
-        coverGhost.value = null
-        coverRevealed.value = true
-      }, 330)
-    })
+      if (performance.now() - introStart > timeoutMs) {
+        clearInterval(timer)
+        resolve(null)
+        return
+      }
+    }
+    const timer = window.setInterval(tick, 60)
   })
+}
+
+let introStart = 0
+
+async function runCoverIntro() {
+  introStart = performance.now()
+  const snap = consumeDetailCover()
+  if (snap && isOverlay.value) {
+    // 幽灵封面先停在卡片原位（等待期间用户感知的是"封面还在原地"）
+    coverGhost.value = snap
+    coverGhostStyle.value = {
+      left: `${snap.x}px`,
+      top: `${snap.y}px`,
+      width: `${snap.width}px`,
+      height: `${snap.height}px`,
+      borderRadius: `${snap.radius}px`,
+    }
+  }
+  // 等媒体区出现（post 接口返回后渲染），再飞过去
+  const target = await waitForSelector('[data-overlay-cover]')
+  if (coverGhost.value && target && isOverlay.value) {
+    const rect = target.getBoundingClientRect()
+    coverGhostMoving.value = true
+    coverGhostStyle.value = {
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      borderRadius: '12px',
+    }
+    window.setTimeout(() => {
+      coverGhost.value = null
+      coverRevealed.value = true
+    }, 340)
+  }
+  else {
+    coverGhost.value = null
+    coverRevealed.value = true
+  }
 }
 
 const post = ref<Post>()
@@ -339,6 +367,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  introCancelled = true
   window.removeEventListener('keydown', onOverlayKeydown)
 })
 </script>
