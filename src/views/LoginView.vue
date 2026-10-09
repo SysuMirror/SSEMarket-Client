@@ -91,6 +91,9 @@ function gotoSSOLogin() {
       </router-link>
     </div>
     <div class="auth-sso">
+      <div class="auth-sso__divider">
+        <span>或</span>
+      </div>
       <button type="button" class="auth-sso__btn" @click="gotoSSOLogin">
         使用 UniSSO 登录
       </button>
@@ -100,23 +103,24 @@ function gotoSSOLogin() {
 
 <style scoped lang="scss">
 .auth-row {
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
+/* 记住我 */
 .auth-check {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
-  font-size: 0.875rem;
-  color: var(--chat-text-secondary);
+  font-size: 14px;
+  color: var(--color-text-secondary);
   user-select: none;
 }
 
 .auth-check__input {
   width: 1rem;
   height: 1rem;
-  accent-color: var(--chat-accent);
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -124,54 +128,73 @@ function gotoSSOLogin() {
   line-height: 1.4;
 }
 
+/* 注册 / 找回密码链接 */
 .auth-links {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.35rem 0.5rem;
-  margin-top: 1rem;
-  font-size: 0.875rem;
+  margin-top: 0.875rem;
+  font-size: 14px;
 }
 
 .auth-links__sep {
-  color: var(--chat-border-strong);
+  color: var(--color-text-muted);
   user-select: none;
 }
 
 .auth-link {
-  color: var(--chat-accent);
+  color: var(--color-link);
   text-decoration: none;
   font-weight: 500;
-  transition: color 0.2s ease;
+  transition: color 0.15s ease;
 }
 
 .auth-link:hover {
-  color: var(--chat-text);
+  color: var(--color-link-hover);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
+/* SSO 分隔线 + 次要胶囊按钮 */
 .auth-sso {
-  margin-top: 1rem;
+  margin-top: 0.25rem;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+}
+
+.auth-sso__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 1.125rem;
+  color: var(--color-text-muted);
+  font-size: 12px;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--color-hr);
+  }
 }
 
 .auth-sso__btn {
-  padding: 0.55rem 1.1rem;
-  font-size: 0.875rem;
+  width: 100%;
+  height: 42px;
+  margin-top: 0.875rem;
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  font-size: 14px;
   font-weight: 500;
-  color: var(--chat-text);
-  background: transparent;
-  border: 1px solid var(--chat-border-strong);
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease;
-}
 
-.auth-sso__btn:hover {
-  border-color: var(--chat-accent);
-  color: var(--chat-accent);
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 </style>

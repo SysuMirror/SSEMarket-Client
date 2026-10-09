@@ -66,48 +66,40 @@ defineEmits(['submitForm'])
 </template>
 
 <style scoped lang="scss">
+/* 通用内容卡：token 卡底 + 1px 边框 + 大圆角 + 大内边距，静置不加阴影 */
 .auth-card {
   width: 100%;
-  background: var(--chat-bg-highlight);
-  border: 1px solid var(--chat-border);
-  border-radius: 1rem;
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.05),
-    0 12px 40px rgba(15, 23, 42, 0.08);
-  padding: 2rem 1.75rem calc(2.25rem + env(safe-area-inset-bottom, 0px));
-}
-
-body.dark-mode .auth-card {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 12px 40px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 1.75rem 1.5rem 2rem;
 }
 
 @media (min-width: 640px) {
   .auth-card {
-    padding: 2.25rem 2rem calc(2.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 2.25rem 2rem 2.5rem;
   }
 }
 
 .auth-card__head {
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.25rem;
   text-align: center;
 }
 
 .auth-card__title {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--chat-text);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
   line-height: 1.35;
 }
 
 .auth-card__sub {
-  margin: 0.5rem 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--chat-text-secondary);
+  margin: 0.375rem 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
 }
 
 .auth-card__form {
@@ -118,41 +110,13 @@ body.dark-mode .auth-card {
   margin-top: 0.25rem;
 }
 
+/* 主按钮：全局按钮已是主色胶囊，这里只补全宽与尺寸 */
 .auth-btn {
   margin-top: 1.25rem;
   width: 100%;
-  height: 2.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 0.625rem;
-  font-size: 1rem;
+  height: 44px;
+  font-size: 15px;
   font-weight: 600;
-  font-family: inherit;
-  text-transform: none;
   letter-spacing: 0.02em;
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    filter 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.auth-btn--primary {
-  background: var(--chat-accent);
-  color: var(--chat-unread-text);
-}
-
-.auth-btn--primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-
-.auth-btn--primary:disabled {
-  background: var(--chat-border-strong);
-  color: var(--chat-text-secondary);
-  cursor: not-allowed;
-  opacity: 0.92;
 }
 </style>

@@ -181,21 +181,22 @@ async function registerAction() {
   margin-top: 0.25rem;
 }
 
+/* 记住我 */
 .auth-check {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.5rem;
   cursor: pointer;
-  font-size: 0.875rem;
-  color: var(--chat-text-secondary);
+  font-size: 14px;
+  color: var(--color-text-secondary);
   user-select: none;
 }
 
 .auth-check__input {
   width: 1rem;
   height: 1rem;
-  accent-color: var(--chat-accent);
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -207,60 +208,45 @@ async function registerAction() {
   width: 100%;
   flex-basis: 100%;
   margin-left: 1.5rem;
-  font-size: 0.8125rem;
-  color: var(--chat-text-tips);
+  font-size: 13px;
+  color: var(--color-text-muted);
   line-height: 1.35;
 }
 
 .auth-link {
   flex-shrink: 0;
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 500;
-  color: var(--chat-accent);
+  color: var(--color-link);
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color 0.15s ease;
   padding-top: 0.125rem;
 }
 
 .auth-link:hover {
-  color: var(--chat-text);
+  color: var(--color-link-hover);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
+/* 发送验证码：次要胶囊按钮 */
 .auth-btn-secondary {
-  margin-top: 1rem;
+  margin-top: 0.875rem;
   width: 100%;
-  height: 2.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--chat-border-strong);
-  border-radius: 0.625rem;
-  background: var(--chat-bg-elevated);
-  font-size: 0.9375rem;
+  height: 42px;
+  background: var(--color-button-bg-secondary);
+  color: var(--color-button-secondary);
+  font-size: 14px;
   font-weight: 600;
-  font-family: inherit;
-  text-transform: none;
-  letter-spacing: 0.02em;
-  color: var(--chat-text);
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
-}
 
-.auth-btn-secondary:hover:not(:disabled) {
-  background: var(--chat-bg-main);
-  border-color: var(--chat-accent);
-  color: var(--chat-accent);
-}
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 
-.auth-btn-secondary:disabled {
-  color: var(--chat-text-tips);
-  border-color: var(--chat-border);
-  background: var(--chat-bg-main);
-  cursor: not-allowed;
+  &:disabled {
+    background: var(--color-tag-bg);
+    color: var(--color-text-muted);
+  }
 }
 </style>

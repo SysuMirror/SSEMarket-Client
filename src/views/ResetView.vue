@@ -134,71 +134,61 @@ async function sendVerificationCode() {
 </template>
 
 <style scoped lang="scss">
+/* 密码规则提示：达标转语义成功色 */
 .reset-hint {
-  margin: 1rem 0 0;
+  margin: 0.875rem 0 0;
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: 13px;
   line-height: 1.55;
-  color: #8e8e93;
+  color: var(--color-text-muted);
 }
 
 .reset-hint--ok {
-  color: #5f7a6e;
+  color: var(--color-success);
 }
 
 .reset-hint--warn {
-  color: #8b7a78;
+  color: var(--color-text-secondary);
 }
 
 .reset-footer {
   display: flex;
   justify-content: center;
-  margin-top: 1rem;
+  margin-top: 0.875rem;
 }
 
 .auth-link {
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 500;
-  color: #6b6a68;
+  color: var(--color-link);
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color 0.15s ease;
 }
 
 .auth-link:hover {
-  color: #3a3a3c;
+  color: var(--color-link-hover);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
+/* 发送验证码：次要胶囊按钮 */
 .auth-btn-secondary {
-  margin-top: 1rem;
+  margin-top: 0.875rem;
   width: 100%;
-  height: 2.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #d1d1d6;
-  border-radius: 0.625rem;
-  background: #fff;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: #3a3a3c;
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
-}
+  height: 42px;
+  background: var(--color-button-bg-secondary);
+  color: var(--color-button-secondary);
+  font-size: 14px;
+  font-weight: 600;
 
-.auth-btn-secondary:hover:not(:disabled) {
-  background: #f2f2f7;
-  border-color: #c7c7cc;
-}
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 
-.auth-btn-secondary:disabled {
-  color: #aeaeb2;
-  border-color: #e5e5ea;
-  background: #fafafa;
-  cursor: not-allowed;
+  &:disabled {
+    background: var(--color-tag-bg);
+    color: var(--color-text-muted);
+  }
 }
 </style>

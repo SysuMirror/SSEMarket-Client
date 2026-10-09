@@ -38,6 +38,10 @@ onUnmounted(() => {
 <template>
   <div class="auth-shell">
     <div class="auth-shell__inner">
+      <header class="auth-shell__brand">
+        <img src="/favicon-32x32.png" alt="" class="auth-shell__logo" aria-hidden="true">
+        <span class="auth-shell__name">软工集市</span>
+      </header>
       <router-view />
     </div>
   </div>
@@ -46,6 +50,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 /* 顶对齐 + 安全区：避免 flex 垂直居中 + 100vh 在移动浏览器里把底部按钮顶到工具栏/主页条后方且无法滚动到位 */
 .auth-shell {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
   min-height: 100svh;
@@ -53,15 +58,48 @@ onUnmounted(() => {
   align-items: flex-start;
   justify-content: center;
   padding: max(1.25rem, env(safe-area-inset-top, 0px)) 1rem max(2rem, calc(env(safe-area-inset-bottom, 0px) + 1.5rem));
-  background:
-    radial-gradient(120% 85% at 50% -25%, var(--chat-accent-soft), transparent 52%),
-    linear-gradient(165deg, var(--chat-bg-elevated) 0%, var(--chat-bg-main) 38%, var(--chat-bg-main) 100%);
+  background: var(--color-bg);
   box-sizing: border-box;
 }
 
+/* 极淡的品牌色顶部光晕装饰：仅用 token，随明暗模式自动适配 */
+.auth-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(460px 280px at 20% -80px, var(--accent-soft), transparent 70%),
+    radial-gradient(460px 280px at 80% -80px, var(--accent-soft), transparent 70%);
+  pointer-events: none;
+}
+
 .auth-shell__inner {
+  position: relative;
   width: 100%;
   max-width: 28rem;
   flex-shrink: 0;
+}
+
+/* 品牌区：logo + 字标，居中于卡片上方 */
+.auth-shell__brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 20px;
+}
+
+.auth-shell__logo {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+
+.auth-shell__name {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--accent);
 }
 </style>

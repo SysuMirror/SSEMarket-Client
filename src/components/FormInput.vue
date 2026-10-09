@@ -10,98 +10,72 @@ const info = defineModel({
 
 <template>
   <div class="field">
+    <label
+      class="field__label"
+      :for="$attrs.id as string"
+    >{{ $attrs.label }}</label>
     <input
       v-model="info"
-      class="field__input peer"
+      class="field__input"
       v-bind="$attrs"
       required
     >
-    <div class="field__line" />
-    <label
-      class="field__label input-label pointer-events-none"
-      :for="$attrs.id as string"
-    >{{ $attrs.label }}</label>
   </div>
 </template>
 
 <style scoped lang="scss">
 .field {
-  position: relative;
-  margin-bottom: 1.25rem;
-  min-height: 2.75rem;
   width: 100%;
-}
-
-.field__input {
-  height: 2.75rem;
-  width: 100%;
-  border: none;
-  border-bottom: 1px solid var(--chat-border-strong);
-  border-radius: 0;
-  background: transparent;
-  font-size: 1rem;
-  color: var(--chat-text);
-  padding: 0.5rem 0 0.25rem;
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-
-.field__input:focus {
-  border-bottom-color: transparent;
-}
-
-.field__input::placeholder {
-  color: transparent;
-}
-
-.field__line {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  width: 100%;
-  background: var(--chat-accent);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.25s ease;
-}
-
-.field__input:focus ~ .field__line,
-.field__input:valid ~ .field__line {
-  transform: scaleX(1);
+  margin-bottom: 14px;
+  text-align: left;
 }
 
 .field__label {
-  position: absolute;
-  left: 0;
-  bottom: 0.625rem;
-  font-size: 1rem;
-  color: var(--chat-text-tips);
-  transition:
-    transform 0.2s ease,
-    font-size 0.2s ease,
-    color 0.2s ease,
-    font-weight 0.2s ease;
-}
-
-.field__input:focus ~ .field__label,
-.field__input:valid ~ .field__label {
-  transform: translateY(-1.35rem) scale(0.85);
-  transform-origin: left top;
-  color: var(--chat-accent);
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
   font-weight: 500;
-  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
 }
 
-.peer:-webkit-autofill ~ .field__line {
-  transform: scaleX(1);
-}
+/* 输入框：tag 底、无边框、focus 主色描边（参照顶栏搜索框写法） */
+.field__input {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: none;
+  outline: none;
+  border-radius: var(--radius-md);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  font-size: 15px;
+  font-family: inherit;
+  transition: box-shadow 0.15s ease, background 0.15s ease;
 
-.peer:-webkit-autofill ~ .field__label {
-  transform: translateY(-1.35rem) scale(0.85);
-  transform-origin: left top;
-  color: var(--chat-accent);
-  font-weight: 500;
-  font-size: 0.875rem;
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  &:focus {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+
+  /* 浏览器自动填充时保持底色与文字色，避免默认黄底破坏样式 */
+  &:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px var(--color-tag-bg) inset;
+    -webkit-text-fill-color: var(--color-text);
+    caret-color: var(--color-text);
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
+  &:-webkit-autofill:focus {
+    background: var(--color-card);
+    -webkit-box-shadow:
+      0 0 0 1.5px var(--accent),
+      0 0 0 1000px var(--color-card) inset;
+  }
 }
 </style>

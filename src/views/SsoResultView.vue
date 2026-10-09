@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Icon } from '@iconify/vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getInfo } from '@/api/info/getInfo'
@@ -78,9 +79,21 @@ onMounted(async () => {
 
 <template>
   <div class="sso-result">
-    <p class="sso-result__text">
-      正在处理 SSO 登录结果…
-    </p>
+    <div class="sso-result__card">
+      <Icon
+        icon="tabler:loader-2"
+        width="36"
+        height="36"
+        class="sso-result__icon"
+        aria-hidden="true"
+      />
+      <p class="sso-result__text">
+        正在处理 SSO 登录结果…
+      </p>
+      <router-link to="/auth/login" class="sso-result__back">
+        返回登录
+      </router-link>
+    </div>
   </div>
 </template>
 
@@ -89,11 +102,57 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40vh;
-  color: var(--chat-text-secondary);
+  min-height: 60vh;
+}
+
+/* 结果卡：与表单卡同一套内容卡规范 */
+.sso-result__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2.25rem 1.5rem;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  text-align: center;
+}
+
+.sso-result__icon {
+  color: var(--accent);
+  animation: sso-result-spin 1s linear infinite;
+}
+
+@keyframes sso-result-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .sso-result__text {
-  font-size: 0.9375rem;
+  margin: 0.875rem 0 0;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+/* 兜底入口：凭证交换卡住时可手动返回登录 */
+.sso-result__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.25rem;
+  padding: 8px 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+  }
 }
 </style>
