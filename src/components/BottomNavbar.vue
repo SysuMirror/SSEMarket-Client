@@ -108,15 +108,13 @@ onUnmounted(() => {
       </RouterLink>
 
       <RouterLink
-        class="bottom-nav__item bottom-nav__item--post"
+        class="bottom-nav__item"
         :class="{ 'bottom-nav__item--active': isPost }"
         to="/post"
         aria-label="发帖"
         @click="closeMyMenu"
       >
-        <span class="bottom-nav__post-btn">
-          <Icon icon="tabler:plus" width="24" height="24" aria-hidden="true" />
-        </span>
+        <Icon icon="tabler:square-plus" class="bottom-nav__icon" width="22" height="22" aria-hidden="true" />
         <span class="bottom-nav__text">发帖</span>
       </RouterLink>
 
@@ -303,39 +301,7 @@ onUnmounted(() => {
   }
 }
 
-/* 中央发帖大按钮：全站唯一常驻红色圆钮，垂直凸出于导航条 */
-.bottom-nav__post-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  margin-top: -18px;
-  border-radius: var(--radius-full);
-  color: var(--color-to-post);
-  background: var(--color-to-post-bg);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
-}
-
-.bottom-nav__item--post:hover .bottom-nav__post-btn {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
-}
-
-.bottom-nav__item--post:active .bottom-nav__post-btn {
-  transform: translateY(0) scale(0.97);
-}
-
-/* 发帖页激活时红钮微亮，标签跟随点缀红 */
-.bottom-nav__item--post.bottom-nav__item--active .bottom-nav__post-btn {
-  filter: brightness(1.06);
-}
-
-.bottom-nav__item--post.bottom-nav__item--active .bottom-nav__text {
-  color: var(--color-to-post-bg);
-  font-weight: 600;
-}
+/* 发帖为平铺图标位（与其他 Tab 同级，不凸出），对齐移动端主流社区底栏 */
 
 .bottom-nav__text {
   white-space: nowrap;

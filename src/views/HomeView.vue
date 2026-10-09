@@ -153,9 +153,6 @@ watch(() => route.query.refresh, async (newRefresh) => {
 <template>
   <div class="home-page">
     <header class="home-page__toolbar" aria-label="主页与排序">
-      <h1 class="home-page__title">
-        发现
-      </h1>
       <div class="home-page__sort" role="group" aria-label="帖子排序">
         <button
           v-for="opt in sortOptions"
@@ -202,25 +199,9 @@ watch(() => route.query.refresh, async (newRefresh) => {
 .home-page__toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 2px 2px 10px;
   background: transparent;
-}
-
-.home-page__title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--color-text);
-  flex-shrink: 0;
-}
-
-@media screen and (min-width: 769px) {
-  /* PC 端有侧栏「发现」入口，标题让位于频道 Tab */
-  .home-page__title {
-    display: none;
-  }
 }
 
 /* 频道式文字 Tab：选中态浅灰胶囊 */
