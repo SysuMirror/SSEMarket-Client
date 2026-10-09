@@ -158,7 +158,7 @@ function toggleDark() {
 
 <style lang="scss">
 /* dev 预览页屏蔽全局提示浮层（非 scoped：目标在组件树之外） */
-body.dev-preview #msgbox-root {
+body.dev-preview .snackbar-container {
   display: none;
 }
 </style>

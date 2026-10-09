@@ -1,140 +1,169 @@
-.snackbar-container {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1000;
-}
+/* ===================================================================
+ * 全站统一 toast（snackbar）样式
+ * 轻卡片：token 取色，暗色模式自动适配；禁止写死颜色
+ * =================================================================== */
 
-.snackbar {
+/* 容器：同一侧多条 toast 纵向堆叠，间距 10px；不拦截下层点击 */
+.snackbar-container {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  padding: 8px 8px 8px 12px;
-  border-radius: 5px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  border: 1px solid var(--color-border);
-  z-index: 1000;
-  transition: all 0.3s ease;
-  max-width: 90%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+  /* 高于弹层（2600），保证 toast 永远置顶 */
+  z-index: 2800;
+}
+
+/* 顶部：避让全局头部 */
+.snackbar-container--top {
+  top: calc(var(--layout-header-h, 56px) + 12px);
+}
+
+/* 底部：避让移动端底部导航与音乐播放条 */
+.snackbar-container--bottom {
+  bottom: calc(var(--layout-bottom-nav-h, 0px) + var(--music-bar-h, 0px) + 16px);
+}
+
+/* ---------------- 轻卡片 toast ---------------- */
+.snackbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 10px 8px 10px 12px;
   min-width: 280px;
+  max-width: 100%;
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font-size: 14px;
+  pointer-events: auto;
   user-select: none;
   -webkit-user-select: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0);
+  /* slide + fade，进出场统一 0.24s */
+  transition:
+    opacity 0.24s ease,
+    transform 0.24s ease;
 }
 
-.snackbar--top {
-  top: 100px;
+/* 隐藏态：按所在侧决定滑出方向 */
+.snackbar--top.snackbar--hidden {
+  opacity: 0;
+  transform: translateY(-12px);
 }
 
-.snackbar--bottom {
-  bottom: 90px;
+.snackbar--bottom.snackbar--hidden {
+  opacity: 0;
+  transform: translateY(12px);
 }
 
-.snackbar--success {
-  border-left: 4px solid var(--color-success);
-}
-
-.snackbar--error {
-  border-left: 4px solid var(--color-error);
-}
-
-.snackbar--info {
-  border-left: 4px solid var(--color-info);
-}
-
-.snackbar--warning {
-  border-left: 4px solid var(--color-warning);
-}
-
-.snackbar:hover {
-  transform: translateX(-50%) translateY(-2px);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-}
-
-.snackbar-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 1;
-}
-
-.snackbar-message {
-  font-size: 13px;
-  font-weight: 500;
-  flex: 1;
-}
-
-.snackbar-action {
-  background: var(--color-button-bg);
-  border: 1px solid var(--color-border);
-  color: var(--color-button);
-  padding: 4px 8px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.snackbar-action:hover {
-  opacity: 0.8;
-}
-
-.snackbar-close {
-  background: transparent;
-  border: none;
-  color: var(--color-text);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  width: 20px;
-  height: 20px;
+/* 左侧语义色图标（tabler 线性，柔和底衬提升辨识度） */
+.snackbar__icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  transition: all 0.2s ease;
-  opacity: 0.7;
   flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+}
+
+.snackbar__icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.snackbar--info .snackbar__icon {
+  color: var(--color-info);
+  background-color: var(--color-info-soft);
+}
+
+.snackbar--success .snackbar__icon {
+  color: var(--color-success);
+  background-color: var(--color-success-soft);
+}
+
+.snackbar--error .snackbar__icon {
+  color: var(--color-error);
+  background-color: var(--color-error-soft);
+}
+
+.snackbar--warning .snackbar__icon {
+  color: var(--color-warning);
+  background-color: var(--color-warning-soft);
+}
+
+/* 正文：14px 主文字色，可换行 */
+.snackbar__message {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* action：主色文字胶囊 */
+.snackbar__action {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.snackbar__action:hover {
+  background-color: var(--accent-soft);
+}
+
+.snackbar__action:active {
+  transform: scale(0.97);
+}
+
+/* 关闭按钮：32px 热区，视觉 14px */
+.snackbar__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
-.snackbar-close:hover {
-  background: var(--color-button-bg);
-  color: var(--color-button);
-  opacity: 0.8;
+.snackbar__close:hover {
+  background-color: var(--color-hover);
+  color: var(--color-text);
 }
 
-.snackbar-enter-active,
-.snackbar-leave-active {
-  transition: all 0.3s ease;
-}
-
-.snackbar-enter-from {
-  opacity: 0;
-  transform: translateX(-50%) translateY(20px);
-}
-
-.snackbar-leave-to {
-  opacity: 0;
-  transform: translateX(-50%) translateY(20px);
-}
-
-.snackbar--top.snackbar-enter-from {
-  transform: translateX(-50%) translateY(-20px);
-}
-
-.snackbar--top.snackbar-leave-to {
-  transform: translateX(-50%) translateY(-20px);
+.snackbar__close svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }

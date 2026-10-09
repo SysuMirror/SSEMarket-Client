@@ -1,38 +1,16 @@
-import { createApp, defineComponent } from 'vue'
+/**
+ * 全站统一提示入口（兼容层）。
+ * 旧实现（#msgbox-root 灰色大块）已移除，showMsg 现转调 utils/snackbar 的统一 toast：
+ * 默认 PC 顶部居中 / 移动端底部居中，3s 自动消失，无按钮。
+ * 保留原模块路径与 showMsg 具名导出，全站 54 处调用方无需改动。
+ */
+import { showSnackbar } from '@/utils/snackbar'
 
-import '@/assets/MessageBox.css'
+/** 提示类型，缺省为 info */
+type MsgType = 'success' | 'error' | 'info' | 'warning'
 
-interface MessageBoxProps {
-  msg: string
-}
-
-const MessageBox = defineComponent({
-  props: {
-    msg: {
-      type: String,
-      required: true,
-    },
-  },
-  setup(props: MessageBoxProps) {
-    return () => (
-      <div id="msgbox-root">
-        <p>{props.msg}</p>
-      </div>
-    )
-  },
-})
-
-function showMsg(msg: string) {
-  const div = document.createElement('div')
-  document.body.appendChild(div)
-  const app = createApp(MessageBox, {
-    msg,
-  })
-  setTimeout(() => {
-    app.unmount()
-    document.body.removeChild(div)
-  }, 6000)
-  app.mount(div)
+function showMsg(msg: string, type: MsgType = 'info') {
+  showSnackbar({ message: msg, type })
 }
 
 export { showMsg }
