@@ -4,8 +4,7 @@ import { setTitle } from '@/utils/title'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env?.BASE_URL ?? '/'),
-  routes: [
-    {
+  routes: [    {
       path: '/',
       name: 'Default',
       component: () => import('@/layouts/DefaultLayout.vue'),
@@ -281,6 +280,16 @@ const router = createRouter({
     },
   ],
 })
+
+// 本地样式预览（仅 dev 构建注册）：mock 数据驱动，无需登录，不进生产包
+if (import.meta.env.DEV) {
+  router.addRoute({
+    path: '/dev/style',
+    name: 'DevStylePreview',
+    meta: { public: true },
+    component: () => import('@/views/dev/StylePreview.vue'),
+  })
+}
 
 const { isLogin, refreshToken } = useUserStore()
 
