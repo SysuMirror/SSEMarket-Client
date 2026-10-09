@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Post } from '@/types/post'
-import { computed, defineAsyncComponent, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { sendComment } from '@/api/editPostAndComment/editComment'
 import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
 
@@ -38,6 +38,7 @@ const MarkdownEditor = defineAsyncComponent(
 )
 
 const commentButtonIsShow = ref(false)
+
 const commentContent = ref('')
 const commentSubmitting = ref(false)
 
@@ -234,8 +235,8 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
       </template>
       <BasicInfo :time="post.PostTime" :browse="post.Browse" :comment="post.Comment" :is-like="post.IsLiked" :like="post.Like" @like-change="like" />
     </template>
-    <!-- 操作条 + 写评论（meta / all） -->
-    <template v-if="region !== 'media'">
+    <!-- 操作条 + 写评论（all）；弹层 meta 的操作收进弹层底部操作条 -->
+    <template v-if="region === 'all'">
       <CommentToolbar
         reply-label="写评论"
 

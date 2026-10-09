@@ -15,10 +15,13 @@ import { consumeDetailCover, textCoverColorFor, useDetailCoverSnapshot, type Det
 
 import { getCommentsByPostID } from '@/api/browse/getComment'
 import { getPostByID } from '@/api/browse/getPost'
+import { sendComment } from '@/api/editPostAndComment/editComment'
 import { getLotteryDetail } from '@/api/lottery/lottery'
 import { likePost } from '@/api/SaveAndLike/SaveAndLike'
 import BasicInfo from '@/components/BasicInfo.vue'
 import DetailCard from '@/components/card/DetailCard.vue'
+import PostWatchButton from '@/components/PostWatchButton.vue'
+import VoteLink from '@/components/VoteLink.vue'
 import CommentSortSwitch from '@/components/CommentSortSwitch.vue'
 import { showImg } from '@/components/ImageShower'
 import LotteryDetailBox from '@/components/LotteryDetailBox.vue'
@@ -34,6 +37,7 @@ const { updatePost } = usePostStore()
 const { removeNewPostId } = useNewPostsStore()
 
 const CommentCard = defineAsyncComponent(() => import('@/components/card/CommentCard.vue'))
+const MarkdownEditor = defineAsyncComponent(() => import('@/components/MarkdownEditor.vue'))
 const AiPostDetailCard = defineAsyncComponent(() => import('@/components/ai-post-assist/AiPostDetailCard.vue'))
 const DigestPrefModal = defineAsyncComponent(() => import('@/components/DigestPrefModal.vue'))
 
@@ -56,6 +60,39 @@ function closeOverlay() {
 function onOverlayKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && isOverlay.value)
     closeOverlay()
+}
+
+// 弹层底部「写评论」：pill 展开编辑器，提交后刷新评论列表并收起
+const overlayCompose = ref(false)
+const overlayComment = ref('')
+const overlaySubmitting = ref(false)
+
+async function submitOverlayComment() {
+  if (!post.value || overlaySubmitting.value)
+    return
+  if (!overlayComment.value.trim()) {
+    showMsg('请输入评论内容', 'warning')
+    return
+  }
+  overlaySubmitting.value = true
+  try {
+    const ok = await sendComment(overlayComment.value, Number(post.value.PostID), userInfo.phone)
+    if (ok) {
+      overlayComment.value = ''
+      overlayCompose.value = false
+      await commentHandler()
+    }
+    else {
+      showMsg('评论失败，请稍后再试', 'error')
+    }
+  }
+  catch (e) {
+    console.error(e)
+    showMsg('评论失败，请稍后再试', 'error')
+  }
+  finally {
+    overlaySubmitting.value = false
+  }
 }
 
 /** 底部数据条的点赞：先走接口，再同步状态 */
@@ -212,6 +249,7 @@ const sortedComments = computed(() => {
 async function commentHandler() {
   if (!post.value)
     return
+  overlayCompose.value = false
   await getCommentList()
   let len = 0
   for (const comment of comments.value) {
@@ -401,17 +439,43 @@ onBeforeUnmount(() => {
                 />
               </section>
             </div>
-            <footer v-if="post" class="post-detail-overlay__actionbar">
-              <BasicInfo
-                time=""
-                hide-time
-                layout="inline"
-                :browse="post.Browse"
-                :comment="post.Comment"
-                :is-like="post.IsLiked"
-                :like="post.Like"
-                @like-change="likeFromBar"
+            <div v-if="post && overlayCompose" class="post-detail-overlay__compose">
+              <MarkdownEditor
+                v-model="overlayComment"
+                compact
+                placeholder="写下你的评论…（@昵称+空格 可通知对方）"
+                :submit-busy="overlaySubmitting"
+                @send="submitOverlayComment"
               />
+            </div>
+            <footer v-if="post" class="post-detail-overlay__actionbar">
+              <button
+                type="button"
+                class="post-detail-overlay__comment-pill"
+                @click="overlayCompose = !overlayCompose"
+              >
+                <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
+                写评论…
+              </button>
+              <div class="post-detail-overlay__actions">
+                <PostWatchButton
+                  :post-i-d="post.PostID"
+                  :watched="!!post.IsWatched"
+                  variant="prominent"
+                  @watched-change="(w) => { if (post) post.IsWatched = w }"
+                />
+                <VoteLink :post-i-d="post.PostID" variant="prominent" />
+                <BasicInfo
+                  time=""
+                  hide-time
+                  layout="inline"
+                  :browse="post.Browse"
+                  :comment="post.Comment"
+                  :is-like="post.IsLiked"
+                  :like="post.Like"
+                  @like-change="likeFromBar"
+                />
+              </div>
             </footer>
           </aside>
         </template>
@@ -686,19 +750,59 @@ onBeforeUnmount(() => {
   margin: 0 0 8px;
 }
 
-/* 底部数据条：写评论入口 + 浏览/评论/点赞 */
+/* 弹层评论编辑器：展开时位于操作条正上方 */
+.post-detail-overlay__compose {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 12px 20px 0;
+  background: var(--color-card);
+}
+
+/* 底部操作条：写评论 pill + 码住/投票 + 浏览/评论/点赞（对齐参考站） */
 .post-detail-overlay__actionbar {
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  gap: 12px;
   box-sizing: border-box;
   width: 100%;
   padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--color-border);
   background: var(--color-card);
+}
+
+.post-detail-overlay__comment-pill {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  max-width: 420px;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+
+.post-detail-overlay__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin-left: auto;
 
   :deep(.basic-info) {
-    width: 100%;
+    width: auto;
   }
 
   :deep(.basic-info__stats) {
@@ -708,17 +812,17 @@ onBeforeUnmount(() => {
   }
 
   :deep(.basic-info__stats-group) {
-    justify-content: space-around;
-    gap: 8px;
+    justify-content: flex-end;
+    gap: 14px;
   }
 
   :deep(.basic-info__icon) {
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
   }
 
   :deep(.basic-info__stat) {
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 

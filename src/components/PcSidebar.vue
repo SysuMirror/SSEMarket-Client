@@ -3,6 +3,7 @@ import { Icon } from '@iconify/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ModeButton from '@/components/ModeButton.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 import { useUserStore } from '@/store/userStore'
 
 defineProps<{
@@ -24,6 +25,8 @@ interface SidebarItem {
   badge?: boolean
   /** 名称旁的小标识（如 AI） */
   mark?: string
+  /** 图标位置渲染当前用户头像 */
+  avatar?: boolean
 }
 
 /** 是否已登录（userID > 0）；未登录时「我」项指向登录页 */
@@ -40,7 +43,7 @@ const items = computed<SidebarItem[]>(() => [
   { to: '/smart-xiaoqiu', label: '小秋', icon: 'tabler:sparkles', mark: 'AI' },
   { to: '/workbench', label: '工作台', icon: 'tabler:apps' },
   isLoggedIn.value
-    ? { to: `/user/${userInfo.userID}`, label: '我', icon: 'tabler:user' }
+    ? { to: `/user/${userInfo.userID}`, label: '我', icon: 'tabler:user', avatar: true }
     : { to: '/auth/login', label: '登录', icon: 'tabler:user' },
 ])
 
@@ -115,7 +118,14 @@ onBeforeUnmount(() => {
         :class="{ 'pc-sidebar__item--active': isActive(item.to, item.exact) }"
       >
         <span class="pc-sidebar__icon">
-          <Icon :icon="item.icon" width="24" height="24" aria-hidden="true" />
+          <UserAvatar
+            v-if="item.avatar"
+            class="pc-sidebar__nav-avatar"
+            :src="userInfo.avatarURL"
+            :user-id="userInfo.userID"
+            :user-identity="userInfo.identity"
+          />
+          <Icon v-else :icon="item.icon" width="24" height="24" aria-hidden="true" />
         </span>
         <span class="pc-sidebar__label">
           {{ item.label }}
@@ -298,6 +308,14 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 「我」项的当前用户头像：24px 圆形，与图标列对齐 */
+.pc-sidebar__nav-avatar.user {
+  --userImage: 26px;
+  width: auto;
+  flex-direction: row;
+  align-items: center;
 }
 
 /* AI 小标识：小秋专属绿，上标形态 */
