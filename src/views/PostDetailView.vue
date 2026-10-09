@@ -5,10 +5,12 @@ import type { Comment } from '@/types/comment'
 import type { Post } from '@/types/post'
 import type { AssistPostData } from '@/api/assist'
 import type { DigestPrefData } from '@/api/digestPref'
+import type { Ref } from 'vue'
 import { fetchAssistPost } from '@/api/assist'
 import { getDigestPref } from '@/api/digestPref'
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Icon } from '@iconify/vue'
 
 import { getCommentsByPostID } from '@/api/browse/getComment'
 import { getPostByID } from '@/api/browse/getPost'
@@ -35,6 +37,23 @@ const DigestPrefModal = defineAsyncComponent(() => import('@/components/DigestPr
 const route = useRoute()
 const router = useRouter()
 const { userInfo } = useUserStore()
+
+// PC 端信息流点入时以弹层展示（路由带 ?overlay=1），移动端与直链保持普通页面
+const isPC = inject<Ref<boolean>>('isPC', ref(false))
+const isOverlay = computed(() => isPC.value && route.query.overlay === '1')
+
+function closeOverlay() {
+  const state = window.history.state as { back?: string } | null
+  if (state?.back)
+    router.back()
+  else
+    router.replace({ path: '/' })
+}
+
+function onOverlayKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && isOverlay.value)
+    closeOverlay()
+}
 
 const post = ref<Post>()
 const comments = ref<Comment[]>([])
@@ -183,6 +202,7 @@ function infoChange(type: 'like' | 'save' | 'delete' | 'comment' | 'privacy', pa
 }
 
 onMounted(async () => {
+  window.addEventListener('keydown', onOverlayKeydown)
   try {
     const ID = Number(route.params.id)
     const curPost = await getPostByID(ID, userInfo.phone)
@@ -200,66 +220,133 @@ onMounted(async () => {
     showMsg(`获取帖子失败: ${e}`)
   }
 })
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onOverlayKeydown)
+})
 </script>
 
 <template>
-  <div
-    class="post-detail-page"
-    @click="clickHandler"
-    @comment-handle="commentHandler"
-  >
-    <DetailCard
-      v-if="post"
-      :post="post"
-      @info-change="infoChange"
-      @watch-change="(w) => { if (post) post.IsWatched = w }"
-    />
-    <section v-if="post && lottery" class="lottery-detail-wrap">
-      <LotteryDetailBox
-        :post-i-d="post.PostID"
-        :lottery="lottery"
-        @refresh="loadLottery"
-      />
-    </section>
-    <AiPostDetailCard
-      v-if="post && aiAssistData"
-      :data="aiAssistData"
-      :post-id="post.PostID"
-    />
-    <button
-      v-if="digestBtnVisible"
-      class="digest-pref-entry"
-      type="button"
-      @click="showDigestPrefModal = true"
-    >
-      调整日报倾向
-    </button>
-    <DigestPrefModal
-      v-if="showDigestPrefModal"
-      :data="digestPrefData"
-      @close="onPrefModalClose"
-    />
-    <section v-if="post" class="comment-panel">
-      <header class="comment-panel__header">
-        <h2 class="comment-panel__title">
-          评论
-          <span class="comment-panel__count">{{ post.Comment }}</span>
-        </h2>
-        <CommentSortSwitch v-model="commentTimeOrder" />
-      </header>
-      <CommentCard
-        v-for="c in sortedComments"
-        :key="c.PcommentID"
-        :comment="c"
-        :post-id="post.PostID"
-        :commentable="true"
-        :is-dense="false"
-      />
-    </section>
-  </div>
+  <Teleport to="body" :disabled="!isOverlay">
+    <div :class="{ 'post-detail-overlay': isOverlay }" @click.self="isOverlay && closeOverlay()">
+      <button
+        v-if="isOverlay"
+        type="button"
+        class="post-detail-overlay__close"
+        aria-label="关闭"
+        @click="closeOverlay"
+      >
+        <Icon icon="tabler:x" width="20" height="20" aria-hidden="true" />
+      </button>
+      <div
+        class="post-detail-page"
+        :class="{ 'post-detail-page--overlay': isOverlay }"
+        @click="clickHandler"
+        @comment-handle="commentHandler"
+      >
+        <DetailCard
+          v-if="post"
+          :post="post"
+          @info-change="infoChange"
+          @watch-change="(w) => { if (post) post.IsWatched = w }"
+        />
+        <section v-if="post && lottery" class="lottery-detail-wrap">
+          <LotteryDetailBox
+            :post-i-d="post.PostID"
+            :lottery="lottery"
+            @refresh="loadLottery"
+          />
+        </section>
+        <AiPostDetailCard
+          v-if="post && aiAssistData"
+          :data="aiAssistData"
+          :post-id="post.PostID"
+        />
+        <button
+          v-if="digestBtnVisible"
+          class="digest-pref-entry"
+          type="button"
+          @click="showDigestPrefModal = true"
+        >
+          调整日报倾向
+        </button>
+        <DigestPrefModal
+          v-if="showDigestPrefModal"
+          :data="digestPrefData"
+          @close="onPrefModalClose"
+        />
+        <section v-if="post" class="comment-panel">
+          <header class="comment-panel__header">
+            <h2 class="comment-panel__title">
+              评论
+              <span class="comment-panel__count">{{ post.Comment }}</span>
+            </h2>
+            <CommentSortSwitch v-model="commentTimeOrder" />
+          </header>
+          <CommentCard
+            v-for="c in sortedComments"
+            :key="c.PcommentID"
+            :comment="c"
+            :post-id="post.PostID"
+            :commentable="true"
+            :is-dense="false"
+          />
+        </section>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped lang="scss">
+/* ===== PC 弹层模式：信息流点入时全屏遮罩 + 居中卡片，feed 原地保留 ===== */
+.post-detail-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 3.5vh 16px 24px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.post-detail-overlay__close {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.5);
+  }
+}
+
+.post-detail-page--overlay {
+  width: min(760px, 100%);
+  max-width: none;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+  background: var(--color-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
+  overscroll-behavior: contain;
+}
+
 /* 笔记式排版：主内容列居中，桌面端 840px，双端由 .content 的 5% 留白兜底 */
 .post-detail-page {
   display: flex;
