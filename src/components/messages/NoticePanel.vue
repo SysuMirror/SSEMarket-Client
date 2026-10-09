@@ -347,7 +347,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
-/* 通知面板：满高滚动列表，头部 chips + 行式通知 */
+/* 通知面板：满高滚动列表，通栏白底，内容列居中收拢与消息流同宽 */
 .notice-panel {
   display: flex;
   flex-direction: column;
@@ -363,7 +363,10 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
   flex-shrink: 0;
-  padding: 2px 8px 10px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 8px 6px;
 }
 
 .notice-panel__status {
@@ -371,6 +374,9 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
   color: var(--chat-text-secondary);
   font-size: 14px;
 }
@@ -477,6 +483,9 @@ onUnmounted(() => {
 .notice-panel__list {
   flex: 1;
   min-height: 0;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -484,7 +493,7 @@ onUnmounted(() => {
   padding: 0 8px 12px;
 }
 
-/* 通知行：圆底图标 + 内容；已读行透明，未读行白卡高亮 */
+/* 通知行：圆底图标 + 内容；画布为白底，未读行用浅灰底高亮 */
 .notice-row {
   display: flex;
   gap: 12px;
@@ -498,11 +507,10 @@ onUnmounted(() => {
   }
 
   &--unread {
-    background: var(--color-card);
-    box-shadow: var(--color-card-shadow);
+    background: var(--color-tag-bg);
 
     &:hover {
-      background: var(--color-card);
+      background: var(--color-tag-bg);
     }
   }
 }

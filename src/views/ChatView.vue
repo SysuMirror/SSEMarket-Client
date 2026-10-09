@@ -329,6 +329,10 @@ watch([isMobile, mobilePane], () => {
         <Icon icon="tabler:message-circle" class="contact-aside__head-icon" width="20" height="20" aria-hidden="true" />
         <span class="contact-aside__title">私信</span>
       </div>
+      <!-- 嵌入消息中心：列表栏顶部居中标题行（移动端由样式隐藏，保留原头条 Tab） -->
+      <div v-else class="contact-aside__head contact-aside__head--center">
+        <span class="contact-aside__title">消息</span>
+      </div>
       <div class="lite-scrollbar contact-aside__scroll">
         <div
           v-for="entry in contacts"
@@ -482,12 +486,9 @@ watch([isMobile, mobilePane], () => {
         </footer>
       </template>
       <div v-else class="thread-placeholder">
-        <Icon icon="tabler:message-dots" width="36" height="36" class="thread-placeholder__icon" aria-hidden="true" />
+        <Icon icon="tabler:message" width="72" height="72" class="thread-placeholder__icon" aria-hidden="true" />
         <p class="thread-placeholder__title">
-          选择聊天对象
-        </p>
-        <p class="thread-placeholder__desc">
-          {{ embedded ? '在会话列表中选择联系人开始对话' : '在左侧列表中选择一个联系人开始对话' }}
+          点击会话开启聊天
         </p>
       </div>
     </section>
@@ -523,6 +524,12 @@ watch([isMobile, mobilePane], () => {
     gap: 1rem;
     padding: 0 16px 1.25rem;
   }
+
+  /* 嵌入消息中心：通栏无缝，去外边距与间隙 */
+  .chat-page--embedded {
+    padding: 0;
+    gap: 0;
+  }
 }
 
 .chat-page--mobile-list .chat-thread,
@@ -549,19 +556,35 @@ watch([isMobile, mobilePane], () => {
     max-height: calc(90dvh - 100px);
   }
 
-  /* 嵌入消息中心：双卡浮在消息区底色上 */
-  .chat-page--embedded {
-    padding: 10px;
-    gap: 10px;
-  }
-
+  /* 嵌入消息中心：列表栏定宽、右侧 1px 分割、去卡片化，与消息中心白底无缝拼接
+     （--msg-list-w 由消息中心下发，保证与顶部头条左区严格对齐） */
   .chat-page--embedded .contact-aside {
+    width: var(--msg-list-w, 400px);
     max-height: none;
+    background: var(--color-card);
+    border: none;
+    border-right: 1px solid var(--chat-border);
+    border-radius: 0;
+    box-shadow: none;
   }
 
-  /* 嵌入时跟随消息中心容器高度，避免被 90dvh 截短与左栏错位 */
+  /* 嵌入时跟随消息中心容器高度，避免被 90dvh 截短与左栏错位；会话主区同为通栏白底 */
   .chat-page--embedded .chat-thread {
     max-height: none;
+    background: var(--color-card);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* 嵌入时列表行满宽铺排，贴合列表版式 */
+  .chat-page--embedded .contact-aside__scroll {
+    padding: 6px 8px;
+  }
+
+  .chat-page--embedded .contact-row {
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
   }
 }
 
@@ -571,6 +594,11 @@ watch([isMobile, mobilePane], () => {
     padding: 0;
     gap: 0;
     max-width: none;
+  }
+
+  /* 移动端嵌入模式：消息中心头条已有 Tab，列表栏不再重复标题行 */
+  .contact-aside__head--center {
+    display: none;
   }
 
   .chat-page--mobile-list .contact-aside {
@@ -622,6 +650,14 @@ watch([isMobile, mobilePane], () => {
   flex: 1;
 }
 
+/* 嵌入模式：列表栏顶部居中标题行（参考站形态，56px + 底部分割） */
+.contact-aside__head--center {
+  justify-content: center;
+  height: 56px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
 .contact-aside__scroll {
   flex: 1;
   min-height: 0;
@@ -649,12 +685,12 @@ watch([isMobile, mobilePane], () => {
   }
 }
 
-/* 激活会话：品牌蓝浅底 */
+/* 激活会话：整行浅灰底（不用主色，保持克制） */
 .contact-row--active {
-  background: var(--accent-soft);
+  background: var(--color-hover);
 
   &:hover {
-    background: var(--accent-soft);
+    background: var(--color-hover);
   }
 }
 
@@ -664,9 +700,9 @@ watch([isMobile, mobilePane], () => {
 }
 
 .contact-row__avatar.user {
-  --userImage: 44px;
-  width: 44px;
-  min-width: 44px;
+  --userImage: 48px;
+  width: 48px;
+  min-width: 48px;
 }
 
 .contact-row__badge {
@@ -763,7 +799,7 @@ watch([isMobile, mobilePane], () => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--chat-border);
   flex-shrink: 0;
 }
@@ -795,9 +831,9 @@ watch([isMobile, mobilePane], () => {
 }
 
 .thread-head__avatar.user {
-  --userImage: 40px;
-  width: 40px;
-  min-width: 40px;
+  --userImage: 32px;
+  width: 32px;
+  min-width: 32px;
 }
 
 .thread-head__text {
@@ -828,12 +864,25 @@ watch([isMobile, mobilePane], () => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 14px 18px;
+  padding: 14px 16px 18px;
   background: var(--chat-bg-main);
+}
+
+/* 嵌入消息中心：消息区与整体一致用白底 */
+.chat-page--embedded .thread-body {
+  background: var(--color-card);
 }
 
 .thread-msg-group {
   margin-bottom: 4px;
+}
+
+/* 消息流居中窄列，超宽屏下内容聚拢 */
+.thread-msg-group,
+.thread-empty {
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* 时间分割线：12px 弱化文字，通栏居中 */
@@ -858,9 +907,9 @@ watch([isMobile, mobilePane], () => {
 }
 
 .thread-bubble-row__avatar.user {
-  --userImage: 34px;
-  width: 34px;
-  min-width: 34px;
+  --userImage: 28px;
+  width: 28px;
+  min-width: 28px;
   flex-shrink: 0;
 }
 
@@ -884,11 +933,11 @@ watch([isMobile, mobilePane], () => {
 
 /* 气泡：大圆角 + 朝向内侧单侧小圆角 */
 .thread-bubble {
-  padding: 9px 13px;
+  padding: 9px 14px;
   font-size: 15px;
   line-height: 1.5;
   word-break: break-word;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
 }
 
 .thread-bubble--peer {
@@ -898,15 +947,21 @@ watch([isMobile, mobilePane], () => {
   border-bottom-left-radius: var(--radius-sm);
 }
 
+/* 自己的消息：主题色底白字，右对齐 */
 .thread-bubble--self {
-  background: var(--chat-bubble-self);
-  color: var(--chat-text);
-  border: 1px solid var(--chat-bubble-border-self);
+  background: var(--accent);
+  color: var(--color-button);
+  border: 1px solid transparent;
   border-bottom-right-radius: var(--radius-sm);
 }
 
 .thread-bubble--anon {
   border-style: dashed;
+}
+
+/* 匿名通道下自己的气泡：主题色底 + 白色虚线描边区分 */
+.thread-bubble--self.thread-bubble--anon {
+  border: 1px dashed rgba(255, 255, 255, 0.55);
 }
 
 .thread-bubble-row--self .thread-bubble-sender {
@@ -917,12 +972,16 @@ watch([isMobile, mobilePane], () => {
   opacity: 0.85;
 }
 
+/* 撤回提示：居中灰色胶囊 */
 .thread-recalled {
   margin: 10px auto;
   width: fit-content;
   max-width: 90%;
+  padding: 3px 12px;
   font-size: 12px;
   color: var(--chat-text-tips);
+  background: var(--color-tag-bg);
+  border-radius: var(--radius-full);
   text-align: center;
 }
 
@@ -954,10 +1013,10 @@ watch([isMobile, mobilePane], () => {
   line-height: 1.6;
 }
 
-/* ===== 输入区：固定底部，卡片底 + 上边框 ===== */
+/* ===== 输入区：通栏白底 + 上边框分割，内嵌大圆角浅灰输入区 ===== */
 .thread-composer {
   flex-shrink: 0;
-  padding: 8px 12px 12px;
+  padding: 10px 16px 14px;
   background: var(--color-card);
   border-top: 1px solid var(--chat-border);
 }
@@ -998,14 +1057,13 @@ watch([isMobile, mobilePane], () => {
   align-items: flex-end;
   gap: 8px;
   padding: 4px 4px 4px 6px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--chat-border);
-  background: var(--chat-bg-main);
-  transition: box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  border-radius: var(--radius-xl);
+  border: none;
+  background: var(--color-tag-bg);
+  transition: box-shadow 0.15s ease, background 0.15s ease;
 
   &:focus-within {
     background: var(--color-card);
-    border-color: transparent;
     box-shadow: 0 0 0 1.5px var(--accent);
   }
 }
@@ -1065,6 +1123,7 @@ watch([isMobile, mobilePane], () => {
   }
 }
 
+/* 空态：未选中会话，居中淡色水印 + 一句话 */
 .thread-placeholder {
   flex: 1;
   display: flex;
@@ -1073,28 +1132,21 @@ watch([isMobile, mobilePane], () => {
   justify-content: center;
   padding: 2rem 1.5rem;
   text-align: center;
-  background: var(--chat-bg-main);
+  background: var(--color-card);
   color: var(--chat-text-secondary);
 }
 
 .thread-placeholder__icon {
-  color: var(--chat-text-tips);
-  opacity: 0.6;
-  margin-bottom: 12px;
+  color: var(--color-text-muted);
+  opacity: 0.4;
+  margin-bottom: 16px;
 }
 
 .thread-placeholder__title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--chat-text);
-  margin: 0 0 6px;
-}
-
-.thread-placeholder__desc {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--chat-text-secondary);
   margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  max-width: 280px;
 }
 
 @media screen and (max-width: 768px) {

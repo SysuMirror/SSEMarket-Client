@@ -45,39 +45,48 @@ watch(
 
 <template>
   <div class="msg-hub">
+    <!-- 顶部头条：左区与列表栏同宽（右边框分割）居中放 Tab 胶囊，右区放总未读或留白 -->
     <header class="msg-hub__head">
-      <h1 class="msg-hub__title">
-        消息
+      <div class="msg-hub__head-main">
+        <h1 class="msg-hub__title">
+          消息
+          <span v-if="totalUnread > 0" class="msg-hub__total-badge">
+            {{ totalUnread > 99 ? '99+' : totalUnread }}
+          </span>
+        </h1>
+
+        <div class="msg-hub__tabs" role="tablist" aria-label="消息类型">
+          <button
+            type="button"
+            role="tab"
+            class="msg-hub__tab"
+            :class="{ 'msg-hub__tab--active': activeTab === 'notice' }"
+            :aria-selected="activeTab === 'notice'"
+            @click="switchTab('notice')"
+          >
+            <Icon icon="tabler:bell" width="16" height="16" aria-hidden="true" />
+            <span>互动通知</span>
+            <span v-if="unreadNotice > 0" class="msg-hub__tab-badge">{{ unreadNotice > 99 ? '99+' : unreadNotice }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="msg-hub__tab"
+            :class="{ 'msg-hub__tab--active': activeTab === 'chat' }"
+            :aria-selected="activeTab === 'chat'"
+            @click="switchTab('chat')"
+          >
+            <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
+            <span>私信</span>
+            <span v-if="unreadChat > 0" class="msg-hub__tab-badge">{{ unreadChat > 99 ? '99+' : unreadChat }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="msg-hub__head-side">
         <span v-if="totalUnread > 0" class="msg-hub__total-badge">
           {{ totalUnread > 99 ? '99+' : totalUnread }}
         </span>
-      </h1>
-
-      <div class="msg-hub__tabs" role="tablist" aria-label="消息类型">
-        <button
-          type="button"
-          role="tab"
-          class="msg-hub__tab"
-          :class="{ 'msg-hub__tab--active': activeTab === 'notice' }"
-          :aria-selected="activeTab === 'notice'"
-          @click="switchTab('notice')"
-        >
-          <Icon icon="tabler:bell" width="16" height="16" aria-hidden="true" />
-          <span>互动通知</span>
-          <span v-if="unreadNotice > 0" class="msg-hub__tab-badge">{{ unreadNotice > 99 ? '99+' : unreadNotice }}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="msg-hub__tab"
-          :class="{ 'msg-hub__tab--active': activeTab === 'chat' }"
-          :aria-selected="activeTab === 'chat'"
-          @click="switchTab('chat')"
-        >
-          <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
-          <span>私信</span>
-          <span v-if="unreadChat > 0" class="msg-hub__tab-badge">{{ unreadChat > 99 ? '99+' : unreadChat }}</span>
-        </button>
       </div>
     </header>
 
@@ -93,26 +102,49 @@ watch(
 </template>
 
 <style scoped lang="scss">
-/* 消息中心：满高页，头部标题 + 频道 chips，内部面板各自滚动 */
+/* 消息中心：满高通栏白底双容器，去掉外层灰底与卡片缝隙。
+   --msg-list-w 与内嵌会话列表栏宽度共用，头条左区与列表栏严格对齐 */
 .msg-hub {
+  --msg-list-w: 400px;
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
   height: 100%;
   min-height: 0;
-  color: var(--chat-text);
+  background: var(--color-card);
+  color: var(--color-text);
   box-sizing: border-box;
 }
 
+/* 顶部头条：~52px，左区右边框分割，右区展示总未读 */
 .msg-hub__head {
   flex-shrink: 0;
   display: flex;
+  align-items: stretch;
+  min-height: 52px;
+  border-bottom: 1px solid var(--chat-border);
+}
+
+.msg-hub__head-main {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 8px;
-  padding: 4px 4px 10px;
+  width: var(--msg-list-w);
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 4px 10px;
+  border-right: 1px solid var(--chat-border);
+  box-sizing: border-box;
+}
+
+.msg-hub__head-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 16px;
 }
 
 .msg-hub__title {
@@ -120,8 +152,8 @@ watch(
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--color-text);
   min-width: 0;
 }
@@ -144,6 +176,7 @@ watch(
   align-items: center;
   flex-shrink: 0;
   gap: 6px;
+  min-width: 0;
 }
 
 .msg-hub__tab {
@@ -194,55 +227,44 @@ watch(
   text-align: center;
 }
 
+/* 内容区：通栏白底，面板各自内部滚动 */
 .msg-hub__body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--chat-bg-main);
-  border-radius: var(--radius-xl);
+  background: var(--color-card);
 }
 
 .msg-hub__panel {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.msg-hub__panel--notice {
-  background: var(--chat-bg-main);
-}
-
-.msg-hub__panel--chat {
-  background: var(--chat-bg-main);
-}
-
 @media screen and (min-width: 769px) {
-  /* PC 端侧栏已有「消息」入口，标题让位给 chips */
+  /* PC 端侧栏已有「消息」入口，头条左区只放 Tab 胶囊 */
   .msg-hub__title {
     display: none;
-  }
-
-  .msg-hub__head {
-    padding: 2px 4px 10px;
   }
 }
 
 @media screen and (max-width: 768px) {
-  .msg-hub {
-    max-width: none;
+  /* 移动端：头条退化为「标题 + Tab」单行通栏，右区撤掉 */
+  .msg-hub__head-main {
+    flex: 1;
+    width: auto;
+    justify-content: space-between;
+    border-right: none;
+    padding: 4px 8px;
   }
 
-  /* 移动端内容区通栏，不做圆角容器 */
-  .msg-hub__body {
-    border-radius: 0;
-  }
-
-  .msg-hub__head {
-    padding: 4px 2px 8px;
+  .msg-hub__head-side {
+    display: none;
   }
 
   .msg-hub__tab {
