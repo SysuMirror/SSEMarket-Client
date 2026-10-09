@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { Icon } from '@iconify/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getSelfAllInfo } from '@/api/info/getInfo'
 import ModeButton from '@/components/ModeButton.vue'
@@ -30,19 +30,6 @@ const userLink = computed(() => (isLoggedIn.value ? `/user/${userInfo.userID}` :
 /** 昵称为空时兜底文案 */
 const displayName = computed(() => userInfo.name || '未登录')
 
-onMounted(() => {
-  // 已登录时静默拉取一次完整资料以取得 score；接口挂掉不影响侧栏其余功能
-  if (!isLoggedIn.value)
-    return
-  getSelfAllInfo(userInfo.userID)
-    .then((info) => {
-      userScore.value = info.score
-    })
-    .catch(() => {
-      // 静默失败：等级徽章保持隐藏
-    })
-})
-
 interface SidebarItem {
   to: string
   label: string
@@ -55,6 +42,7 @@ interface SidebarItem {
   mark?: string
 }
 
+/* —— 主列表：高频核心入口 —— */
 const items: SidebarItem[] = [
   { to: '/', label: '发现', icon: 'tabler:home', exact: true },
   { to: '/partitions', label: '分区广场', icon: 'tabler:layout-grid' },
@@ -63,16 +51,73 @@ const items: SidebarItem[] = [
   { to: '/shop', label: '商城', icon: 'tabler:shopping-bag' },
   { to: '/music', label: '音乐', icon: 'tabler:music' },
   { to: '/smart-xiaoqiu', label: '小秋', icon: 'tabler:sparkles', mark: 'AI' },
-  { to: '/messages', label: '消息', icon: 'tabler:message', badge: true },
   { to: '/workbench', label: '工作台', icon: 'tabler:apps' },
+]
+
+/* —— 「更多」面板：低频入口收纳（路由项 + 深色模式行） —— */
+const moreItems: SidebarItem[] = [
+  { to: '/messages', label: '消息', icon: 'tabler:message', badge: true },
   { to: '/save', label: '收藏', icon: 'tabler:bookmark' },
   { to: '/history', label: '历史', icon: 'tabler:history' },
   { to: '/feedback', label: '反馈', icon: 'tabler:flag' },
+  { to: '/options', label: '设置', icon: 'tabler:settings' },
 ]
 
 function isActive(to: string, exact?: boolean) {
   return exact ? route.path === to : route.path.startsWith(to)
 }
+
+/* —— 「更多」面板开关 —— */
+const isMoreOpen = ref(false)
+
+/** 包住「更多」行与面板的容器：外点关闭时的包含判断锚点 */
+const moreRef = ref<HTMLElement | null>(null)
+
+/** 当前路由落在面板内时，「更多」行显示小圆点提示 */
+const moreActive = computed(() => moreItems.some(item => isActive(item.to, item.exact)))
+
+function toggleMore() {
+  isMoreOpen.value = !isMoreOpen.value
+}
+
+function closeMore() {
+  isMoreOpen.value = false
+}
+
+/** 点击面板与「更多」行以外任意处关闭面板 */
+function onDocumentClick(e: MouseEvent) {
+  if (!isMoreOpen.value)
+    return
+  if (moreRef.value && !moreRef.value.contains(e.target as Node))
+    closeMore()
+}
+
+/** ESC 关闭面板 */
+function onDocumentKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape')
+    closeMore()
+}
+
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onDocumentKeydown)
+
+  // 已登录时静默拉取一次完整资料以取得 score；接口挂掉不影响侧栏其余功能
+  if (!isLoggedIn.value)
+    return
+  getSelfAllInfo(userInfo.userID)
+    .then((info) => {
+      userScore.value = info.score
+    })
+    .catch(() => {
+      // 静默失败：等级徽章保持隐藏
+    })
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onDocumentKeydown)
+})
 </script>
 
 <template>
@@ -107,6 +152,7 @@ function isActive(to: string, exact?: boolean) {
     </nav>
 
     <div class="pc-sidebar__foot">
+      <!-- 用户区保留在 foot 原位 -->
       <RouterLink :to="userLink" class="pc-sidebar__item pc-sidebar__user">
         <UserAvatar
           class="pc-sidebar__user-avatar"
@@ -124,17 +170,54 @@ function isActive(to: string, exact?: boolean) {
           >{{ levelNameHandler(userScore) }}</span>
         </span>
       </RouterLink>
-      <RouterLink to="/options" class="pc-sidebar__item">
-        <span class="pc-sidebar__icon">
-          <Icon icon="tabler:settings" width="22" height="22" aria-hidden="true" />
-        </span>
-        <span class="pc-sidebar__label">设置</span>
-      </RouterLink>
-      <div class="pc-sidebar__item pc-sidebar__mode-row">
-        <span class="pc-sidebar__icon">
-          <ModeButton />
-        </span>
-        <span class="pc-sidebar__label">深色模式</span>
+
+      <!-- 「更多」行 + 向上弹出的收纳面板 -->
+      <div ref="moreRef" class="pc-sidebar__more">
+        <button
+          type="button"
+          class="pc-sidebar__item pc-sidebar__more-btn"
+          :class="{ 'pc-sidebar__item--active': isMoreOpen }"
+          aria-haspopup="true"
+          :aria-expanded="isMoreOpen"
+          @click="toggleMore"
+        >
+          <span class="pc-sidebar__icon">
+            <Icon icon="tabler:dots" width="22" height="22" aria-hidden="true" />
+          </span>
+          <span class="pc-sidebar__label">更多</span>
+          <!-- 当前路由在面板内时的小圆点提示 -->
+          <span v-if="moreActive" class="pc-sidebar__more-dot" aria-hidden="true" />
+        </button>
+
+        <Transition name="pc-more">
+          <div v-if="isMoreOpen" class="pc-sidebar__panel">
+            <RouterLink
+              v-for="item in moreItems"
+              :key="item.to"
+              :to="item.to"
+              class="pc-sidebar__item"
+              :class="{ 'pc-sidebar__item--active': isActive(item.to, item.exact) }"
+              @click="closeMore"
+            >
+              <span class="pc-sidebar__icon">
+                <Icon :icon="item.icon" width="22" height="22" aria-hidden="true" />
+              </span>
+              <span class="pc-sidebar__label">{{ item.label }}</span>
+              <span
+                v-if="item.badge && unreadNoticeNum + unreadChatNum > 0"
+                class="pc-sidebar__badge"
+              >
+                {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
+              </span>
+            </RouterLink>
+            <div class="pc-sidebar__item pc-sidebar__mode-row">
+              <span class="pc-sidebar__icon">
+                <ModeButton />
+              </span>
+              <span class="pc-sidebar__label">深色模式</span>
+            </div>
+          </div>
+        </Transition>
       </div>
     </div>
   </aside>
@@ -188,6 +271,20 @@ function isActive(to: string, exact?: boolean) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* 「更多」行原生 button 重置：放在 .pc-sidebar__item 之前，
+   共用外观（hover 底、字号、激活字重）由后面的规则覆盖 */
+.pc-sidebar__more-btn {
+  appearance: none;
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .pc-sidebar__item {
@@ -268,6 +365,53 @@ function isActive(to: string, exact?: boolean) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* 「更多」容器：面板的相对定位锚点 */
+.pc-sidebar__more {
+  position: relative;
+}
+
+/* 向上展开的收纳面板：与侧栏左右边缘对齐（负 margin 抵消侧栏内边距），
+   token 取色，暗色自动适配 */
+.pc-sidebar__panel {
+  position: absolute;
+  left: -12px;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  box-sizing: border-box;
+  width: calc(100% + 24px);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
+  transform-origin: bottom left;
+}
+
+/* 面板出入场：轻量上浮 + 淡入 */
+.pc-more-enter-active,
+.pc-more-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.pc-more-enter-from,
+.pc-more-leave-to {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+}
+
+/* 「更多」行小圆点：当前路由收纳在面板内时的提示 */
+.pc-sidebar__more-dot {
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-like);
+  flex-shrink: 0;
 }
 
 /* 底部用户区：40px 头像 + 右侧两行（昵称 / 等级徽章）。
