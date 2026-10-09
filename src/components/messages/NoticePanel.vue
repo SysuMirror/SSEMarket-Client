@@ -250,7 +250,7 @@ onUnmounted(() => {
         :disabled="noticesUnread.length === 0 || loading"
         @click="readAll"
       >
-        <Icon icon="tabler:checks" width="18" height="18" aria-hidden="true" />
+        <Icon icon="tabler:checks" width="16" height="16" aria-hidden="true" />
         {{ noticesUnread.length === 0 ? '暂无未读' : '全部已读' }}
       </button>
     </div>
@@ -261,34 +261,34 @@ onUnmounted(() => {
 
     <div v-else ref="listRef" class="lite-scrollbar notice-panel__list">
       <template v-if="activeList.length">
+        <!-- 通知行：圆底图标 + 标题 + 摘要 + 时间，未读行白卡高亮 -->
         <article
           v-for="notice in activeList"
           :key="notice.noticeID"
-          class="notice-card"
-          :class="{ 'notice-card--unread': readPage }"
+          class="notice-row"
+          :class="{ 'notice-row--unread': readPage }"
         >
-          <div class="notice-card__avatar-wrap">
+          <div class="notice-row__icon">
             <UserAvatar :src="notice.senderAvatar" :user-id="notice.senderID ?? 0" />
+            <span v-if="readPage" class="notice-row__dot" aria-hidden="true" />
           </div>
-          <div class="notice-card__body">
-            <div class="notice-card__meta">
-              <span class="notice-card__sender">{{ notice.senderName }}</span>
-              <time class="notice-card__time" :datetime="notice.time">{{ strHandler('time', notice.time) }}</time>
+          <div class="notice-row__body">
+            <div class="notice-row__head">
+              <span class="notice-row__sender">{{ notice.senderName }}</span>
+              <span v-if="notice.type" class="notice-row__type">{{ noticeTypeLabel(notice.type) }}</span>
+              <time class="notice-row__time" :datetime="notice.time">{{ strHandler('time', notice.time) }}</time>
             </div>
-            <p class="notice-card__content">
+            <p class="notice-row__content">
               {{ notice.content }}
             </p>
-            <div v-if="notice.type" class="notice-card__type">
-              {{ noticeTypeLabel(notice.type) }}
-            </div>
-            <div class="notice-card__actions">
+            <div class="notice-row__actions">
               <template v-if="readPage">
                 <button
                   type="button"
                   class="notice-btn notice-btn--ghost"
                   @click="readComment(notice.noticeID)"
                 >
-                  <Icon icon="tabler:circle-check" width="16" height="16" aria-hidden="true" />
+                  <Icon icon="tabler:circle-check" width="15" height="15" aria-hidden="true" />
                   标为已读
                 </button>
                 <button
@@ -297,7 +297,7 @@ onUnmounted(() => {
                   :disabled="notice.postID === 0"
                   @click="changeToPost(notice.postID, notice.noticeID)"
                 >
-                  <Icon icon="tabler:article" width="16" height="16" aria-hidden="true" />
+                  <Icon icon="tabler:article" width="15" height="15" aria-hidden="true" />
                   {{ notice.postID === 0 ? '原帖已删除' : '查看原帖' }}
                 </button>
               </template>
@@ -308,7 +308,7 @@ onUnmounted(() => {
                   :disabled="notice.postID === 0"
                   @click="changeToPost(notice.postID, notice.noticeID)"
                 >
-                  <Icon icon="tabler:article" width="16" height="16" aria-hidden="true" />
+                  <Icon icon="tabler:article" width="15" height="15" aria-hidden="true" />
                   {{ notice.postID === 0 ? '原帖已删除' : '查看原帖' }}
                 </button>
               </template>
@@ -331,8 +331,8 @@ onUnmounted(() => {
         <Icon
           :icon="readPage ? 'tabler:bell-off' : 'tabler:inbox'"
           class="notice-empty__icon"
-          width="48"
-          height="48"
+          width="36"
+          height="36"
           aria-hidden="true"
         />
         <p class="notice-empty__title">
@@ -347,6 +347,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
+/* 通知面板：满高滚动列表，头部 chips + 行式通知 */
 .notice-panel {
   display: flex;
   flex-direction: column;
@@ -360,9 +361,9 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 8px;
   flex-shrink: 0;
-  padding: 0 14px 12px;
+  padding: 2px 8px 10px;
 }
 
 .notice-panel__status {
@@ -378,7 +379,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding: 12px 0 4px;
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--chat-text-tips);
 
   &--loading {
@@ -386,13 +387,11 @@ onUnmounted(() => {
   }
 }
 
+/* 未读/已读 chips：默认透明底，激活浅灰胶囊 */
 .notice-panel__tabs {
   display: inline-flex;
-  padding: 4px;
-  background: var(--chat-bg-main);
-  border: 1px solid var(--chat-border);
-  border-radius: 14px;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
 }
 
 .notice-panel__tab {
@@ -401,65 +400,72 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 16px;
+  margin: 0;
+  padding: 6px 14px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   background: transparent;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
   font-size: 14px;
   font-weight: 500;
-  cursor: pointer;
   font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background 0.15s ease,
     color 0.15s ease;
 
-  &--active {
-    background: var(--chat-bg-highlight);
-    color: var(--chat-text);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
   }
 
-  &:not(&--active):hover {
-    color: var(--chat-text);
+  &--active {
+    background: var(--color-tag-bg);
+    color: var(--color-text);
+    font-weight: 700;
+
+    &:hover {
+      background: var(--color-tag-bg);
+    }
   }
 }
 
 .notice-panel__tab-count {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
+  min-width: 18px;
+  padding: 0 5px;
   font-size: 11px;
-  font-weight: 600;
-  line-height: 20px;
+  font-weight: 700;
+  line-height: 18px;
   text-align: center;
-  color: var(--chat-unread-text);
-  background: var(--chat-unread-bg);
-  border-radius: 999px;
+  color: var(--color-unread-text);
+  background: var(--color-unread-bg);
+  border-radius: var(--radius-full);
 }
 
 .notice-panel__mark-all {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border: 1px solid var(--chat-border-strong);
-  border-radius: 12px;
-  background: var(--chat-bg-highlight);
-  color: var(--chat-text-secondary);
+  gap: 5px;
+  margin: 0;
+  padding: 6px 13px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 500;
-  cursor: pointer;
   font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition:
-    border-color 0.15s ease,
+    background 0.15s ease,
     color 0.15s ease,
-    background 0.15s ease;
+    opacity 0.15s ease;
 
   &:hover:not(:disabled) {
-    border-color: var(--chat-accent);
-    color: var(--chat-accent);
-    background: var(--chat-accent-soft);
+    color: var(--color-text);
+    background: var(--color-hover);
   }
 
   &:disabled {
@@ -474,95 +480,117 @@ onUnmounted(() => {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 0 14px 14px;
+  gap: 2px;
+  padding: 0 8px 12px;
 }
 
-.notice-card {
+/* 通知行：圆底图标 + 内容；已读行透明，未读行白卡高亮 */
+.notice-row {
   display: flex;
   gap: 12px;
-  padding: 14px 14px 12px;
-  background: var(--chat-bg-highlight);
-  border: 1px solid var(--chat-border);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: border-color 0.15s ease;
+  padding: 12px 10px;
+  border-radius: var(--radius-lg);
+  transition: background 0.15s ease;
   flex-shrink: 0;
-
-  &--unread {
-    border-color: var(--chat-bubble-border-self);
-    background: var(--chat-bg-elevated);
-  }
 
   &:hover {
-    border-color: var(--chat-border-strong);
+    background: var(--color-hover);
+  }
+
+  &--unread {
+    background: var(--color-card);
+    box-shadow: var(--color-card-shadow);
+
+    &:hover {
+      background: var(--color-card);
+    }
   }
 }
 
-.notice-card__avatar-wrap {
+/* 头像圆底：品牌蓝浅底托底 */
+.notice-row__icon {
+  position: relative;
   flex-shrink: 0;
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
 
   :deep(.user) {
-    width: 48px;
-    height: 48px;
-    align-items: center;
-  }
-
-  :deep(.user-avatar) {
-    width: 48px;
-    height: 48px;
-  }
-
-  :deep(.user-avatar-img) {
-    width: 48px !important;
-    height: 48px !important;
+    --userImage: 38px;
+    width: 38px;
+    min-width: 38px;
   }
 }
 
-.notice-card__body {
+/* 未读红点 */
+.notice-row__dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-unread-bg);
+  box-shadow: 0 0 0 2px var(--color-card);
+}
+
+.notice-row__body {
   min-width: 0;
   flex: 1;
 }
 
-.notice-card__meta {
+.notice-row__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
 }
 
-.notice-card__sender {
-  font-size: 15px;
+.notice-row__sender {
+  font-size: 14px;
   font-weight: 600;
   color: var(--chat-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
-.notice-card__time {
+/* 通知类型：主色系 pill */
+.notice-row__type {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.notice-row__time {
+  margin-left: auto;
+  flex-shrink: 0;
   font-size: 12px;
   color: var(--chat-text-tips);
   white-space: nowrap;
 }
 
-.notice-card__content {
-  margin: 0 0 8px;
-  font-size: 15px;
+.notice-row__content {
+  margin: 4px 0 8px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--chat-text-secondary);
   word-break: break-word;
   white-space: pre-wrap;
 }
 
-.notice-card__type {
-  font-size: 11px;
-  color: var(--chat-text-tips);
-  margin-bottom: 10px;
-}
-
-.notice-card__actions {
+.notice-row__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -572,14 +600,16 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 10px;
+  gap: 5px;
+  margin: 0;
+  padding: 6px 13px;
+  border-radius: var(--radius-full);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   font-family: inherit;
   border: 1px solid transparent;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background 0.15s ease,
     border-color 0.15s ease,
@@ -587,23 +617,24 @@ onUnmounted(() => {
     opacity 0.15s ease;
 
   &--ghost {
-    background: var(--chat-bg-main);
-    border-color: var(--chat-border);
+    background: transparent;
+    border-color: var(--chat-border-strong);
     color: var(--chat-text-secondary);
 
     &:hover {
-      border-color: var(--chat-border-strong);
+      background: var(--color-hover);
       color: var(--chat-text);
     }
   }
 
   &--primary {
-    background: var(--chat-accent);
-    border-color: var(--chat-accent);
-    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--color-button);
 
     &:hover:not(:disabled) {
-      filter: brightness(1.05);
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
     }
 
     &:disabled {
@@ -620,28 +651,25 @@ onUnmounted(() => {
   justify-content: center;
   padding: 3rem 1.5rem;
   text-align: center;
-  background: var(--chat-bg-main);
-  border: 1px dashed var(--chat-border);
-  border-radius: 16px;
   flex: 1;
 }
 
 .notice-empty__icon {
   color: var(--chat-text-tips);
-  opacity: 0.5;
+  opacity: 0.6;
   margin-bottom: 12px;
 }
 
 .notice-empty__title {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--chat-text);
 }
 
 .notice-empty__hint {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--chat-text-secondary);
   max-width: 260px;
@@ -666,7 +694,7 @@ onUnmounted(() => {
     justify-content: center;
   }
 
-  .notice-card__actions {
+  .notice-row__actions {
     flex-direction: column;
   }
 

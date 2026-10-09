@@ -326,7 +326,7 @@ watch([isMobile, mobilePane], () => {
   >
     <aside v-show="showContactAside" class="contact-aside">
       <div v-if="!embedded" class="contact-aside__head">
-        <Icon icon="tabler:message-circle" class="contact-aside__head-icon" aria-hidden="true" />
+        <Icon icon="tabler:message-circle" class="contact-aside__head-icon" width="20" height="20" aria-hidden="true" />
         <span class="contact-aside__title">私信</span>
       </div>
       <div class="lite-scrollbar contact-aside__scroll">
@@ -354,8 +354,9 @@ watch([isMobile, mobilePane], () => {
             <span v-if="entry.unRead" class="contact-row__badge">{{ entry.unRead > 99 ? '99+' : entry.unRead }}</span>
           </div>
           <div class="contact-row__meta">
-            <div class="contact-row__name">
-              {{ contactDisplayName(entry) }}
+            <div class="contact-row__top">
+              <span class="contact-row__name">{{ contactDisplayName(entry) }}</span>
+              <time v-if="entry.lastMessageAt" class="contact-row__time">{{ new Date(entry.lastMessageAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) }}</time>
             </div>
             <div class="contact-row__preview">
               {{ entry.lastMessagePreview || entry.intro }}
@@ -481,7 +482,7 @@ watch([isMobile, mobilePane], () => {
         </footer>
       </template>
       <div v-else class="thread-placeholder">
-        <Icon icon="tabler:message-dots" width="48" height="48" class="thread-placeholder__icon" aria-hidden="true" />
+        <Icon icon="tabler:message-dots" width="36" height="36" class="thread-placeholder__icon" aria-hidden="true" />
         <p class="thread-placeholder__title">
           选择聊天对象
         </p>
@@ -494,6 +495,7 @@ watch([isMobile, mobilePane], () => {
 </template>
 
 <style scoped lang="scss">
+/* ===== 聊天页骨架：满高双栏，移动端单 pane 切换 ===== */
 .chat-page {
   display: flex;
   width: 100%;
@@ -528,15 +530,16 @@ watch([isMobile, mobilePane], () => {
   display: none;
 }
 
+/* ===== 会话列表（左栏） ===== */
 .contact-aside {
   display: flex;
   flex-direction: column;
-  background: var(--chat-bg-highlight);
+  background: var(--chat-bg-elevated);
   border: 1px solid var(--chat-border);
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
   min-height: 0;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--color-card-shadow);
 }
 
 @media screen and (min-width: 769px) {
@@ -546,18 +549,19 @@ watch([isMobile, mobilePane], () => {
     max-height: calc(90dvh - 100px);
   }
 
-  .chat-page--embedded .contact-aside {
-    max-height: none;
-    height: 100%;
-    border-radius: 0;
-    border-top: none;
-    border-bottom: none;
+  /* 嵌入消息中心：双卡浮在消息区底色上 */
+  .chat-page--embedded {
+    padding: 10px;
+    gap: 10px;
   }
 
+  .chat-page--embedded .contact-aside {
+    max-height: none;
+  }
+
+  /* 嵌入时跟随消息中心容器高度，避免被 90dvh 截短与左栏错位 */
   .chat-page--embedded .chat-thread {
-    border-radius: 0;
-    border-top: none;
-    border-bottom: none;
+    max-height: none;
   }
 }
 
@@ -574,9 +578,8 @@ watch([isMobile, mobilePane], () => {
     flex: 1 1 0;
     max-height: none;
     height: 100%;
+    border: none;
     border-radius: 0;
-    border-left: none;
-    border-right: none;
   }
 
   .chat-page--mobile-thread .chat-thread {
@@ -585,9 +588,8 @@ watch([isMobile, mobilePane], () => {
     width: 100%;
     max-height: none;
     height: 100%;
+    border: none;
     border-radius: 0;
-    border-left: none;
-    border-right: none;
   }
 
   .chat-page--mobile-thread .thread-composer {
@@ -602,14 +604,13 @@ watch([isMobile, mobilePane], () => {
 .contact-aside__head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
   padding: 14px 16px;
   font-weight: 600;
-  font-size: 1.05rem;
-  letter-spacing: 0.02em;
+  font-size: 16px;
   color: var(--chat-text);
   border-bottom: 1px solid var(--chat-border);
-  background: var(--chat-bg-elevated);
+  flex-shrink: 0;
 }
 
 .contact-aside__head-icon {
@@ -625,29 +626,36 @@ watch([isMobile, mobilePane], () => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding: 4px 6px;
 }
 
-.chat-page--embedded .contact-aside__scroll {
-  padding-top: 4px;
-}
-
+/* 会话行：头像 + 昵称/时间 + 最后一条预览 + 未读红点 */
 .contact-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 10px 8px;
   cursor: pointer;
-  border-bottom: 1px solid var(--chat-border);
+  border-radius: var(--radius-lg);
   transition: background 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
+  &:hover {
+    background: var(--color-hover);
+  }
+
   &:active {
-    background: var(--chat-bg-main);
+    background: var(--color-active);
   }
 }
 
+/* 激活会话：品牌蓝浅底 */
 .contact-row--active {
-  background: var(--chat-accent-soft);
+  background: var(--accent-soft);
+
+  &:hover {
+    background: var(--accent-soft);
+  }
 }
 
 .contact-row__avatar-wrap {
@@ -655,39 +663,34 @@ watch([isMobile, mobilePane], () => {
   flex-shrink: 0;
 }
 
-.contact-row__avatar {
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  aspect-ratio: 1;
+.contact-row__avatar.user {
+  --userImage: 44px;
+  width: 44px;
+  min-width: 44px;
 }
 
 .contact-row__badge {
   position: absolute;
-  top: -2px;
-  right: -4px;
+  top: -3px;
+  right: -5px;
   min-width: 18px;
-  height: 18px;
   padding: 0 5px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 18px;
   text-align: center;
-  color: var(--chat-unread-text);
-  background: var(--chat-unread-bg);
-  border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--chat-bg-highlight);
+  color: var(--color-unread-text);
+  background: var(--color-unread-bg);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--chat-bg-elevated);
 }
 
 .contact-row--masked .contact-row__name {
   color: var(--chat-text-secondary);
 }
 
-.contact-row__avatar-wrap--anon {
-  .contact-row__avatar {
-    opacity: 0.88;
-  }
+.contact-row__avatar-wrap--anon .contact-row__avatar {
+  opacity: 0.88;
 }
 
 .contact-row__meta {
@@ -695,12 +698,28 @@ watch([isMobile, mobilePane], () => {
   flex: 1;
 }
 
+.contact-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 .contact-row__name {
+  min-width: 0;
   font-size: 15px;
   font-weight: 600;
   color: var(--chat-text);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-row__time {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--chat-text-tips);
   white-space: nowrap;
 }
 
@@ -720,17 +739,18 @@ watch([isMobile, mobilePane], () => {
   color: var(--chat-text-tips);
 }
 
+/* ===== 会话主区（右栏） ===== */
 .chat-thread {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--chat-bg-highlight);
+  background: var(--chat-bg-elevated);
   border: 1px solid var(--chat-border);
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--color-card-shadow);
 }
 
 @media screen and (min-width: 769px) {
@@ -743,9 +763,8 @@ watch([isMobile, mobilePane], () => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px 10px 8px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--chat-border);
-  background: var(--chat-bg-elevated);
   flex-shrink: 0;
 }
 
@@ -753,27 +772,32 @@ watch([isMobile, mobilePane], () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-full);
   background: transparent;
-  color: var(--chat-accent);
+  color: var(--color-text-secondary);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 
   &:active {
-    background: var(--chat-accent-soft);
+    background: var(--color-active);
   }
 }
 
-.thread-head__avatar {
+.thread-head__avatar.user {
+  --userImage: 40px;
   width: 40px;
   min-width: 40px;
-  height: 40px;
-  border-radius: 50%;
 }
 
 .thread-head__text {
@@ -799,11 +823,12 @@ watch([isMobile, mobilePane], () => {
   white-space: nowrap;
 }
 
+/* ===== 消息流 ===== */
 .thread-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 14px 16px;
+  padding: 14px 14px 18px;
   background: var(--chat-bg-main);
 }
 
@@ -811,18 +836,12 @@ watch([isMobile, mobilePane], () => {
   margin-bottom: 4px;
 }
 
+/* 时间分割线：12px 弱化文字，通栏居中 */
 .thread-time {
-  display: block;
-  width: fit-content;
-  max-width: 90%;
-  margin: 12px auto 8px;
+  margin: 14px 0 8px;
   font-size: 12px;
   text-align: center;
   color: var(--chat-text-tips);
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--chat-bg-highlight);
-  border: 1px solid var(--chat-border);
 }
 
 .thread-bubble-row {
@@ -838,11 +857,10 @@ watch([isMobile, mobilePane], () => {
   flex-direction: row-reverse;
 }
 
-.thread-bubble-row__avatar {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  border-radius: 50%;
+.thread-bubble-row__avatar.user {
+  --userImage: 34px;
+  width: 34px;
+  min-width: 34px;
   flex-shrink: 0;
 }
 
@@ -864,26 +882,27 @@ watch([isMobile, mobilePane], () => {
   padding: 0 2px;
 }
 
+/* 气泡：大圆角 + 朝向内侧单侧小圆角 */
 .thread-bubble {
-  padding: 10px 14px;
+  padding: 9px 13px;
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.5;
   word-break: break-word;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
 }
 
 .thread-bubble--peer {
   background: var(--chat-bubble-peer);
   color: var(--chat-text);
   border: 1px solid var(--chat-bubble-border-peer);
-  border-bottom-left-radius: 6px;
+  border-bottom-left-radius: var(--radius-sm);
 }
 
 .thread-bubble--self {
   background: var(--chat-bubble-self);
   color: var(--chat-text);
   border: 1px solid var(--chat-bubble-border-self);
-  border-bottom-right-radius: 6px;
+  border-bottom-right-radius: var(--radius-sm);
 }
 
 .thread-bubble--anon {
@@ -899,15 +918,11 @@ watch([isMobile, mobilePane], () => {
 }
 
 .thread-recalled {
-  margin: 8px auto;
+  margin: 10px auto;
   width: fit-content;
   max-width: 90%;
-  padding: 6px 14px;
   font-size: 12px;
   color: var(--chat-text-tips);
-  background: var(--chat-bg-highlight);
-  border: 1px dashed var(--chat-border);
-  border-radius: 999px;
   text-align: center;
 }
 
@@ -939,50 +954,65 @@ watch([isMobile, mobilePane], () => {
   line-height: 1.6;
 }
 
+/* ===== 输入区：固定底部，卡片底 + 上边框 ===== */
 .thread-composer {
   flex-shrink: 0;
-  padding: 10px 12px 14px;
-  background: var(--chat-bg-elevated);
+  padding: 8px 12px 12px;
+  background: var(--color-card);
   border-top: 1px solid var(--chat-border);
 }
 
 .thread-composer__hint {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin: 0 0 8px 2px;
   padding: 4px 10px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: none;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
   font-size: 12px;
   color: var(--chat-text-tips);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
 
   &:hover {
     color: var(--chat-text-secondary);
+    background: var(--color-hover);
   }
 }
 
 .thread-composer__hint--active {
-  color: var(--chat-accent);
-  background: var(--chat-accent-soft);
-  border-color: var(--chat-accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+
+  &:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 .thread-composer__bar {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
-  padding: 6px 6px 6px 12px;
-  border-radius: 22px;
-  border: 1px solid var(--chat-border-strong);
+  gap: 8px;
+  padding: 4px 4px 4px 6px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--chat-border);
   background: var(--chat-bg-main);
+  transition: box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+
+  &:focus-within {
+    background: var(--color-card);
+    border-color: transparent;
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
 }
 
 .thread-composer__input {
   flex: 1;
+  min-width: 0;
   min-height: 40px;
   max-height: 120px;
   resize: none;
@@ -993,7 +1023,7 @@ watch([isMobile, mobilePane], () => {
   line-height: 1.4;
   font-family: inherit;
   color: var(--chat-text);
-  padding: 10px 0;
+  padding: 10px 4px;
 
   &::placeholder {
     color: var(--chat-text-tips);
@@ -1002,22 +1032,27 @@ watch([isMobile, mobilePane], () => {
 
 .thread-composer__send {
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   margin: 0;
   padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 50%;
-  background: var(--chat-accent);
-  color: #fff;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--color-button);
   cursor: pointer;
   transition:
+    background 0.15s ease,
     opacity 0.15s ease,
     transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 
   &:disabled {
     opacity: 0.35;
@@ -1043,18 +1078,20 @@ watch([isMobile, mobilePane], () => {
 }
 
 .thread-placeholder__icon {
-  opacity: 0.35;
+  color: var(--chat-text-tips);
+  opacity: 0.6;
   margin-bottom: 12px;
 }
 
 .thread-placeholder__title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--chat-text);
-  margin-bottom: 6px;
+  margin: 0 0 6px;
 }
 
 .thread-placeholder__desc {
+  margin: 0;
   font-size: 14px;
   line-height: 1.5;
   max-width: 280px;
@@ -1075,7 +1112,7 @@ watch([isMobile, mobilePane], () => {
 
   &::-webkit-scrollbar-thumb {
     background-color: var(--chat-border-strong);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   &::-webkit-scrollbar-track {

@@ -46,48 +46,38 @@ watch(
 <template>
   <div class="msg-hub">
     <header class="msg-hub__head">
-      <div class="msg-hub__head-row">
-        <div class="msg-hub__title-row">
-          <Icon icon="tabler:messages" class="msg-hub__title-icon" width="24" height="24" aria-hidden="true" />
-          <div class="msg-hub__title-text">
-            <h1 class="msg-hub__title">
-              消息
-            </h1>
-            <p class="msg-hub__subtitle">
-              互动通知与私信
-            </p>
-          </div>
-          <span v-if="totalUnread > 0" class="msg-hub__total-badge">
-            {{ totalUnread > 99 ? '99+' : totalUnread }}
-          </span>
-        </div>
+      <h1 class="msg-hub__title">
+        消息
+        <span v-if="totalUnread > 0" class="msg-hub__total-badge">
+          {{ totalUnread > 99 ? '99+' : totalUnread }}
+        </span>
+      </h1>
 
-        <div class="msg-hub__tabs" role="tablist" aria-label="消息类型">
-          <button
-            type="button"
-            role="tab"
-            class="msg-hub__tab"
-            :class="{ 'msg-hub__tab--active': activeTab === 'notice' }"
-            :aria-selected="activeTab === 'notice'"
-            @click="switchTab('notice')"
-          >
-            <Icon icon="tabler:bell" width="18" height="18" aria-hidden="true" />
-            <span>互动通知</span>
-            <span v-if="unreadNotice > 0" class="msg-hub__tab-badge">{{ unreadNotice > 99 ? '99+' : unreadNotice }}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="msg-hub__tab"
-            :class="{ 'msg-hub__tab--active': activeTab === 'chat' }"
-            :aria-selected="activeTab === 'chat'"
-            @click="switchTab('chat')"
-          >
-            <Icon icon="tabler:message-circle" width="18" height="18" aria-hidden="true" />
-            <span>私信</span>
-            <span v-if="unreadChat > 0" class="msg-hub__tab-badge">{{ unreadChat > 99 ? '99+' : unreadChat }}</span>
-          </button>
-        </div>
+      <div class="msg-hub__tabs" role="tablist" aria-label="消息类型">
+        <button
+          type="button"
+          role="tab"
+          class="msg-hub__tab"
+          :class="{ 'msg-hub__tab--active': activeTab === 'notice' }"
+          :aria-selected="activeTab === 'notice'"
+          @click="switchTab('notice')"
+        >
+          <Icon icon="tabler:bell" width="16" height="16" aria-hidden="true" />
+          <span>互动通知</span>
+          <span v-if="unreadNotice > 0" class="msg-hub__tab-badge">{{ unreadNotice > 99 ? '99+' : unreadNotice }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="msg-hub__tab"
+          :class="{ 'msg-hub__tab--active': activeTab === 'chat' }"
+          :aria-selected="activeTab === 'chat'"
+          @click="switchTab('chat')"
+        >
+          <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
+          <span>私信</span>
+          <span v-if="unreadChat > 0" class="msg-hub__tab-badge">{{ unreadChat > 99 ? '99+' : unreadChat }}</span>
+        </button>
       </div>
     </header>
 
@@ -103,6 +93,7 @@ watch(
 </template>
 
 <style scoped lang="scss">
+/* 消息中心：满高页，头部标题 + 频道 chips，内部面板各自滚动 */
 .msg-hub {
   display: flex;
   flex-direction: column;
@@ -117,66 +108,40 @@ watch(
 
 .msg-hub__head {
   flex-shrink: 0;
-  padding: 8px 12px 10px;
-  border-bottom: 1px solid var(--chat-border);
-  background: var(--chat-bg-highlight);
-}
-
-.msg-hub__head-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-}
-
-.msg-hub__title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
-
-.msg-hub__title-icon {
-  flex-shrink: 0;
-  color: var(--chat-accent);
-}
-
-.msg-hub__title-text {
-  flex: 1;
-  min-width: 0;
+  gap: 8px;
+  padding: 4px 4px 10px;
 }
 
 .msg-hub__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+  min-width: 0;
 }
 
-.msg-hub__subtitle {
-  margin: 4px 0 0;
-  font-size: 0.8125rem;
-  color: var(--chat-text-secondary);
-}
-
+/* 全部未读数：点缀红 pill */
 .msg-hub__total-badge {
   flex-shrink: 0;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 7px;
-  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-unread-bg);
+  color: var(--color-unread-text);
+  font-size: 11px;
   font-weight: 700;
-  line-height: 22px;
-  text-align: center;
-  color: #fff;
-  background: #ef4444;
-  border-radius: 999px;
+  line-height: 1.6;
 }
 
+/* 频道式 chips：默认透明底，激活浅灰胶囊（不用主色，保持克制） */
 .msg-hub__tabs {
   display: flex;
+  align-items: center;
   flex-shrink: 0;
   gap: 6px;
 }
@@ -184,48 +149,49 @@ watch(
 .msg-hub__tab {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 8px 12px;
-  white-space: nowrap;
-  border: 1px solid var(--chat-border);
-  border-radius: 12px;
-  background: var(--chat-bg-main);
-  color: var(--chat-text-secondary);
+  gap: 4px;
+  margin: 0;
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   font-family: inherit;
+  white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
     color 0.15s ease,
-    box-shadow 0.15s ease;
+    background 0.15s ease;
 
-  &--active {
-    background: var(--chat-bg-elevated);
-    border-color: var(--chat-accent);
-    color: var(--chat-accent);
-    box-shadow: 0 1px 3px rgba(0, 120, 212, 0.12);
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
   }
 
-  &:not(&--active):hover {
-    border-color: var(--chat-border-strong);
-    color: var(--chat-text);
+  &--active {
+    color: var(--color-text);
+    background: var(--color-tag-bg);
+    font-weight: 700;
+
+    &:hover {
+      background: var(--color-tag-bg);
+    }
   }
 }
 
 .msg-hub__tab-badge {
   min-width: 18px;
-  height: 18px;
   padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-unread-bg);
+  color: var(--color-unread-text);
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
   text-align: center;
-  color: var(--chat-unread-text);
-  background: var(--chat-unread-bg);
-  border-radius: 999px;
 }
 
 .msg-hub__body {
@@ -234,6 +200,8 @@ watch(
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--chat-bg-main);
+  border-radius: var(--radius-xl);
 }
 
 .msg-hub__panel {
@@ -253,18 +221,13 @@ watch(
 }
 
 @media screen and (min-width: 769px) {
-  .msg-hub__head {
-    padding: 12px 16px 12px;
-    border-radius: 16px 16px 0 0;
-    border: 1px solid var(--chat-border);
-    border-bottom: none;
+  /* PC 端侧栏已有「消息」入口，标题让位给 chips */
+  .msg-hub__title {
+    display: none;
   }
 
-  .msg-hub__body {
-    border: 1px solid var(--chat-border);
-    border-top: none;
-    border-radius: 0 0 16px 16px;
-    background: var(--chat-bg-highlight);
+  .msg-hub__head {
+    padding: 2px 4px 10px;
   }
 }
 
@@ -273,23 +236,17 @@ watch(
     max-width: none;
   }
 
+  /* 移动端内容区通栏，不做圆角容器 */
+  .msg-hub__body {
+    border-radius: 0;
+  }
+
   .msg-hub__head {
-    padding: 6px 10px 8px;
-  }
-
-  .msg-hub__head-row {
-    gap: 8px;
-  }
-
-  .msg-hub__subtitle {
-    display: none;
+    padding: 4px 2px 8px;
   }
 
   .msg-hub__tab {
-    padding: 7px 10px;
-  }
-
-  .msg-hub__tab span:not(.msg-hub__tab-badge) {
+    padding: 6px 12px;
     font-size: 13px;
   }
 }
