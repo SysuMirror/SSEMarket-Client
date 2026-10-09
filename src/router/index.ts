@@ -282,7 +282,8 @@ const router = createRouter({
 })
 
 // 本地样式预览（仅 dev 构建注册）：mock 数据驱动，无需登录，不进生产包
-if (import.meta.env.DEV) {
+// 可选链写法兼容非 Vite 运行环境（如 tsx 单测），Vite 构建时 define 替换行为不变
+if (import.meta.env?.DEV) {
   router.addRoute({
     path: '/dev/style',
     name: 'DevStylePreview',

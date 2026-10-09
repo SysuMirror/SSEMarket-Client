@@ -1,7 +1,10 @@
 import '@/assets/snackbar.css'
 
-/** 提示类型（info/success 共用 circle-check 图标，其余各有语义图标） */
-export type ToastType = 'success' | 'error' | 'info' | 'warning'
+import type { ToastType } from './toastType'
+
+// 语义类型与关键词推断的纯逻辑在 ./toastType（无副作用，可供 Node 单测直接导入）
+export { inferMsgType } from './toastType'
+export type { ToastType } from './toastType'
 
 type ToastPosition = 'top' | 'bottom'
 
@@ -10,7 +13,7 @@ interface SnackbarOptions {
   actionText?: string
   duration?: number
   position?: 'top' | 'bottom'
-  type?: 'success' | 'error' | 'info' | 'warning'
+  type?: ToastType
   onAction?: () => void
   onClose?: () => void
   id?: string
