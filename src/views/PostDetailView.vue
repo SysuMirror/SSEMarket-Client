@@ -244,54 +244,106 @@ onBeforeUnmount(() => {
         @click="clickHandler"
         @comment-handle="commentHandler"
       >
-        <DetailCard
-          v-if="post"
-          :post="post"
-          @info-change="infoChange"
-          @watch-change="(w) => { if (post) post.IsWatched = w }"
-        />
-        <section v-if="post && lottery" class="lottery-detail-wrap">
-          <LotteryDetailBox
-            :post-i-d="post.PostID"
-            :lottery="lottery"
-            @refresh="loadLottery"
+        <template v-if="isOverlay">
+          <!-- 弹层双栏：左正文与附属卡，右评论面板（对齐主流社区 PC 弹层） -->
+          <div class="post-detail-overlay__main">
+            <DetailCard
+              v-if="post"
+              :post="post"
+              @info-change="infoChange"
+              @watch-change="(w) => { if (post) post.IsWatched = w }"
+            />
+            <section v-if="post && lottery" class="lottery-detail-wrap">
+              <LotteryDetailBox
+                :post-i-d="post.PostID"
+                :lottery="lottery"
+                @refresh="loadLottery"
+              />
+            </section>
+            <AiPostDetailCard
+              v-if="post && aiAssistData"
+              :data="aiAssistData"
+              :post-id="post.PostID"
+            />
+            <button
+              v-if="digestBtnVisible"
+              class="digest-pref-entry"
+              type="button"
+              @click="showDigestPrefModal = true"
+            >
+              调整日报倾向
+            </button>
+          </div>
+          <aside class="post-detail-overlay__aside">
+            <section v-if="post" class="comment-panel">
+              <header class="comment-panel__header">
+                <h2 class="comment-panel__title">
+                  评论
+                  <span class="comment-panel__count">{{ post.Comment }}</span>
+                </h2>
+                <CommentSortSwitch v-model="commentTimeOrder" />
+              </header>
+              <CommentCard
+                v-for="c in sortedComments"
+                :key="c.PcommentID"
+                :comment="c"
+                :post-id="post.PostID"
+                :commentable="true"
+                :is-dense="false"
+              />
+            </section>
+          </aside>
+        </template>
+        <template v-else>
+          <DetailCard
+            v-if="post"
+            :post="post"
+            @info-change="infoChange"
+            @watch-change="(w) => { if (post) post.IsWatched = w }"
           />
-        </section>
-        <AiPostDetailCard
-          v-if="post && aiAssistData"
-          :data="aiAssistData"
-          :post-id="post.PostID"
-        />
-        <button
-          v-if="digestBtnVisible"
-          class="digest-pref-entry"
-          type="button"
-          @click="showDigestPrefModal = true"
-        >
-          调整日报倾向
-        </button>
+          <section v-if="post && lottery" class="lottery-detail-wrap">
+            <LotteryDetailBox
+              :post-i-d="post.PostID"
+              :lottery="lottery"
+              @refresh="loadLottery"
+            />
+          </section>
+          <AiPostDetailCard
+            v-if="post && aiAssistData"
+            :data="aiAssistData"
+            :post-id="post.PostID"
+          />
+          <button
+            v-if="digestBtnVisible"
+            class="digest-pref-entry"
+            type="button"
+            @click="showDigestPrefModal = true"
+          >
+            调整日报倾向
+          </button>
+          <section v-if="post" class="comment-panel">
+            <header class="comment-panel__header">
+              <h2 class="comment-panel__title">
+                评论
+                <span class="comment-panel__count">{{ post.Comment }}</span>
+              </h2>
+              <CommentSortSwitch v-model="commentTimeOrder" />
+            </header>
+            <CommentCard
+              v-for="c in sortedComments"
+              :key="c.PcommentID"
+              :comment="c"
+              :post-id="post.PostID"
+              :commentable="true"
+              :is-dense="false"
+            />
+          </section>
+        </template>
         <DigestPrefModal
           v-if="showDigestPrefModal"
           :data="digestPrefData"
           @close="onPrefModalClose"
         />
-        <section v-if="post" class="comment-panel">
-          <header class="comment-panel__header">
-            <h2 class="comment-panel__title">
-              评论
-              <span class="comment-panel__count">{{ post.Comment }}</span>
-            </h2>
-            <CommentSortSwitch v-model="commentTimeOrder" />
-          </header>
-          <CommentCard
-            v-for="c in sortedComments"
-            :key="c.PcommentID"
-            :comment="c"
-            :post-id="post.PostID"
-            :commentable="true"
-            :is-dense="false"
-          />
-        </section>
       </div>
     </div>
   </Teleport>
@@ -337,14 +389,65 @@ onBeforeUnmount(() => {
 }
 
 .post-detail-page--overlay {
-  width: min(760px, 100%);
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: min(1120px, 96vw);
   max-width: none;
-  margin: 0 auto;
-  padding: 20px 24px 40px;
-  background: var(--color-card);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-float);
+  height: 92vh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 弹层左栏：正文与附属卡，独立滚动 */
+.post-detail-overlay__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 24px 28px 40px;
+  overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* 弹层右栏：评论面板，独立滚动、表头吸顶 */
+.post-detail-overlay__aside {
+  flex: 0 0 380px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--color-border);
+  overflow: hidden;
+
+  .comment-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 14px 18px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .comment-panel__header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 0 8px;
+    padding: 4px 0 8px;
+    background: var(--color-card);
+  }
+}
+
+@media screen and (max-width: 1100px) {
+  .post-detail-page--overlay {
+    width: 98vw;
+  }
+
+  .post-detail-overlay__aside {
+    flex-basis: 320px;
+  }
 }
 
 /* 笔记式排版：主内容列居中，桌面端 840px，双端由 .content 的 5% 留白兜底 */
