@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /** 本地样式预览（仅 dev 路由 /dev/style 注册）：mock 数据驱动瀑布流与新框架，无需登录 */
 import type { Post } from '@/types/post'
+import type { Ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
 import PcSidebar from '@/components/PcSidebar.vue'
 import PcTopBar from '@/components/PcTopBar.vue'
 import PostList from '@/components/PostList.vue'
@@ -10,6 +11,15 @@ import PostList from '@/components/PostList.vue'
 // 预览页标记：屏蔽全局提示浮层（未登录时 App 层会话恢复会触发 401 提示，污染预览）
 onMounted(() => document.body.classList.add('dev-preview'))
 onUnmounted(() => document.body.classList.remove('dev-preview'))
+
+// 与 DefaultLayout 同名的 isPC provide：让预览里的卡片点击走 PC 弹层详情
+const isPC = ref(window.innerWidth > 768) as Ref<boolean>
+function onResize() {
+  isPC.value = window.innerWidth > 768
+}
+onMounted(() => window.addEventListener('resize', onResize))
+onUnmounted(() => window.removeEventListener('resize', onResize))
+provide('isPC', isPC)
 
 function svgUri(svg: string) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
