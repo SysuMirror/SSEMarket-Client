@@ -185,8 +185,15 @@ onBeforeUnmount(() => {
             <Icon icon="tabler:dots" width="22" height="22" aria-hidden="true" />
           </span>
           <span class="pc-sidebar__label">更多</span>
-          <!-- 当前路由在面板内时的小圆点提示 -->
-          <span v-if="moreActive" class="pc-sidebar__more-dot" aria-hidden="true" />
+          <!-- 消息入口收在面板内：有未读时在「更多」行给出数字提示 -->
+          <span
+            v-if="unreadNoticeNum + unreadChatNum > 0"
+            class="pc-sidebar__badge"
+          >
+            {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
+          </span>
+          <!-- 面板内路由激活时的小圆点提示（无未读时） -->
+          <span v-else-if="moreActive" class="pc-sidebar__more-dot" aria-hidden="true" />
         </button>
 
         <Transition name="pc-more">
