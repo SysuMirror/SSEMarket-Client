@@ -289,6 +289,13 @@ if (import.meta.env.DEV) {
     meta: { public: true },
     component: () => import('@/views/dev/StylePreview.vue'),
   })
+  router.addRoute({
+    path: '/dev/detail/:id',
+    name: 'DevDetailOverlay',
+    meta: { public: true },
+    component: () => import('@/views/dev/DevDetailOverlay.vue'),
+    props: true,
+  })
 }
 
 const { isLogin, refreshToken } = useUserStore()
