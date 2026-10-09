@@ -8,13 +8,16 @@ import type { DigestPrefData } from '@/api/digestPref'
 import type { Ref } from 'vue'
 import { fetchAssistPost } from '@/api/assist'
 import { getDigestPref } from '@/api/digestPref'
-import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
+import { consumeDetailCover, textCoverColorFor, useDetailCoverSnapshot, type DetailCoverSnapshot } from '@/composables/useDetailCover'
 
 import { getCommentsByPostID } from '@/api/browse/getComment'
 import { getPostByID } from '@/api/browse/getPost'
 import { getLotteryDetail } from '@/api/lottery/lottery'
+import { likePost } from '@/api/SaveAndLike/SaveAndLike'
+import BasicInfo from '@/components/BasicInfo.vue'
 import DetailCard from '@/components/card/DetailCard.vue'
 import CommentSortSwitch from '@/components/CommentSortSwitch.vue'
 import { showImg } from '@/components/ImageShower'
@@ -53,6 +56,79 @@ function closeOverlay() {
 function onOverlayKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && isOverlay.value)
     closeOverlay()
+}
+
+/** 底部数据条的点赞：先走接口，再同步状态 */
+async function likeFromBar() {
+  if (!post.value)
+    return
+  try {
+    await likePost(post.value.PostID, userInfo.phone)
+  }
+  catch (e) {
+    showMsg('失败')
+    console.error(e)
+    return
+  }
+  infoChange('like')
+}
+
+// ===== 封面展开动效（FLIP）：点卡片时捕获的封面从原位展开到弹层媒体区 =====
+const coverGhost = ref<DetailCoverSnapshot | null>(null)
+const coverGhostStyle = ref<Record<string, string>>({})
+const coverGhostMoving = ref(false)
+const coverRevealed = ref(false)
+const lastSnapshot = useDetailCoverSnapshot()
+
+const overlayCoverSrc = computed(() => {
+  if (!post.value)
+    return ''
+  return post.value.Photos ? post.value.Photos.split('|').filter(Boolean)[0] || '' : ''
+})
+
+const overlayCoverPastel = computed(() => {
+  if (!post.value || overlayCoverSrc.value)
+    return undefined
+  return textCoverColorFor(post.value.PostID)
+})
+
+function runCoverIntro() {
+  const snap = consumeDetailCover()
+  if (!snap || !isOverlay.value) {
+    coverRevealed.value = true
+    return
+  }
+  coverGhost.value = snap
+  coverGhostStyle.value = {
+    left: `${snap.x}px`,
+    top: `${snap.y}px`,
+    width: `${snap.width}px`,
+    height: `${snap.height}px`,
+    borderRadius: `${snap.radius}px`,
+  }
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>('[data-overlay-cover]')
+      if (!target) {
+        coverGhost.value = null
+        coverRevealed.value = true
+        return
+      }
+      const rect = target.getBoundingClientRect()
+      coverGhostMoving.value = true
+      coverGhostStyle.value = {
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        borderRadius: '12px',
+      }
+      window.setTimeout(() => {
+        coverGhost.value = null
+        coverRevealed.value = true
+      }, 330)
+    })
+  })
 }
 
 const post = ref<Post>()
@@ -203,6 +279,9 @@ function infoChange(type: 'like' | 'save' | 'delete' | 'comment' | 'privacy', pa
 
 onMounted(async () => {
   window.addEventListener('keydown', onOverlayKeydown)
+  if (isOverlay.value) {
+    nextTick(() => runCoverIntro())
+  }
   try {
     const ID = Number(route.params.id)
     const curPost = await getPostByID(ID, userInfo.phone)
@@ -238,6 +317,15 @@ onBeforeUnmount(() => {
       >
         <Icon icon="tabler:x" width="20" height="20" aria-hidden="true" />
       </button>
+      <!-- 封面展开动效的幽灵层：从卡片原位飞向弹层媒体区 -->
+      <div
+        v-if="coverGhost"
+        class="cover-ghost"
+        :class="{ 'cover-ghost--moving': coverGhostMoving }"
+        :style="{ ...coverGhostStyle, background: coverGhost.pastel ?? 'var(--color-skeleton)' }"
+      >
+        <img v-if="coverGhost.src" :src="coverGhost.src" class="cover-ghost__img" alt="">
+      </div>
       <div
         class="post-detail-page"
         :class="{ 'post-detail-page--overlay': isOverlay }"
@@ -245,53 +333,86 @@ onBeforeUnmount(() => {
         @comment-handle="commentHandler"
       >
         <template v-if="isOverlay">
-          <!-- 弹层双栏：左正文与附属卡，右评论面板（对齐主流社区 PC 弹层） -->
-          <div class="post-detail-overlay__main">
-            <DetailCard
+          <!-- 弹层双栏：左媒体铺满，右信息（作者/操作/正文/评论）+ 底部数据条 -->
+          <div class="post-detail-overlay__media">
+            <div
               v-if="post"
-              :post="post"
-              @info-change="infoChange"
-              @watch-change="(w) => { if (post) post.IsWatched = w }"
-            />
-            <section v-if="post && lottery" class="lottery-detail-wrap">
-              <LotteryDetailBox
-                :post-i-d="post.PostID"
-                :lottery="lottery"
-                @refresh="loadLottery"
-              />
-            </section>
-            <AiPostDetailCard
-              v-if="post && aiAssistData"
-              :data="aiAssistData"
-              :post-id="post.PostID"
-            />
-            <button
-              v-if="digestBtnVisible"
-              class="digest-pref-entry"
-              type="button"
-              @click="showDigestPrefModal = true"
+              data-overlay-cover
+              class="overlay-media-frame"
+              :class="{
+                'overlay-media-frame--pastel': !overlayCoverSrc,
+                'overlay-media-frame--ready': coverRevealed,
+              }"
+              :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
             >
-              调整日报倾向
-            </button>
+              <img v-if="overlayCoverSrc" :src="overlayCoverSrc" class="overlay-media-img" alt="">
+              <template v-else>
+                <Icon icon="tabler:quote-filled" width="40" height="40" class="overlay-media-quote" aria-hidden="true" />
+                <h3 class="overlay-media-title">
+                  {{ post.Title || '' }}
+                </h3>
+              </template>
+            </div>
           </div>
           <aside class="post-detail-overlay__aside">
-            <section v-if="post" class="comment-panel">
-              <header class="comment-panel__header">
-                <h2 class="comment-panel__title">
-                  评论
-                  <span class="comment-panel__count">{{ post.Comment }}</span>
-                </h2>
-                <CommentSortSwitch v-model="commentTimeOrder" />
-              </header>
-              <CommentCard
-                v-for="c in sortedComments"
-                :key="c.PcommentID"
-                :comment="c"
-                :post-id="post.PostID"
-                :commentable="true"
-                :is-dense="false"
+            <div class="post-detail-overlay__right-scroll">
+              <DetailCard
+                v-if="post"
+                region="meta"
+                :post="post"
+                @info-change="infoChange"
+                @watch-change="(w) => { if (post) post.IsWatched = w }"
               />
-            </section>
+              <section v-if="post && lottery" class="lottery-detail-wrap">
+                <LotteryDetailBox
+                  :post-i-d="post.PostID"
+                  :lottery="lottery"
+                  @refresh="loadLottery"
+                />
+              </section>
+              <AiPostDetailCard
+                v-if="post && aiAssistData"
+                :data="aiAssistData"
+                :post-id="post.PostID"
+              />
+              <button
+                v-if="digestBtnVisible"
+                class="digest-pref-entry"
+                type="button"
+                @click="showDigestPrefModal = true"
+              >
+                调整日报倾向
+              </button>
+              <section v-if="post" class="comment-panel">
+                <header class="comment-panel__header">
+                  <h2 class="comment-panel__title">
+                    评论
+                    <span class="comment-panel__count">{{ post.Comment }}</span>
+                  </h2>
+                  <CommentSortSwitch v-model="commentTimeOrder" />
+                </header>
+                <CommentCard
+                  v-for="c in sortedComments"
+                  :key="c.PcommentID"
+                  :comment="c"
+                  :post-id="post.PostID"
+                  :commentable="true"
+                  :is-dense="false"
+                />
+              </section>
+            </div>
+            <footer v-if="post" class="post-detail-overlay__actionbar">
+              <BasicInfo
+                time=""
+                hide-time
+                layout="inline"
+                :browse="post.Browse"
+                :comment="post.Comment"
+                :is-like="post.IsLiked"
+                :like="post.Like"
+                @like-change="likeFromBar"
+              />
+            </footer>
           </aside>
         </template>
         <template v-else>
@@ -404,43 +525,200 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-float);
 }
 
-/* 弹层左栏：正文与附属卡，独立滚动 */
-.post-detail-overlay__main {
-  flex: 1 1 auto;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 24px 28px 40px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+/* 弹层媒体区：封面/文字帖浅彩块，等 FLIP 幽灵落位后才显形 */
+.post-detail-overlay__cover {
+  margin: 0 0 18px;
+  border-radius: 12px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateZ(0);
 }
 
-/* 弹层右栏：评论面板，独立滚动、表头吸顶 */
+.post-detail-overlay__cover--ready {
+  opacity: 1;
+}
+
+.post-detail-overlay__cover-img {
+  width: 100%;
+  max-height: min(58vh, 560px);
+  object-fit: cover;
+  display: block;
+}
+
+.post-detail-overlay__cover-pastel {
+  box-sizing: border-box;
+  height: min(52vh, 460px);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  color: var(--color-text);
+
+  h3 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.55;
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+}
+
+.post-detail-overlay__cover-quote {
+  opacity: 0.3;
+}
+
+/* FLIP 幽灵层：钉在视口坐标上，落位后交还真实封面 */
+.cover-ghost {
+  position: fixed;
+  z-index: 2700;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cover-ghost--moving {
+  transition:
+    left 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
+    top 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
+    width 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
+    height 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
+    border-radius 0.32s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.cover-ghost__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 弹层左栏：媒体铺满（图片 contain 居中，文字帖浅彩图形满铺） */
+.post-detail-overlay__media {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-tag-bg);
+  overflow: hidden;
+}
+
+.overlay-media-frame {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateZ(0);
+}
+
+.overlay-media-frame--ready {
+  opacity: 1;
+}
+
+.overlay-media-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.overlay-media-frame--pastel {
+  flex-direction: column;
+  gap: 16px;
+  padding: 48px;
+  color: var(--color-text);
+}
+
+.overlay-media-quote {
+  opacity: 0.3;
+}
+
+.overlay-media-title {
+  margin: 0;
+  max-width: 100%;
+  font-size: 26px;
+  line-height: 1.7;
+  font-weight: 600;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* 弹层右栏：信息流 + 评论一体滚动，底部数据条钉住 */
 .post-detail-overlay__aside {
-  flex: 0 0 380px;
+  flex: 0 0 420px;
   display: flex;
   flex-direction: column;
   min-width: 0;
   border-left: 1px solid var(--color-border);
   overflow: hidden;
+}
 
-  .comment-panel {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-    margin: 0;
-    padding: 14px 18px 24px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+.post-detail-overlay__right-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.post-detail-overlay__right-scroll .lottery-detail-wrap {
+  box-sizing: border-box;
+  margin: 12px 0 0;
+  padding: 0 20px;
+}
+
+.post-detail-overlay__right-scroll .comment-panel {
+  margin: 14px 0 0;
+  padding: 12px 20px 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.post-detail-overlay__right-scroll .comment-panel__header {
+  margin: 0 0 8px;
+}
+
+/* 底部数据条：写评论入口 + 浏览/评论/点赞 */
+.post-detail-overlay__actionbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-card);
+
+  :deep(.basic-info) {
+    width: 100%;
   }
 
-  .comment-panel__header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0 0 8px;
-    padding: 4px 0 8px;
-    background: var(--color-card);
+  :deep(.basic-info__stats) {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  :deep(.basic-info__stats-group) {
+    justify-content: space-around;
+    gap: 8px;
+  }
+
+  :deep(.basic-info__icon) {
+    width: 20px;
+    height: 20px;
+  }
+
+  :deep(.basic-info__stat) {
+    font-size: 14px;
   }
 }
 
@@ -464,6 +742,17 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   padding: 12px 2px 48px;
   color: var(--color-text);
+  background: var(--color-card);
+}
+
+/* 普通页面（含移动端）：去卡片化，白底铺满、正文直出（对齐移动端笔记页） */
+.post-detail-page:not(.post-detail-page--overlay) :deep(.detail-card) {
+  margin: 0;
+  padding: 8px 4px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 抽奖盒跟随主列满宽，与帖子卡片同宽对齐 */
