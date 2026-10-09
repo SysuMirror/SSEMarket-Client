@@ -101,7 +101,7 @@ onMounted(() => {
   <div class="vote-page">
     <header class="vote-page__head">
       <button type="button" class="vote-page__back" aria-label="返回" @click="router.back()">
-        <Icon icon="tabler:arrow-left" width="22" height="22" />
+        <Icon icon="tabler:arrow-left" width="20" height="20" />
       </button>
       <div class="vote-page__title-row">
         <Icon icon="tabler:ballot" class="vote-page__title-icon" width="22" height="22" aria-hidden="true" />
@@ -127,6 +127,7 @@ onMounted(() => {
       </p>
     </div>
 
+    <!-- 搜索结果：行式条目卡 -->
     <ul v-if="searchResults.length > 0 && !selectedPost" class="vote-page__results">
       <li
         v-for="post in searchResults"
@@ -170,154 +171,192 @@ onMounted(() => {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 12px 12px 1.5rem;
+  padding: 12px 2px 24px;
   box-sizing: border-box;
-  color: var(--chat-text);
-  background: var(--chat-bg-elevated);
-  border: 1px solid var(--chat-border);
-  border-radius: 18px;
+  color: var(--color-text);
 }
 
 .vote-page__head {
-  margin-bottom: 1rem;
   position: relative;
+  margin-bottom: 14px;
 }
 
+/* 返回：圆形幽灵按钮 */
 .vote-page__back {
   position: absolute;
-  left: 0;
-  top: 0;
-  padding: 4px;
+  left: -6px;
+  top: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
   border: none;
   background: transparent;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
-    color: var(--chat-accent);
-    background: rgba(59, 130, 246, 0.1);
+    color: var(--color-text);
+    background: var(--color-hover);
   }
 }
 
 .vote-page__title-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding-left: 2rem;
+  gap: 6px;
 }
 
 .vote-page__title-icon {
-  color: var(--chat-accent);
+  color: var(--accent);
 }
 
 .vote-page__title {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
 }
 
 .vote-page__subtitle {
-  margin: 0.35rem 0 0;
-  padding-left: 2rem;
-  font-size: 0.8125rem;
-  color: var(--chat-text-secondary);
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
 }
 
+/* 输入框：浅灰底无边框，聚焦亮起主色描边 */
 .vote-page__input {
   width: 100%;
-  padding: 10px 12px;
-  font-size: 1rem;
-  border: 1px solid var(--chat-border);
-  border-radius: 10px;
-  background: var(--chat-bg);
-  color: var(--chat-text);
+  min-height: 40px;
+  padding: 10px 14px;
+  font-size: 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
   box-sizing: border-box;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
 
   &:focus {
     outline: none;
-    border-color: var(--chat-accent);
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
 }
 
 .vote-page__hint {
   margin: 8px 0 0;
-  font-size: 0.8125rem;
-  color: var(--chat-text-secondary);
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
+/* 结果列表：内容卡 + 行 hover */
 .vote-page__results {
   list-style: none;
   margin: 12px 0 0;
   padding: 0;
-  border: 1px solid var(--chat-border);
-  border-radius: 10px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
 .vote-page__result-item {
+  display: block;
   padding: 12px 14px;
   cursor: pointer;
-  border-bottom: 1px solid var(--chat-border);
   transition: background 0.15s ease;
 
-  &:last-child {
-    border-bottom: none;
+  & + .vote-page__result-item {
+    border-top: 1px solid var(--color-hr);
   }
 
   &:hover {
-    background: rgba(59, 130, 246, 0.08);
+    background: var(--color-hover);
   }
 }
 
 .vote-page__result-title {
   display: block;
+  font-size: 14px;
   font-weight: 500;
+  color: var(--color-text);
 }
 
 .vote-page__result-meta {
   display: block;
   margin-top: 4px;
-  font-size: 0.75rem;
-  color: var(--chat-text-secondary);
+  font-size: 12px;
+  color: var(--color-text-secondary);
 }
 
+/* 已选块：主色 soft 底 */
 .vote-page__selected {
-  margin-top: 1rem;
-  padding: 14px;
-  border-radius: 10px;
-  background: rgba(59, 130, 246, 0.06);
-  border: 1px solid var(--chat-border);
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
 }
 
 .vote-page__selected-label {
   margin: 0;
-  font-size: 0.75rem;
-  color: var(--chat-text-secondary);
+  font-size: 12px;
+  color: var(--color-text-secondary);
 }
 
 .vote-page__selected-title {
   margin: 6px 0 12px;
-  font-size: 1.0625rem;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text);
 }
 
 .vote-page__voted-tip {
   margin: 0 0 10px;
-  font-size: 0.875rem;
-  color: #ea580c;
+  font-size: 13px;
+  color: var(--color-warning);
 }
 
 .vote-page__submit {
   width: 100%;
-  padding: 11px;
-  font-size: 1rem;
+  min-height: 40px;
+  margin: 0;
+  padding: 10px;
+  font-size: 14px;
   font-weight: 600;
-  color: #fff;
-  background: var(--chat-accent);
+  font-family: inherit;
+  color: var(--color-button);
+  background: var(--accent);
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+    color: var(--color-button);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
 
   &:disabled {
     opacity: 0.5;
@@ -327,12 +366,14 @@ onMounted(() => {
 
 .vote-page__link-rank {
   display: inline-block;
-  margin-top: 1.25rem;
-  font-size: 0.875rem;
-  color: var(--chat-accent);
+  margin-top: 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
   text-decoration: none;
 
   &:hover {
+    color: var(--accent-hover);
     text-decoration: underline;
   }
 }

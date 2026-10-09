@@ -142,9 +142,34 @@ watch(
 <template>
   <div class="search-page">
     <header class="search-page__head">
-      <h2 class="search-page__title">
-        搜索
-      </h2>
+      <div class="search-page__head-row">
+        <h2 class="search-page__title">
+          搜索
+        </h2>
+        <!-- 搜索模式切换：频道式胶囊 chips -->
+        <div class="search-page__mode" role="group" aria-label="搜索模式">
+          <button
+            type="button"
+            class="search-page__mode-btn"
+            :class="{ 'search-page__mode-btn--active': !isSmartMode }"
+            :aria-pressed="!isSmartMode"
+            @click="runSearch"
+          >
+            <Icon icon="tabler:search" width="14" height="14" aria-hidden="true" />
+            普通搜索
+          </button>
+          <button
+            type="button"
+            class="search-page__mode-btn"
+            :class="{ 'search-page__mode-btn--active': isSmartMode }"
+            :aria-pressed="isSmartMode"
+            @click="runSmartSearch"
+          >
+            <Icon icon="tabler:sparkles" width="14" height="14" aria-hidden="true" />
+            智能搜索
+          </button>
+        </div>
+      </div>
       <p v-if="keyword && !isSmartMode" class="search-page__keyword">
         关键词：<span>{{ keyword }}</span>
       </p>
@@ -230,7 +255,7 @@ watch(
   margin: 0 auto;
   padding: 0 12px 1rem;
   box-sizing: border-box;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
 .search-page__head {
@@ -242,38 +267,90 @@ watch(
   margin-bottom: 10px;
 }
 
+.search-page__head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+}
+
 .search-page__title {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--chat-text);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+/* 搜索模式切换：频道式胶囊 chips（激活浅灰底，克制不用主色） */
+.search-page__mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.search-page__mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+
+  &--active {
+    color: var(--color-text);
+    background: var(--color-tag-bg);
+    font-weight: 700;
+
+    &:hover {
+      color: var(--color-text);
+      background: var(--color-tag-bg);
+    }
+  }
 }
 
 .search-page__keyword {
   flex-basis: 100%;
   margin: 0;
-  font-size: 0.875rem;
-  color: var(--chat-text-secondary);
+  font-size: 14px;
+  color: var(--color-text-secondary);
 
   span {
-    color: var(--chat-accent);
+    color: var(--accent);
     font-weight: 600;
   }
 }
 
+/* 筛选区：通用内容卡（卡底 + 边框 + 16px 内边距，无阴影） */
 .search-page__filter {
   margin-bottom: 12px;
-  padding: 12px;
-  background: var(--chat-bg-highlight);
-  border: 1px solid var(--chat-border);
-  border-radius: 12px;
+  padding: 16px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .search-page__filter-label {
   margin: 0 0 8px;
-  font-size: 0.8125rem;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .search-page__filter-row {
@@ -292,39 +369,21 @@ watch(
 }
 
 .search-page__field-label {
-  font-size: 0.75rem;
-  color: var(--chat-text-tips);
-}
-
-.search-page__input {
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
-  background: var(--chat-bg);
-  color: var(--chat-text);
-  font-size: 0.8125rem;
-  font-family: inherit;
-  box-sizing: border-box;
-
-  &:focus {
-    outline: none;
-    border-color: var(--chat-accent);
-  }
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 
 .search-page__sep {
   flex-shrink: 0;
   padding-bottom: 8px;
-  color: var(--chat-text-tips);
+  color: var(--color-text-muted);
 }
 
 .search-page__filter-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .search-page__btn {
@@ -333,21 +392,34 @@ watch(
   justify-content: center;
   gap: 6px;
   min-height: 34px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid var(--chat-border);
-  background: var(--chat-bg);
-  color: var(--chat-text-secondary);
-  font-size: 0.8125rem;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
+  font-size: 13px;
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 
   &--primary {
-    border-color: var(--chat-accent);
-    background: var(--chat-accent);
-    color: #fff;
+    background: var(--accent);
+    color: var(--color-button);
     font-weight: 600;
+
+    &:hover {
+      background: var(--accent-hover);
+      color: var(--color-button);
+    }
   }
 
   &:disabled {
@@ -357,35 +429,29 @@ watch(
 }
 
 .search-page__active-hint {
-  margin: 8px 0 0;
-  font-size: 0.75rem;
-  color: var(--chat-text-tips);
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
   line-height: 1.45;
 }
 
 .search-page__status {
   margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--chat-border);
-  border-radius: 10px;
-  background: var(--chat-bg-highlight);
-  color: var(--chat-text-secondary);
-  font-size: 0.8125rem;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  font-size: 13px;
 }
 
 .search-page__error {
   margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid rgba(244, 67, 54, 0.35);
-  border-radius: 10px;
-  background: rgba(244, 67, 54, 0.08);
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-error-soft);
   color: var(--color-error);
-  font-size: 0.8125rem;
-}
-
-@media screen and (min-width: 768px) {
-  .search-page {
-    margin: 0 5%;
-  }
+  font-size: 13px;
 }
 </style>

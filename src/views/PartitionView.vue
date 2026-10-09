@@ -102,20 +102,34 @@ onBeforeRouteLeave(async () => {
 
 <template>
   <div class="partition-feed w-full">
-    <h2 class="partition-feed__title">
-      {{ name }}
-    </h2>
+    <header class="partition-feed__toolbar">
+      <h2 class="partition-feed__title">
+        {{ name }}
+      </h2>
+    </header>
     <PostList :posts="posts" :is-dense="isDense" :is-loading="isLoading" :has-more="hasMore" @bottom="update" />
   </div>
 </template>
 
 <style scoped lang="scss">
+.partition-feed {
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.partition-feed__toolbar {
+  display: flex;
+  align-items: center;
+  padding: 2px 2px 10px;
+}
+
 .partition-feed__title {
-  margin: 0 0 6px;
-  padding: 0 4px;
-  font-size: 1.05rem;
-  font-weight: 600;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
   line-height: 1.3;
-  color: var(--chat-text, inherit);
+  color: var(--color-text);
 }
 </style>

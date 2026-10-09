@@ -9,8 +9,8 @@ import { showMsg } from '@/components/MessageBox'
 import MarkdownContainer from './MarkdownContainer.vue'
 
 /**
- * Markdown 编辑器(GitHub/Discourse 式):
- * 单行图标工具栏 + 选中即包裹 + 键盘快捷键 + 列表自动续行 + 预览切换。
+ * Markdown 编辑器:
+ * 单行图标工具栏 + 选中即包裹 + 键盘快捷键 + 列表自动续行 + 编辑/预览胶囊切换。
  * compact=评论区(2~6 行自动增高) / fill=发帖页(占满剩余高度)。
  */
 
@@ -174,7 +174,7 @@ function insertAtCursor(text: string, selectOffset?: [number, number]) {
 
 defineExpose({ insertAtCursor })
 
-/** 对选区涉及的行区间做前缀处理(GitHub 式:选中多行时逐行加前缀) */
+/** 对选区涉及的行区间做前缀处理(选中多行时逐行加前缀) */
 function prefixLines(marker: string, placeholder: string) {
   const el = textarea.value
   if (!el)
@@ -220,7 +220,7 @@ function applyFormat(kind: FormatKind) {
     const e = el.selectionEnd
     if (s !== e) {
       const sel = modelValue.value.slice(s, e)
-      // 已包裹则解开,否则包裹(GitHub 行为)
+      // 已包裹则解开,否则包裹
       if (sel.startsWith(inline.token) && sel.endsWith(inline.token) && sel.length >= inline.token.length * 2) {
         const inner = sel.slice(inline.token.length, -inline.token.length)
         modelValue.value = modelValue.value.slice(0, s) + inner + modelValue.value.slice(e)
@@ -284,7 +284,7 @@ function handleKeydown(event: KeyboardEvent) {
     }
   }
 
-  // 回车自动续列表(GitHub 式);Shift+Enter 交给软换行
+  // 回车自动续列表;Shift+Enter 交给软换行
   if (event.key === 'Enter' && !event.shiftKey) {
     const el = textarea.value
     if (!el)
@@ -416,43 +416,43 @@ watch(isPreview, (preview) => {
     :class="{ 'md-editor--compact': compact, 'md-editor--fill': fill }"
   >
     <div class="md-editor__toolbar">
-      <!-- 左侧:格式化图标组(窄屏横向滑动) -->
+      <!-- 左侧:格式化图标组(窄屏横向滑动),竖线分隔 -->
       <div class="md-editor__tools" role="toolbar" aria-label="格式化工具">
         <button type="button" class="md-editor__tool" title="标题 (行首 ###)" @click="applyFormat('heading')">
-          <span class="md-editor__glyph md-editor__glyph--h">H</span>
+          <Icon icon="tabler:heading" width="17" height="17" aria-hidden="true" />
         </button>
         <button type="button" class="md-editor__tool" title="粗体 (Ctrl+B)" @click="applyFormat('bold')">
-          <span class="md-editor__glyph md-editor__glyph--b">B</span>
+          <Icon icon="tabler:bold" width="17" height="17" aria-hidden="true" />
         </button>
         <button type="button" class="md-editor__tool" title="斜体 (Ctrl+I)" @click="applyFormat('italic')">
-          <span class="md-editor__glyph md-editor__glyph--i">I</span>
+          <Icon icon="tabler:italic" width="17" height="17" aria-hidden="true" />
         </button>
         <button type="button" class="md-editor__tool" title="删除线 (Ctrl+S)" @click="applyFormat('strike')">
-          <span class="md-editor__glyph md-editor__glyph--s">S</span>
+          <Icon icon="tabler:strikethrough" width="17" height="17" aria-hidden="true" />
         </button>
         <span class="md-editor__sep" aria-hidden="true" />
         <button type="button" class="md-editor__tool" title="引用" @click="applyFormat('quote')">
-          <span class="md-editor__glyph">&ldquo;</span>
+          <Icon icon="tabler:quote" width="17" height="17" aria-hidden="true" />
         </button>
         <button type="button" class="md-editor__tool" title="无序列表" @click="applyFormat('ul')">
-          <span class="md-editor__glyph">&bull;</span>
+          <Icon icon="tabler:list" width="17" height="17" aria-hidden="true" />
         </button>
         <button type="button" class="md-editor__tool" title="有序列表" @click="applyFormat('ol')">
-          <span class="md-editor__glyph md-editor__glyph--ol">1.</span>
+          <Icon icon="tabler:list-numbers" width="17" height="17" aria-hidden="true" />
         </button>
         <span class="md-editor__sep" aria-hidden="true" />
-        <button type="button" class="md-editor__tool" title="代码 (Ctrl+E 可用反引号)" @click="applyFormat('code')">
-          <span class="md-editor__glyph md-editor__glyph--code">&lt;/&gt;</span>
+        <button type="button" class="md-editor__tool" title="代码 (可用反引号包裹)" @click="applyFormat('code')">
+          <Icon icon="tabler:code" width="17" height="17" aria-hidden="true" />
         </button>
         <button type="button" class="md-editor__tool" title="表格" @click="applyFormat('table')">
-          <span class="md-editor__glyph md-editor__glyph--table">&#8865;</span>
+          <Icon icon="tabler:table" width="17" height="17" aria-hidden="true" />
         </button>
         <button type="button" class="md-editor__tool" title="分割线" @click="applyFormat('hr')">
-          <span class="md-editor__glyph">&mdash;</span>
+          <Icon icon="tabler:minus" width="17" height="17" aria-hidden="true" />
         </button>
       </div>
 
-      <!-- 右侧:图片 / 预览 -->
+      <!-- 右侧:附件 / 编辑预览切换(胶囊 chips) -->
       <div class="md-editor__tools-right">
         <button type="button" class="md-editor__tool" title="插入图片(可直接粘贴)" @click="openImagePicker">
           <Icon icon="tabler:photo" width="17" height="17" aria-hidden="true" />
@@ -469,15 +469,26 @@ watch(isPreview, (preview) => {
         >
           <Icon icon="tabler:disc" width="17" height="17" aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          class="md-editor__tool md-editor__tool--toggle"
-          :class="{ 'md-editor__tool--active': isPreview }"
-          :title="isPreview ? '返回编辑' : '预览'"
-          @click="isPreview = !isPreview"
-        >
-          <span class="md-editor__glyph md-editor__glyph--preview">{{ isPreview ? '编辑' : '预览' }}</span>
-        </button>
+        <div class="md-editor__mode" role="group" aria-label="编辑与预览切换">
+          <button
+            type="button"
+            class="md-editor__mode-chip"
+            :class="{ 'md-editor__mode-chip--active': !isPreview }"
+            :aria-pressed="!isPreview"
+            @click="isPreview = false"
+          >
+            编辑
+          </button>
+          <button
+            type="button"
+            class="md-editor__mode-chip"
+            :class="{ 'md-editor__mode-chip--active': isPreview }"
+            :aria-pressed="isPreview"
+            @click="isPreview = true"
+          >
+            预览
+          </button>
+        </div>
         <input
           :id="fileInputId"
           ref="fileInput"
@@ -547,7 +558,7 @@ watch(isPreview, (preview) => {
   width: 100%;
 }
 
-/* ---------- 工具栏:单行,永不换行,窄屏横向滑动 ---------- */
+/* ---------- 工具栏:干净的分隔图标条,单行不换行,窄屏横向滑动 ---------- */
 
 .md-editor__toolbar {
   display: flex;
@@ -583,82 +594,81 @@ watch(isPreview, (preview) => {
   flex-shrink: 0;
 }
 
+/* 图标按钮:透明底,hover 浅灰圆角块 */
 .md-editor__tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--chat-text-secondary);
-  font-family: inherit;
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition:
     background 0.15s ease,
-    border-color 0.15s ease,
     color 0.15s ease;
 
   &:hover {
-    background: var(--chat-accent-soft);
-    color: var(--chat-accent);
-  }
-
-  &--active {
-    background: var(--chat-accent-soft);
-    border-color: var(--chat-border-strong);
-    color: var(--chat-accent);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 }
 
-.md-editor__glyph {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  user-select: none;
-
-  &--h {
-    font-size: 13px;
-    letter-spacing: 0;
-  }
-  &--b {
-    font-weight: 700;
-  }
-  &--i {
-    font-style: italic;
-    font-family: Georgia, serif;
-  }
-  &--s {
-    text-decoration: line-through;
-  }
-  &--ol {
-    font-size: 12px;
-    font-weight: 600;
-  }
-  &--code {
-    font-size: 11px;
-    font-family: ui-monospace, monospace;
-    font-weight: 500;
-  }
-  &--table {
-    font-size: 13px;
-  }
-  &--preview {
-    font-size: 12px;
-    font-weight: 500;
-    padding: 0 2px;
-  }
-}
-
+/* 分组竖线 */
 .md-editor__sep {
   flex-shrink: 0;
   width: 1px;
   height: 16px;
   margin: 0 4px;
-  background: var(--chat-border);
+  background: var(--color-hr);
+}
+
+/* 编辑/预览切换:胶囊 chips(激活 = 浅灰底 + 加粗,保持克制不用主色) */
+.md-editor__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+}
+
+.md-editor__mode-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &--active {
+    background: var(--color-card);
+    color: var(--color-text);
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
 }
 
 .md-editor__file-input {
@@ -669,7 +679,7 @@ watch(isPreview, (preview) => {
   pointer-events: none;
 }
 
-/* ---------- 输入区 ---------- */
+/* ---------- 输入区:浅灰底无边框输入框,聚焦亮起主色描边 ---------- */
 
 .md-editor__body {
   display: flex;
@@ -680,28 +690,28 @@ watch(isPreview, (preview) => {
   textarea {
     flex: 0 0 auto;
     width: 100%;
-    border: 1px solid var(--chat-border);
-    border-radius: 10px;
+    border: none;
+    border-radius: var(--radius-md);
     padding: 10px 12px;
-    background: var(--chat-bg-highlight);
-    color: var(--chat-text);
+    background: var(--color-tag-bg);
+    color: var(--color-text);
     font-family: inherit;
     font-size: 14px;
     line-height: 1.5;
     resize: none;
     box-sizing: border-box;
     transition:
-      border-color 0.2s ease,
-      box-shadow 0.2s ease;
+      background 0.15s ease,
+      box-shadow 0.15s ease;
 
     &::placeholder {
-      color: var(--chat-text-tips);
+      color: var(--color-text-muted);
     }
 
     &:focus {
       outline: none;
-      border-color: var(--chat-accent);
-      box-shadow: 0 0 0 2px var(--chat-accent-soft);
+      background: var(--color-card);
+      box-shadow: 0 0 0 1.5px var(--accent);
     }
   }
 }
@@ -717,10 +727,10 @@ watch(isPreview, (preview) => {
     flex: 1 1 auto;
     width: 100%;
     min-height: 96px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     padding: 10px 12px;
-    background: var(--chat-bg-highlight);
-    border: 1px solid var(--chat-border);
+    background: var(--color-tag-bg);
+    border: none;
     box-sizing: border-box;
     overflow: auto;
   }
@@ -746,7 +756,7 @@ watch(isPreview, (preview) => {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 12px;
-  color: var(--chat-text-tips);
+  color: var(--color-text-muted);
   line-height: 1.4;
 }
 
@@ -756,34 +766,36 @@ watch(isPreview, (preview) => {
   justify-content: center;
   min-width: 80px;
   min-height: 34px;
+  margin: 0;
   padding: 7px 18px;
-  border-radius: 8px;
-  border: 1px solid var(--chat-border);
-  background: var(--chat-bg-main);
-  color: var(--chat-text-secondary);
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 500;
+  font-family: inherit;
   letter-spacing: 0;
+  line-height: 1.4;
   cursor: pointer;
+  user-select: none;
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    background: var(--chat-accent-soft);
-    border-color: var(--chat-border-strong);
-    color: var(--chat-accent);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 
+  /* 评论区发送:主色按钮 */
   &--primary {
-    background: var(--chat-accent);
-    border-color: var(--chat-accent);
-    color: var(--chat-bg-highlight);
+    background: var(--accent);
+    color: var(--color-button);
 
     &:hover {
-      opacity: 0.92;
-      color: var(--chat-bg-highlight);
+      background: var(--accent-hover);
+      color: var(--color-button);
     }
   }
 
@@ -824,22 +836,16 @@ watch(isPreview, (preview) => {
       font-size: 15px;
       line-height: 1.55;
       padding: 12px 14px;
-      border-radius: 10px 10px 0 0;
-      border-bottom: none;
+      border-radius: var(--radius-md);
       scrollbar-width: thin;
-      scrollbar-color: rgba(0, 0, 0, 0.28) rgba(0, 0, 0, 0.06);
+      scrollbar-color: var(--color-scroll-thumb) transparent;
 
       &::-webkit-scrollbar {
         width: 8px;
       }
 
-      &::-webkit-scrollbar-track {
-        background: rgba(0, 0, 0, 0.06);
-        border-radius: 4px;
-      }
-
       &::-webkit-scrollbar-thumb {
-        background: rgba(0, 0, 0, 0.28);
+        background: var(--color-scroll-thumb);
         border-radius: 4px;
       }
     }
@@ -853,22 +859,16 @@ watch(isPreview, (preview) => {
     overflow: auto;
     font-size: 15px;
     padding: 12px 14px;
-    border-radius: 10px 10px 0 0;
-    border-bottom: none;
+    border-radius: var(--radius-md);
     scrollbar-width: thin;
-    scrollbar-color: rgba(0, 0, 0, 0.28) rgba(0, 0, 0, 0.06);
+    scrollbar-color: var(--color-scroll-thumb) transparent;
 
     &::-webkit-scrollbar {
       width: 8px;
     }
 
-    &::-webkit-scrollbar-track {
-      background: rgba(0, 0, 0, 0.06);
-      border-radius: 4px;
-    }
-
     &::-webkit-scrollbar-thumb {
-      background: rgba(0, 0, 0, 0.28);
+      background: var(--color-scroll-thumb);
       border-radius: 4px;
     }
   }
@@ -876,20 +876,31 @@ watch(isPreview, (preview) => {
 
 .md-editor__actions--fill {
   flex-shrink: 0;
-  margin-top: 0;
-  padding: 10px 12px;
+  margin-top: 8px;
+  padding: 0;
   justify-content: space-between;
-  border: 1px solid var(--chat-border);
-  border-top: none;
-  border-radius: 0 0 10px 10px;
-  background: var(--chat-bg-main);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* 发帖页的发送 = 发布动作,用点缀红 */
+.md-editor--fill .md-editor__action--primary {
+  background: var(--color-to-post-bg);
+  color: var(--color-to-post);
+
+  &:hover {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
+    opacity: 0.92;
+  }
 }
 
 .md-editor__fill-hint {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 12px;
-  color: var(--chat-text-tips);
+  color: var(--color-text-muted);
   line-height: 1.4;
 }
 
@@ -908,19 +919,14 @@ watch(isPreview, (preview) => {
     line-height: 1.5;
     overflow-y: hidden;
     scrollbar-width: thin;
-    scrollbar-color: rgba(0, 0, 0, 0.28) rgba(0, 0, 0, 0.06);
+    scrollbar-color: var(--color-scroll-thumb) transparent;
 
     &::-webkit-scrollbar {
       width: 6px;
     }
 
-    &::-webkit-scrollbar-track {
-      background: rgba(0, 0, 0, 0.06);
-      border-radius: 3px;
-    }
-
     &::-webkit-scrollbar-thumb {
-      background: rgba(0, 0, 0, 0.28);
+      background: var(--color-scroll-thumb);
       border-radius: 3px;
     }
   }

@@ -22,15 +22,12 @@ function sendPartition(p: string) {
         :key="p.key"
         class="picker-card"
       >
-        <div
-          class="picker-card__media"
-          :class="`picker-card__media--${p.key}`"
-        >
+        <div class="picker-card__media">
           <Icon
             :icon="p.icon"
             class="picker-card__icon"
-            width="32"
-            height="32"
+            width="30"
+            height="30"
             aria-hidden="true"
           />
         </div>
@@ -57,25 +54,24 @@ function sendPartition(p: string) {
 <style scoped lang="scss">
 .picker {
   width: 100%;
-  max-width: 720px;
+  max-width: 840px;
   margin: 0 auto;
-  padding: 6px 10px 12px;
+  padding: 6px 2px 16px;
   box-sizing: border-box;
-  color: var(--chat-text, var(--color-text));
+  color: var(--color-text);
 }
 
 .picker__title {
-  margin: 0 0 8px;
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--chat-text, var(--color-text));
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
 }
 
 .picker__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
   width: 100%;
 }
 
@@ -91,25 +87,26 @@ function sendPartition(p: string) {
   }
 }
 
+/* 分区卡：可点按的列表卡，hover 才浮起 */
 .picker-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--chat-bg-highlight, #fff);
-  border: 1px solid var(--chat-border, #e2e8f0);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
   transition:
-    border-color 0.15s ease,
+    transform 0.15s ease,
     box-shadow 0.15s ease;
 
   &:hover {
-    border-color: var(--chat-border-strong, #cbd5e1);
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
+    transform: translateY(-1px);
+    box-shadow: var(--color-card-hover-shadow);
   }
 }
 
+/* 图标区：统一主色 soft 底，不再按分区五彩 */
 .picker-card__media {
   display: flex;
   align-items: center;
@@ -117,77 +114,16 @@ function sendPartition(p: string) {
   width: 100%;
   aspect-ratio: 5 / 3;
   max-height: 88px;
-  background: var(--chat-bg-main, #f1f5f9);
+  background: var(--accent-soft);
 }
 
 .picker-card__icon {
   flex-shrink: 0;
-  opacity: 0.95;
-}
-
-.picker-card__media--study {
-  background: rgba(13, 148, 136, 0.1);
-  .picker-card__icon {
-    color: #0d9488;
-  }
-}
-.picker-card__media--daily-life {
-  background: rgba(219, 39, 119, 0.1);
-  .picker-card__icon {
-    color: #db2777;
-  }
-}
-.picker-card__media--club {
-  background: rgba(139, 92, 246, 0.1);
-  .picker-card__icon {
-    color: #8b5cf6;
-  }
-}
-.picker-card__media--internship {
-  background: rgba(29, 78, 216, 0.1);
-  .picker-card__icon {
-    color: #1d4ed8;
-  }
-}
-.picker-card__media--materials {
-  background: rgba(202, 138, 4, 0.1);
-  .picker-card__icon {
-    color: #ca8a04;
-  }
-}
-.picker-card__media--dormitory {
-  background: rgba(5, 150, 105, 0.1);
-  .picker-card__icon {
-    color: #059669;
-  }
-}
-.picker-card__media--tech {
-  background: rgba(37, 99, 235, 0.1);
-  .picker-card__icon {
-    color: #2563eb;
-  }
-}
-.picker-card__media--course {
-  background: rgba(234, 88, 12, 0.1);
-  .picker-card__icon {
-    color: #ea580c;
-  }
-}
-.picker-card__media--team-up {
-  background: rgba(249, 115, 22, 0.1);
-  .picker-card__icon {
-    color: #f97316;
-  }
-}
-.picker-card__media--misc {
-  background: rgba(120, 113, 108, 0.1);
-  .picker-card__icon {
-    color: #78716c;
-  }
+  color: var(--accent);
 }
 
 .picker-card__body {
-  padding: 8px 10px 10px;
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -196,17 +132,17 @@ function sendPartition(p: string) {
 
 .picker-card__name {
   margin: 0 0 4px;
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.3;
-  color: var(--chat-text, var(--color-text));
+  color: var(--color-text);
 }
 
 .picker-card__desc {
-  margin: 0 0 8px;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--chat-text-secondary, #64748b);
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -217,66 +153,29 @@ function sendPartition(p: string) {
 .picker-card__btn {
   align-self: flex-start;
   margin-top: auto;
-  padding: 5px 10px;
+  min-height: 30px;
+  margin-bottom: 0;
+  padding: 5px 14px;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
-  color: #fff;
-  background: var(--chat-accent, #2c3d56);
+  color: var(--color-button);
+  background: var(--accent);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
-    filter 0.12s ease,
-    transform 0.12s ease;
+    background 0.15s ease,
+    transform 0.1s ease;
 
   &:hover {
-    filter: brightness(1.05);
+    background: var(--accent-hover);
+    color: var(--color-button);
   }
 
   &:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
-}
-
-body.dark-mode .picker-card {
-  background: var(--chat-bg-highlight, #1e293b);
-  border-color: var(--chat-border, #334155);
-}
-
-body.dark-mode .picker-card__desc {
-  color: var(--chat-text-secondary, #94a3b8);
-}
-
-body.dark-mode .picker-card__media--study .picker-card__icon {
-  color: #5eead4;
-}
-body.dark-mode .picker-card__media--daily-life .picker-card__icon {
-  color: #f9a8d4;
-}
-body.dark-mode .picker-card__media--club .picker-card__icon {
-  color: #c4b5fd;
-}
-body.dark-mode .picker-card__media--internship .picker-card__icon {
-  color: #93c5fd;
-}
-body.dark-mode .picker-card__media--materials .picker-card__icon {
-  color: #fcd34d;
-}
-body.dark-mode .picker-card__media--dormitory .picker-card__icon {
-  color: #34d399;
-}
-body.dark-mode .picker-card__media--tech .picker-card__icon {
-  color: #93c5fd;
-}
-body.dark-mode .picker-card__media--course .picker-card__icon {
-  color: #fdba74;
-}
-body.dark-mode .picker-card__media--team-up .picker-card__icon {
-  color: #fdba74;
-}
-body.dark-mode .picker-card__media--misc .picker-card__icon {
-  color: #a8a29e;
 }
 </style>

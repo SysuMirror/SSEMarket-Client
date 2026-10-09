@@ -33,66 +33,71 @@ const isTabActive = (to: string) => {
 </template>
 
 <style scoped lang="scss">
+/* 移动端分区横条：毛玻璃底 + 横向滚动 pill 列表 */
 .partition-strip-wrap {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
   display: flex;
+  gap: 6px;
   box-sizing: border-box;
-  background: var(--color-card, #fff);
+  padding: 8px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--color-nav-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--color-border);
 
-  @supports (background: color-mix(in srgb, white 80%, transparent)) {
-    background: color-mix(in srgb, var(--color-card, #fff) 82%, transparent);
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 
 .partition-tab {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
+  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 0 8px;
+  min-height: 34px;
+  padding: 6px 16px;
   text-decoration: none;
   color: var(--color-text-secondary);
   background: transparent;
   border: none;
+  border-radius: var(--radius-full);
   -webkit-tap-highlight-color: transparent;
-  position: relative;
-  transition: color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
 
   &:active {
     opacity: 0.7;
   }
 
   &__label {
-    font-size: 15px;
-    font-weight: 400;
+    font-size: 14px;
+    font-weight: 500;
     line-height: 1.3;
     white-space: nowrap;
   }
 
+  /* 激活项：主色 soft 底 + 主色字 */
   &--active {
-    color: var(--color-text);
+    color: var(--accent);
+    background: var(--accent-soft);
 
-    .partition-tab__label {
-      font-weight: 600;
-      font-size: 16px;
+    &:hover {
+      color: var(--accent);
+      background: var(--accent-soft);
     }
 
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 20px;
-      height: 3px;
-      border-radius: 2px;
-      background: var(--accent);
+    .partition-tab__label {
+      font-weight: 700;
     }
   }
 }

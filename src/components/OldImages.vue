@@ -21,15 +21,19 @@ defineProps<{
 </template>
 
 <style lang="scss">
+/* 旧版帖子图片栅格：等比缩略占位，加载前给骨架底 */
+.imgs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .imgs img {
   width: 100px;
   height: 100px;
-  margin: 5px;
-}
-@media screen and (min-width: 768px) {
-  .imgs {
-    display: flex;
-    flex-wrap: wrap;
-  }
+  margin: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-skeleton);
+  object-fit: cover;
 }
 </style>

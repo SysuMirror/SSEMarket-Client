@@ -241,7 +241,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- 布局参照 Discourse 2026 composer 重设计：元数据一行、标题文档化、编辑器占满剩余高度；
+  <!-- 发帖页：元数据一行、标题文档化、编辑器占满剩余高度；
        抽奖配置限高内滚，杜绝桌面端内容被裁却无滚动条的问题 -->
   <div class="post-page">
     <article class="post-page__card" aria-label="发帖内容">
@@ -360,17 +360,23 @@ onUnmounted(() => {
 
       <!-- 元数据一行：分区 / 课程标签 / 选项 chips -->
       <div class="post-page__meta">
-        <select v-model="partition" class="post-page__select" aria-label="分区">
-          <option v-for="(p, index) in partitions" :key="index" :value="p">
-            {{ p }}
-          </option>
-        </select>
+        <label class="post-page__select-wrap">
+          <select v-model="partition" class="post-page__select" aria-label="分区">
+            <option v-for="(p, index) in partitions" :key="index" :value="p">
+              {{ p }}
+            </option>
+          </select>
+          <Icon icon="tabler:chevron-down" width="14" height="14" class="post-page__select-caret" aria-hidden="true" />
+        </label>
 
-        <select v-if="partition === '课程专区'" v-model="teacher" class="post-page__select" aria-label="课程标签">
-          <option v-for="t in teachers" :key="t.TagID" :value="t.Name">
-            {{ t.Name }}
-          </option>
-        </select>
+        <label v-if="partition === '课程专区'" class="post-page__select-wrap">
+          <select v-model="teacher" class="post-page__select" aria-label="课程标签">
+            <option v-for="t in teachers" :key="t.TagID" :value="t.Name">
+              {{ t.Name }}
+            </option>
+          </select>
+          <Icon icon="tabler:chevron-down" width="14" height="14" class="post-page__select-caret" aria-hidden="true" />
+        </label>
 
         <button
           type="button"
@@ -457,9 +463,6 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .post-page {
-  --post-radius: 14px;
-  --post-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-
   width: 100%;
   max-width: 920px;
   height: 100%;
@@ -468,7 +471,7 @@ onUnmounted(() => {
   margin: 0 auto;
   padding: 12px 16px 16px;
   box-sizing: border-box;
-  color: var(--chat-text);
+  color: var(--color-text);
   display: flex;
   flex-direction: column;
   /* 兜底：极端高度下（抽奖配置拉满奖品）页面本身可滚，绝不裁切内容 */
@@ -476,6 +479,7 @@ onUnmounted(() => {
   overscroll-behavior: contain;
 }
 
+/* 通用内容卡：卡底 + 1px 边框 + 大圆角，无阴影 */
 .post-page__card {
   position: relative;
   display: flex;
@@ -483,10 +487,9 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
-  background: var(--chat-bg-highlight);
-  border: 1px solid var(--chat-border);
-  border-radius: var(--post-radius);
-  box-shadow: var(--post-shadow);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -495,63 +498,77 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--chat-border);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-hr);
   flex-shrink: 0;
 }
 
 .post-page__heading {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  color: var(--color-text);
 }
 
 .post-page__topbar-spacer {
   flex: 1 1 auto;
 }
 
+/* 草稿入口：幽灵胶囊 */
 .post-page__drafts-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 0 10px;
-  font-size: 0.8125rem;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 13px;
   font-weight: 500;
   font-family: inherit;
-  color: var(--chat-text-secondary);
-  background: var(--chat-bg-main);
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
   cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
-    color: var(--chat-text);
-    border-color: var(--chat-accent);
+    color: var(--color-text);
+    background: var(--color-hover);
   }
 
   &--active {
-    color: var(--chat-accent);
-    border-color: var(--chat-accent);
-    background: var(--chat-accent-soft, transparent);
+    color: var(--accent);
+    background: var(--accent-soft);
+
+    &:hover {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
   }
 }
 
 .post-page__drafts-badge {
-  font-size: 0.6875rem;
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  background: var(--color-tag-bg);
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  min-width: 16px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  color: #fff;
-  background: var(--chat-text-tips);
+  line-height: 1.4;
+  box-sizing: border-box;
+  text-align: center;
 }
 
 .post-page__drafts-trigger--active .post-page__drafts-badge {
-  background: var(--chat-accent);
+  color: var(--color-button);
+  background: var(--accent);
 }
 
 .post-page__drafts-caret {
@@ -562,83 +579,99 @@ onUnmounted(() => {
   transform: rotate(180deg);
 }
 
+/* 帖子类型：频道式胶囊 chips（激活浅灰底，克制不用主色） */
 .post-page__kind {
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
-  background: var(--chat-bg-main);
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .post-page__kind-btn {
-  padding: 5px 12px;
+  margin: 0;
+  padding: 6px 14px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-full);
   background: transparent;
-  color: var(--chat-text-secondary);
-  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  font-size: 13px;
   font-weight: 500;
   font-family: inherit;
+  line-height: 1.4;
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
 
   &--active {
-    background: var(--chat-bg-highlight);
-    color: var(--chat-text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    color: var(--color-text);
+    background: var(--color-tag-bg);
+    font-weight: 700;
+
+    &:hover {
+      background: var(--color-tag-bg);
+    }
   }
 }
 
+/* 存草稿：幽灵胶囊 */
 .post-page__ghost {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 32px;
+  margin: 0;
   padding: 0 12px;
   flex-shrink: 0;
-  font-size: 0.8125rem;
+  font-size: 13px;
   font-weight: 500;
   font-family: inherit;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
   background: transparent;
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
+  border: none;
+  border-radius: var(--radius-full);
   cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
-    color: var(--chat-text);
-    border-color: var(--chat-accent);
+    color: var(--color-text);
+    background: var(--color-hover);
   }
 }
 
+/* 发送 = 发布动作：全站唯一的红色主按钮 */
 .post-page__submit {
   flex-shrink: 0;
   min-height: 32px;
-  padding: 0 18px;
-  font-size: 0.875rem;
+  margin: 0;
+  padding: 0 20px;
+  font-size: 14px;
   font-weight: 600;
   font-family: inherit;
   line-height: 1;
-  color: #fff;
-  background: var(--chat-accent);
+  color: var(--color-to-post);
+  background: var(--color-to-post-bg);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   cursor: pointer;
   transition:
     opacity 0.15s ease,
     transform 0.15s ease;
 
   &:hover:not(:disabled) {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
     opacity: 0.92;
   }
 
   &:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 
   &:disabled,
@@ -658,15 +691,15 @@ onUnmounted(() => {
 .post-page__draftdrop {
   position: absolute;
   top: 50px;
-  left: 14px;
-  width: min(360px, calc(100% - 28px));
+  left: 16px;
+  width: min(360px, calc(100% - 32px));
   max-height: min(56vh, 460px);
   display: flex;
   flex-direction: column;
-  background: var(--chat-bg-highlight);
-  border: 1px solid var(--chat-border);
-  border-radius: 12px;
-  box-shadow: 0 12px 36px rgba(2, 6, 23, 0.16);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
@@ -675,9 +708,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  font-size: 0.75rem;
-  color: var(--chat-text-secondary);
-  border-bottom: 1px solid var(--chat-border);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-hr);
   flex-shrink: 0;
 
   > span:first-child {
@@ -687,25 +720,32 @@ onUnmounted(() => {
 }
 
 .post-page__draftdrop-act {
-  padding: 4px 10px;
-  font-size: 0.75rem;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 12px;
   font-family: inherit;
-  color: var(--chat-text-secondary);
-  background: var(--chat-bg-main);
-  border: 1px solid var(--chat-border);
-  border-radius: 6px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
   cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
-    color: var(--chat-text);
+    color: var(--color-text);
+    background: var(--color-hover);
   }
 
   &--primary {
-    color: var(--chat-accent);
-    border-color: var(--chat-accent);
+    color: var(--accent);
+    background: var(--accent-soft);
 
     &:hover {
-      color: var(--chat-accent);
+      color: var(--accent);
+      background: var(--accent-soft);
       opacity: 0.85;
     }
   }
@@ -714,8 +754,8 @@ onUnmounted(() => {
 .post-page__draftdrop-empty {
   padding: 28px 0;
   text-align: center;
-  font-size: 0.8125rem;
-  color: var(--chat-text-tips);
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 .post-page__draftdrop-list {
@@ -724,7 +764,7 @@ onUnmounted(() => {
   padding: 8px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+  scrollbar-color: var(--color-scroll-thumb) transparent;
 }
 
 .post-page__draftdrop-item {
@@ -732,14 +772,12 @@ onUnmounted(() => {
   align-items: stretch;
   gap: 4px;
   margin-bottom: 6px;
-  border: 1px solid var(--chat-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--chat-bg-main);
+  background: var(--color-tag-bg);
 
   &--active {
-    border-color: var(--chat-accent);
-    box-shadow: 0 0 0 1px var(--chat-accent-soft);
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
 
   &:last-child {
@@ -760,9 +798,9 @@ onUnmounted(() => {
 
 .post-page__draftdrop-name {
   display: block;
-  font-size: 0.8125rem;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--chat-text);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -771,9 +809,9 @@ onUnmounted(() => {
 .post-page__draftdrop-snippet {
   display: block;
   margin-top: 2px;
-  font-size: 0.75rem;
+  font-size: 12px;
   line-height: 1.35;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -785,10 +823,12 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   width: 36px;
-  color: #dc2626;
+  margin: 0;
+  color: var(--color-error);
   background: none;
   border: none;
-  border-left: 1px solid var(--chat-border);
+  border-left: 1px solid var(--color-hr);
+  border-radius: 0;
   cursor: pointer;
 }
 
@@ -798,62 +838,84 @@ onUnmounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--chat-border);
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-hr);
+  flex-shrink: 0;
+}
+
+.post-page__select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
 }
 
 .post-page__select {
   min-height: 32px;
   max-width: 180px;
-  padding: 4px 26px 4px 10px;
-  font-size: 0.8125rem;
+  margin: 0;
+  padding: 4px 30px 4px 12px;
+  font-size: 13px;
   font-family: inherit;
-  color: var(--chat-text);
-  background: var(--chat-bg-main);
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
+  color: var(--color-text);
+  background: var(--color-tag-bg);
+  border: none;
+  border-radius: var(--radius-full);
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 
   &:focus {
     outline: none;
-    border-color: var(--chat-accent);
-    box-shadow: 0 0 0 2px var(--chat-accent-soft);
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
 }
 
+.post-page__select-caret {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+/* 选项 chips：浅灰底胶囊，激活主色 soft */
 .post-page__chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 32px;
-  padding: 0 11px;
-  font-size: 0.8125rem;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 13px;
   font-weight: 500;
   font-family: inherit;
-  color: var(--chat-text-secondary);
-  background: var(--chat-bg-main);
-  border: 1px solid var(--chat-border);
-  border-radius: 999px;
+  color: var(--color-text-secondary);
+  background: var(--color-tag-bg);
+  border: none;
+  border-radius: var(--radius-full);
   cursor: pointer;
   transition:
-    color 0.15s,
-    border-color 0.15s,
-    background 0.15s;
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
-    color: var(--chat-text);
+    color: var(--color-text);
   }
 
   &--on {
-    color: var(--chat-accent);
-    border-color: var(--chat-accent);
-    background: var(--chat-accent-soft, transparent);
+    color: var(--accent);
+    background: var(--accent-soft);
     font-weight: 600;
+
+    &:hover {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
   }
 }
 
@@ -864,8 +926,8 @@ onUnmounted(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
-  border-bottom: 1px solid var(--chat-border);
+  scrollbar-color: var(--color-scroll-thumb) transparent;
+  border-bottom: 1px solid var(--color-hr);
 }
 
 /* —— 文档式标题 —— */
@@ -874,7 +936,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   padding: 12px 16px 10px;
-  border-bottom: 1px solid var(--chat-border);
+  border-bottom: 1px solid var(--color-hr);
   flex-shrink: 0;
 }
 
@@ -882,16 +944,16 @@ onUnmounted(() => {
   flex: 1;
   min-width: 0;
   padding: 4px 0;
-  font-size: 1.1875rem;
+  font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.01em;
   font-family: inherit;
-  color: var(--chat-text);
+  color: var(--color-text);
   background: transparent;
   border: none;
 
   &::placeholder {
-    color: var(--chat-text-tips);
+    color: var(--color-text-muted);
     font-weight: 500;
   }
 
@@ -901,12 +963,13 @@ onUnmounted(() => {
 }
 
 .post-page__title-count {
-  font-size: 0.75rem;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--chat-text-tips);
+  color: var(--color-text-muted);
+  flex-shrink: 0;
 
   &--max {
-    color: #dc2626;
+    color: var(--color-error);
     font-weight: 600;
   }
 }
@@ -917,7 +980,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 10px 12px 12px;
+  padding: 12px 16px 16px;
 }
 
 /* —— 过渡 —— */
@@ -956,7 +1019,7 @@ onUnmounted(() => {
   .post-page__topbar {
     flex-wrap: nowrap;
     gap: 6px;
-    padding: 8px 10px;
+    padding: 8px 12px;
   }
 
   .post-page__heading {
@@ -977,7 +1040,7 @@ onUnmounted(() => {
   }
 
   .post-page__kind-btn {
-    padding: 5px 10px;
+    padding: 6px 10px;
   }
 
   .post-page__ghost {
@@ -994,7 +1057,7 @@ onUnmounted(() => {
   }
 
   .post-page__meta {
-    padding: 8px 10px;
+    padding: 8px 12px;
     gap: 6px;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1029,7 +1092,7 @@ onUnmounted(() => {
   }
 
   .post-page__title-input {
-    font-size: 1.0625rem;
+    font-size: 17px;
   }
 
   .post-page__editor {
