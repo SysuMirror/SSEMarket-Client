@@ -1,9 +1,12 @@
 <script lang="ts" setup>
 import { Icon } from '@iconify/vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getSelfAllInfo } from '@/api/info/getInfo'
 import ModeButton from '@/components/ModeButton.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useUserStore } from '@/store/userStore'
+import { levelClassHandler, levelNameHandler } from '@/utils/level'
 
 defineProps<{
   unreadNoticeNum: number
@@ -13,6 +16,32 @@ defineProps<{
 const route = useRoute()
 const router = useRouter()
 const { userInfo } = useUserStore()
+
+/* —— 底部用户区 —— */
+/** 当前用户等级分：null 表示尚未拉取到，等级行先不渲染 */
+const userScore = ref<number | null>(null)
+
+/** 是否已登录（userID > 0 时展示完整资料行） */
+const isLoggedIn = computed(() => userInfo.userID > 0)
+
+/** 登录态点击去个人主页，未登录去登录页 */
+const userLink = computed(() => (isLoggedIn.value ? `/user/${userInfo.userID}` : '/auth/login'))
+
+/** 昵称为空时兜底文案 */
+const displayName = computed(() => userInfo.name || '未登录')
+
+onMounted(() => {
+  // 已登录时静默拉取一次完整资料以取得 score；接口挂掉不影响侧栏其余功能
+  if (!isLoggedIn.value)
+    return
+  getSelfAllInfo(userInfo.userID)
+    .then((info) => {
+      userScore.value = info.score
+    })
+    .catch(() => {
+      // 静默失败：等级徽章保持隐藏
+    })
+})
 
 interface SidebarItem {
   to: string
@@ -78,14 +107,22 @@ function isActive(to: string, exact?: boolean) {
     </nav>
 
     <div class="pc-sidebar__foot">
-      <RouterLink :to="`/user/${userInfo.userID}`" class="pc-sidebar__item pc-sidebar__user">
+      <RouterLink :to="userLink" class="pc-sidebar__item pc-sidebar__user">
         <UserAvatar
           class="pc-sidebar__user-avatar"
           :src="userInfo.avatarURL"
           :user-id="userInfo.userID"
           :user-identity="userInfo.identity"
         />
-        <span class="pc-sidebar__label pc-sidebar__user-name">{{ userInfo.name || '未登录' }}</span>
+        <span class="pc-sidebar__user-meta">
+          <span class="pc-sidebar__user-name">{{ displayName }}</span>
+          <!-- 等级行：score 拉取成功前不显示 -->
+          <span
+            v-if="userScore !== null"
+            class="pc-sidebar__user-level"
+            :class="levelClassHandler(userScore)"
+          >{{ levelNameHandler(userScore) }}</span>
+        </span>
       </RouterLink>
       <RouterLink to="/options" class="pc-sidebar__item">
         <span class="pc-sidebar__icon">
@@ -233,16 +270,52 @@ function isActive(to: string, exact?: boolean) {
   gap: 2px;
 }
 
-.pc-sidebar__user.user {
-  --userImage: 26px;
+/* 底部用户区：40px 头像 + 右侧两行（昵称 / 等级徽章）。
+   UserAvatar 根默认 width:100% 且纵向排列，这里强制横向紧凑 */
+.pc-sidebar__user-avatar.user {
+  --userImage: 40px;
+  width: auto;
+  flex-direction: row;
+  align-items: center;
 }
 
 .pc-sidebar__user-avatar {
   flex-shrink: 0;
 }
 
+.pc-sidebar__user-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
 .pc-sidebar__user-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+/* 等级徽章：沿用个人主页 profile-badge 的主色胶囊，缩小适配侧栏；色值走 token，暗色自动适配 */
+.pc-sidebar__user-level {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .pc-sidebar__mode-row {
