@@ -111,7 +111,7 @@ function goBack() {
       </router-link>
       <router-link to="/smart-xiaoqiu">
         <span class="icon"><Icon icon="tabler:sparkles" width="22" height="22" aria-hidden="true" /></span>
-        <span>小秋</span>
+        <span>小秋<sup class="nav-ai-mark">AI</sup></span>
       </router-link>
       <div class="sidebar-divider" />
       <router-link to="/save">
@@ -548,5 +548,20 @@ function goBack() {
 .hot-query-roll-leave-to {
   opacity: 0;
   transform: translateY(-55%);
+}
+
+/* AI 小标识：小秋专属绿，上标形态（与 PcSidebar 一致） */
+.nav-ai-mark {
+  display: inline-block;
+  margin-left: 1px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(47, 191, 159, 0.14);
+  color: #2fbf9f;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  letter-spacing: 0.5px;
+  vertical-align: 4px;
 }
 </style>

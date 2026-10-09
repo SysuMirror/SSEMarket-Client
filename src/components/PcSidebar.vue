@@ -22,6 +22,8 @@ interface SidebarItem {
   exact?: boolean
   /** 是否展示未读徽标 */
   badge?: boolean
+  /** 名称旁的小标识（如 AI） */
+  mark?: string
 }
 
 const items: SidebarItem[] = [
@@ -31,7 +33,7 @@ const items: SidebarItem[] = [
   { to: '/rating', label: '打分', icon: 'tabler:star' },
   { to: '/shop', label: '商城', icon: 'tabler:shopping-bag' },
   { to: '/music', label: '音乐', icon: 'tabler:music' },
-  { to: '/smart-xiaoqiu', label: '小秋', icon: 'tabler:sparkles' },
+  { to: '/smart-xiaoqiu', label: '小秋', icon: 'tabler:sparkles', mark: 'AI' },
   { to: '/messages', label: '消息', icon: 'tabler:message', badge: true },
   { to: '/workbench', label: '工作台', icon: 'tabler:apps' },
   { to: '/save', label: '收藏', icon: 'tabler:bookmark' },
@@ -62,7 +64,10 @@ function isActive(to: string, exact?: boolean) {
         <span class="pc-sidebar__icon">
           <Icon :icon="item.icon" width="22" height="22" aria-hidden="true" />
         </span>
-        <span class="pc-sidebar__label">{{ item.label }}</span>
+        <span class="pc-sidebar__label">
+          {{ item.label }}
+          <sup v-if="item.mark" class="pc-sidebar__mark">{{ item.mark }}</sup>
+        </span>
         <span
           v-if="item.badge && unreadNoticeNum + unreadChatNum > 0"
           class="pc-sidebar__badge"
@@ -191,6 +196,21 @@ function isActive(to: string, exact?: boolean) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* AI 小标识：小秋专属绿，上标形态 */
+.pc-sidebar__mark {
+  display: inline-block;
+  margin-left: 1px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(47, 191, 159, 0.14);
+  color: #2fbf9f;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  letter-spacing: 0.5px;
+  vertical-align: 4px;
 }
 
 .pc-sidebar__badge {
