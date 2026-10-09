@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import { opsagentBaseURL } from '@/api/opsagent/baseUrl'
 import { OpsAgentRequestError, parseOpsAgentJsonError } from '@/api/opsagent/errors'
+import { beautifyAgentStep, beautifyParams, toolLabelOf } from '@/config/agentToolLabels'
 import { opsagentAuthHeaders } from '@/api/opsagent/headers'
 import { ensureAccessToken } from '@/api/req'
 
@@ -233,8 +234,15 @@ export function useOpsAgentStream() {
 
     if (isSpecialistStep(text, payload)) {
       const step = ensureActiveStep()
-      step.label = extractStepLabel(text)
-      step.text = stripStepLabel(text)
+      const pretty = beautifyAgentStep(stripStepLabel(text))
+      if (pretty.known) {
+        step.label = pretty.label
+        step.text = pretty.text
+      }
+      else {
+        step.label = extractStepLabel(text)
+        step.text = stripStepLabel(text)
+      }
       step.collapsed = false
       bump()
       onAfterUpdate?.()
@@ -285,8 +293,8 @@ export function useOpsAgentStream() {
     const step: TimelineStep = {
       kind: 'step',
       id: newId('step'),
-      label: `【${tool}】`,
-      text: args || '正在调用工具…',
+      label: `【${toolLabelOf(tool)}】`,
+      text: beautifyParams(args) || '正在调用工具…',
       time: formatTime(new Date()),
       status: 'done',
       collapsed: true,

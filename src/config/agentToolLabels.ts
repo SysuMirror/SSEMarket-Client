@@ -7,6 +7,8 @@
 /** 工具名 → 中文动作（未收录的工具回落为「调用 工具名」） */
 const TOOL_LABELS: Record<string, string> = {
   sql_post_search: '检索帖子',
+  sql_read: '阅读帖子',
+  sql_read_post: '阅读帖子',
   search_posts: '检索帖子',
   browse_posts: '浏览帖子列表',
   read_post: '阅读帖子详情',
@@ -33,6 +35,28 @@ const PARAM_LABELS: Record<string, string> = {
   start_time: '起始',
   end_time: '截止',
   content: '内容',
+}
+
+/** 工具名 → 中文动作（未知工具回落原名） */
+export function toolLabelOf(tool: string): string {
+  return TOOL_LABELS[tool] ?? tool
+}
+
+/** 参数串「k=v, k=v」→ 中文键值描述（原样不含 = 时原样返回） */
+export function beautifyParams(raw: string): string {
+  return raw
+    .split(/[,，]/)
+    .map(part => part.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const eq = pair.indexOf('=')
+      if (eq === -1)
+        return pair
+      const key = pair.slice(0, eq).trim()
+      const value = pair.slice(eq + 1).trim()
+      return `${PARAM_LABELS[key] ?? key}：${value}`
+    })
+    .join(' · ')
 }
 
 export interface AgentStepView {
