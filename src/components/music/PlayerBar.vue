@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerup', onBarUp)
 })
 
-// 音量：点图标静音/恢复，滑杆 hover 展开（网易云式省空间）
+// 音量：点图标静音/恢复，滑杆 hover 展开节省空间
 const lastVolume = ref(0.8)
 
 function toggleMute() {
@@ -409,16 +409,20 @@ onMounted(() => {
 </template>
 
 <style lang="scss">
-/* 非 scoped：PWA 桌面体验侧边栏展开时播放栏让位（侧边栏 280px，收起时移出视口） */
+/* 非 scoped：桌面侧边栏展开时播放栏让位（PWA 侧栏 280px / 常规侧栏 240px，收起时移出视口） */
 body.pwa-sidebar-open .player-bar {
   left: 280px;
+}
+
+body.site-sidebar-open .player-bar {
+  left: 240px;
 }
 </style>
 
 <style lang="scss" scoped>
-$accent: #ec4141;
 $bar-height: 72px;
 
+/* 底部全宽播放条：毛玻璃底 + 上边框 */
 .player-bar {
   position: fixed;
   left: 0;
@@ -427,8 +431,8 @@ $bar-height: 72px;
   z-index: 2000;
   background: var(--color-nav-bg);
   border-top: 1px solid var(--color-border);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.14);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .bar-inner {
@@ -452,14 +456,15 @@ $bar-height: 72px;
   cursor: pointer;
   text-align: left;
   padding: 0;
+  border-radius: var(--radius-md);
 
   .cover {
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-md);
     object-fit: cover;
     flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    background: var(--color-skeleton);
   }
 
   .info {
@@ -475,8 +480,7 @@ $bar-height: 72px;
     }
 
     .artist {
-      color: var(--color-text);
-      opacity: 0.55;
+      color: var(--color-text-secondary);
       font-size: 12px;
       white-space: nowrap;
       overflow: hidden;
@@ -489,7 +493,7 @@ $bar-height: 72px;
 .controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -497,42 +501,43 @@ $bar-height: 72px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border: none;
   /* 全局 button 有 8px 16px 内边距，不重置会把 1em 图标挤成细条 */
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: none;
   color: var(--color-text);
   cursor: pointer;
-  font-size: 26px;
+  font-size: 24px;
   transition:
-    color 0.15s,
-    background 0.15s,
-    transform 0.15s;
+    color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
 
   &:hover {
-    background: rgba(236, 65, 65, 0.12);
-    color: $accent;
+    background: var(--color-hover);
+    color: var(--accent);
   }
 
   &:active {
     transform: scale(0.94);
   }
 
+  /* 播放主按钮：胶囊（正圆）+ 主色底 */
   &.play {
-    width: 50px;
-    height: 50px;
-    background: $accent;
-    color: #fff;
-    font-size: 32px;
-    box-shadow: 0 4px 14px rgba(236, 65, 65, 0.4);
+    width: 48px;
+    height: 48px;
+    background: var(--accent);
+    color: var(--color-button);
+    font-size: 28px;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
 
     &:hover {
-      background: darken($accent, 8%);
-      color: #fff;
-      transform: scale(1.04);
+      background: var(--accent-hover);
+      color: var(--color-button);
+      transform: scale(1.03);
     }
 
     &:active {
@@ -556,8 +561,7 @@ $bar-height: 72px;
 
   .time {
     font-size: 11px;
-    color: var(--color-text);
-    opacity: 0.55;
+    color: var(--color-text-muted);
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
   }
@@ -567,14 +571,14 @@ $bar-height: 72px;
   position: relative;
   flex: 1;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-full);
   background: var(--color-border);
   cursor: pointer;
 
   .progress-fill {
     height: 100%;
-    border-radius: 2px;
-    background: $accent;
+    border-radius: var(--radius-full);
+    background: var(--accent);
   }
 
   .progress-thumb {
@@ -582,12 +586,12 @@ $bar-height: 72px;
     top: 50%;
     width: 12px;
     height: 12px;
-    border-radius: 50%;
-    background: $accent;
+    border-radius: var(--radius-full);
+    background: var(--accent);
     transform: translate(-50%, -50%);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
     opacity: 0;
-    transition: opacity 0.15s;
+    transition: opacity 0.15s ease;
   }
 
   &:hover .progress-thumb {
@@ -602,7 +606,7 @@ $bar-height: 72px;
   flex-shrink: 0;
 }
 
-/* 音量：默认只显图标，hover 展开滑杆（网易云式省空间） */
+/* 音量：默认只显图标，hover 展开滑杆省空间 */
 .volume {
   display: flex;
   align-items: center;
@@ -610,7 +614,6 @@ $bar-height: 72px;
   padding-right: 6px;
   margin-right: 2px;
   color: var(--color-text);
-  opacity: 0.85;
 
   .volume-btn {
     display: inline-flex;
@@ -620,15 +623,18 @@ $bar-height: 72px;
     height: 34px;
     border: none;
     padding: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     background: none;
-    color: inherit;
+    color: var(--color-text-secondary);
     cursor: pointer;
     font-size: 20px;
+    transition:
+      color 0.15s ease,
+      background 0.15s ease;
 
     &:hover {
-      background: rgba(236, 65, 65, 0.12);
-      color: $accent;
+      background: var(--color-hover);
+      color: var(--accent);
     }
   }
 
@@ -636,7 +642,7 @@ $bar-height: 72px;
     width: 0;
     opacity: 0;
     height: 4px;
-    accent-color: $accent;
+    accent-color: var(--accent);
     cursor: pointer;
     transition:
       width 0.22s ease,
@@ -705,13 +711,13 @@ $bar-height: 72px;
   z-index: 2100;
   width: 56px;
   height: 56px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   padding: 4px;
   box-sizing: border-box;
   cursor: grab;
   touch-action: none;
   user-select: none;
-  filter: drop-shadow(0 4px 12px rgba(2, 6, 23, 0.35));
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
 
   &--dragging {
     cursor: grabbing;
@@ -731,13 +737,13 @@ $bar-height: 72px;
 
   .ball-ring__track {
     fill: none;
-    stroke: rgba(148, 163, 184, 0.35);
+    stroke: rgba(0, 0, 0, 0.2);
     stroke-width: 3;
   }
 
   .ball-ring__fill {
     fill: none;
-    stroke: $accent;
+    stroke: var(--accent);
     stroke-width: 3;
     stroke-linecap: round;
   }
@@ -746,10 +752,10 @@ $bar-height: 72px;
 .ball-cover {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   object-fit: cover;
   pointer-events: none;
-  background: var(--color-nav-bg);
+  background: var(--color-skeleton);
 }
 
 .ball-act {
@@ -761,8 +767,8 @@ $bar-height: 72px;
   height: 18px;
   padding: 0;
   border: 1.5px solid rgba(255, 255, 255, 0.85);
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.72);
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.72);
   color: #fff;
   cursor: pointer;
 

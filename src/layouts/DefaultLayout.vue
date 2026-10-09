@@ -21,8 +21,11 @@ import { showSnackbar } from '@/utils/snackbar'
 const BottomNavbar = defineAsyncComponent(
   () => import('@/components/BottomNavbar.vue'),
 )
-const PcHeader = defineAsyncComponent(
-  () => import('@/components/PcHeader.vue'),
+const PcTopBar = defineAsyncComponent(
+  () => import('@/components/PcTopBar.vue'),
+)
+const PcSidebar = defineAsyncComponent(
+  () => import('@/components/PcSidebar.vue'),
 )
 const PwaPcHeader = defineAsyncComponent(
   () => import('@/components/PwaPcHeader.vue'),
@@ -50,9 +53,10 @@ const isDesktopExperience = computed(() => isPC.value && desktopExperienceEnable
 // PWA/电脑端菜单状态管理
 const pwaMenuOpen = ref(true)
 
-// 同步到 body：全局固定定位层（播放栏等）据此避让 PWA 侧边栏
+// 同步到 body：全局固定定位层（播放栏等）据此避让侧边栏（PWA 280px / 常规 240px）
 watchEffect(() => {
   document.body.classList.toggle('pwa-sidebar-open', isDesktopExperience.value && pwaMenuOpen.value)
+  document.body.classList.toggle('site-sidebar-open', isPC.value && !desktopExperienceEnabled.value)
 })
 
 // 计算是否应该折叠菜单
@@ -155,6 +159,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
     class="root w-full"
     :class="{
       'pwa-mode': isDesktopExperience,
+      'has-sidebar': isPC && !isDesktopExperience,
       'root--layout-fill': layoutFill,
       'root--input-focused': isAnyInputFocused && !isPC,
     }"
@@ -162,12 +167,15 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
     <header class="site-header-stack">
       <template v-if="isPC">
         <PwaPcHeader v-if="isDesktopExperience" v-model:menu-open="pwaMenuOpen" :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
-        <PcHeader v-else :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
+        <PcTopBar v-else :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
       </template>
       <template v-else>
         <MobileHeader />
       </template>
     </header>
+    <template v-if="isPC && !isDesktopExperience">
+      <PcSidebar :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
+    </template>
     <template v-if="!isPC">
       <BottomNavbar
         v-show="!isAnyInputFocused"
@@ -201,12 +209,9 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
 </template>
 
 <style lang="scss" scoped>
-/* 顶栏高度变量：全端固定导航，主内容用 padding-top 避让 */
+/* 顶栏高度变量：全端固定导航，主内容用 padding-top 避让。
+   高度不再在此覆盖，统一继承 :root 的断点定义（PC 3.5rem / 移动 2.75rem） */
 .site-header-stack {
-  /* 原 site-top 品牌条已移除（2026-09-15），保留变量让旧引用归零即可 */
-  --layout-site-top-h: 0rem;
-  --layout-nav-h: 2.75rem;
-  --layout-header-h: calc(var(--layout-site-top-h) + var(--layout-nav-h));
   /* 兼容 PWA 侧栏组件内联样式 */
   --pc-site-top-h: var(--layout-site-top-h);
   --pc-nav-h: var(--layout-nav-h);
@@ -218,10 +223,11 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   right: 0;
   z-index: 2100;
   width: 100%;
-  background: rgba(15, 23, 42, 0.88);
+  background: var(--color-nav-bg, rgba(255, 255, 255, 0.92));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid var(--color-border, transparent);
 }
 
 @supports not (
@@ -230,7 +236,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   )
 ) {
   .site-header-stack {
-    background: #0f172a;
+    background: var(--color-card, #fff);
   }
 }
 
@@ -370,6 +376,21 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
 /* PWA 桌面：侧栏 + 主内容分区 */
 .root.pwa-mode {
   position: relative;
+}
+
+/* 常规 PC：左侧边栏 240px，主内容让位 */
+@media screen and (min-width: 769px) {
+  .root.has-sidebar .content:not(.menu-collapsed) {
+    margin-left: 240px;
+    width: calc(100% - 240px);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .root.has-sidebar .content {
+    margin-left: 0;
+    width: 100%;
+  }
 }
 
 @media screen and (min-width: 769px) {
