@@ -7,6 +7,7 @@ import type {
   TimelineUser,
 } from '@/composables/useOpsAgentStream'
 import { computed, ref } from 'vue'
+import { Icon } from '@iconify/vue'
 import MarkdownContainer from '@/components/MarkdownContainer.vue'
 import PostDraftCard from './PostDraftCard.vue'
 
@@ -139,12 +140,11 @@ function canRate(a: TimelineAssistant | undefined): boolean {
               @click="toggleStep(step.id, step.collapsed)"
             >
               <span class="step-icon" aria-hidden="true">
-                <svg v-if="stepExpanded(step.id, step.collapsed)" width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
-                <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
+                <Icon
+                  :icon="stepExpanded(step.id, step.collapsed) ? 'tabler:chevron-down' : 'tabler:chevron-right'"
+                  width="14"
+                  height="14"
+                />
               </span>
               <span class="step-label">{{ stripStepLabel(step.label) }}</span>
               <span class="step-badge" :class="{ live: step.status === 'streaming' }">
@@ -196,9 +196,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
               title="有帮助"
               @click="emit('feedback', turn.assistant!.runId!, 1)"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M7 10v12M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <Icon icon="tabler:thumb-up" width="14" height="14" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -209,9 +207,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
               title="需要改进"
               @click="emit('feedback', turn.assistant!.runId!, -1)"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="transform: rotate(180deg);">
-                <path d="M7 10v12M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <Icon class="rate-btn__flip" icon="tabler:thumb-down" width="14" height="14" aria-hidden="true" />
             </button>
           </div>
 
@@ -241,7 +237,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   gap: 14px;
 }
 
-/* —— 用户消息 —— */
+/* —— 用户消息：主色浅底气泡，与 AI 白卡气泡区分 —— */
 .user-row {
   display: flex;
   flex-direction: column;
@@ -256,10 +252,9 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   width: fit-content;
   max-width: 100%;
   padding: 12px 16px;
-  border-radius: 18px 18px 4px 18px;
-  background: var(--xq-user-bg);
-  color: var(--xq-user-text);
-  box-shadow: var(--xq-shadow-user);
+  border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
+  background: var(--accent-soft);
+  color: var(--color-text);
 }
 
 .user-text {
@@ -274,7 +269,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 .meta-time,
 .bubble-time {
   font-size: 11px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -296,8 +291,8 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   height: 36px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--xq-surface);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  border: 2px solid var(--color-card);
+  box-shadow: var(--color-card-shadow);
 }
 
 .agent-content {
@@ -317,7 +312,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 .agent-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--xq-text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .live-dot {
@@ -325,7 +320,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  color: var(--xq-accent);
+  color: var(--accent);
   font-weight: 500;
 }
 
@@ -334,7 +329,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--xq-accent);
+  background: var(--accent);
   animation: pulse 1.4s ease-in-out infinite;
 }
 
@@ -350,13 +345,13 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   }
 }
 
-/* —— 中间步骤：与主气泡同宽 —— */
+/* —— 中间步骤：弱化灰卡，流式时主色描边 —— */
 .step-card {
   width: 100%;
   max-width: var(--xq-bubble-max);
-  border-radius: 12px;
-  border: 1px solid var(--xq-step-border);
-  background: var(--xq-step-bg);
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+  background: var(--color-tag-bg);
   overflow: hidden;
   transition:
     border-color 0.2s ease,
@@ -364,8 +359,8 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 }
 
 .step-card.streaming {
-  border-color: var(--xq-accent-border);
-  box-shadow: 0 0 0 3px var(--xq-accent-ring);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .step-card.done {
@@ -380,7 +375,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   padding: 10px 12px;
   border: none;
   background: transparent;
-  color: var(--xq-text);
+  color: var(--color-text);
   font: inherit;
   cursor: pointer;
   text-align: left;
@@ -389,7 +384,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 .step-icon {
   flex-shrink: 0;
   display: flex;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .step-label {
@@ -397,7 +392,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   min-width: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--xq-accent-deep);
+  color: var(--accent);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -407,62 +402,62 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   flex-shrink: 0;
   font-size: 10px;
   padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--xq-surface-muted);
-  color: var(--xq-text-muted);
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  color: var(--color-text-muted);
   font-weight: 500;
 }
 
 .step-badge.live {
-  background: var(--xq-accent-soft);
-  color: var(--xq-accent-deep);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .step-body {
   padding: 0 12px 12px;
-  border-top: 1px solid var(--xq-step-border);
+  border-top: 1px solid var(--color-hr);
   font-size: 13px;
   line-height: 1.55;
-  color: var(--xq-text-secondary);
+  color: var(--color-text-secondary);
   word-break: break-word;
 }
 
 .step-body :deep(.markdown-body) {
   font-size: 13px;
   line-height: 1.55;
-  color: var(--xq-text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .step-body :deep(.markdown-body a) {
-  color: var(--xq-accent-deep);
+  color: var(--accent);
 }
 
 .placeholder {
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 
-/* —— 主回复气泡 —— */
+/* —— 主回复气泡：白卡 + 极淡描边 —— */
 .assistant-bubble {
   position: relative;
   width: 100%;
   max-width: var(--xq-bubble-max);
   padding: 14px 16px;
-  border-radius: 4px 18px 18px 18px;
-  background: var(--xq-surface);
-  border: 1px solid var(--xq-border);
-  box-shadow: var(--xq-shadow);
-  color: var(--xq-text);
+  border-radius: var(--radius-sm) var(--radius-xl) var(--radius-xl) var(--radius-xl);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--color-card-shadow);
+  color: var(--color-text);
   word-break: break-word;
 }
 
 .assistant-bubble.streaming {
-  border-color: var(--xq-accent-border);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .assistant-bubble.error {
-  border-color: var(--color-error, #ef5350);
-  background: color-mix(in srgb, var(--color-error, #ef5350) 6%, var(--xq-surface));
+  border-color: color-mix(in srgb, var(--color-error) 30%, transparent);
+  background: var(--color-error-soft);
 }
 
 .assistant-bubble.thinking {
@@ -474,7 +469,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 .assistant-bubble :deep(.markdown-body) {
   font-size: 15px;
   line-height: 1.62;
-  color: var(--xq-text);
+  color: var(--color-text);
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -487,7 +482,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 }
 
 .assistant-bubble :deep(.markdown-body a) {
-  color: var(--xq-accent-deep);
+  color: var(--accent);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -495,14 +490,14 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 .assistant-bubble :deep(.markdown-body pre) {
   margin: 0.6em 0;
   font-size: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .bubble-time {
   display: block;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--xq-border);
+  border-top: 1px solid var(--color-hr);
 }
 
 /* —— 消息反馈 —— */
@@ -520,9 +515,9 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   cursor: pointer;
   opacity: 0.72;
   transition:
@@ -536,14 +531,18 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 }
 
 .rate-btn:hover {
-  background: var(--xq-surface-muted);
-  color: var(--xq-accent-deep);
+  background: var(--color-hover);
+  color: var(--accent);
 }
 
 .rate-btn.on {
-  color: var(--xq-accent-deep);
-  background: var(--xq-accent-soft);
+  color: var(--accent);
+  background: var(--accent-soft);
   opacity: 1;
+}
+
+.rate-btn__flip {
+  transform: rotate(180deg);
 }
 
 /* 打字动画 */
@@ -558,7 +557,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--xq-accent);
+  background: var(--accent);
   opacity: 0.35;
   animation: typing 1.2s ease-in-out infinite;
 }
@@ -603,9 +602,9 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 }
 
 .timeline :focus-visible {
-  outline: 2px solid var(--xq-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {

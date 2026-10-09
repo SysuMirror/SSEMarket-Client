@@ -2,6 +2,7 @@
 import type { BootstrapMessage, ConversationSummary } from '@/api/opsagent/conversation'
 import type { Suggestion } from '@/api/opsagent/suggestions'
 import type { TimelineItem, TimelinePostDraft } from '@/composables/useOpsAgentStream'
+import { Icon } from '@iconify/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -470,9 +471,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
               :aria-expanded="sidebarOpen"
               @click="sidebarOpen = true"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
+              <Icon icon="tabler:menu-2" width="18" height="18" aria-hidden="true" />
             </button>
             <img class="brand-avatar" :src="xiaoQiuAvatarUrl" alt="小秋头像" width="40" height="40">
             <div class="brand-copy">
@@ -490,18 +489,11 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           </div>
           <div class="top-actions">
             <button type="button" class="ghost-btn" aria-label="查看小秋记住的记忆" @click="memoryOpen = true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 3a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V19a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-1.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                <path d="M9.5 13.5c.8-1.4 4.2-1.4 5 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
+              <Icon icon="tabler:bulb" width="15" height="15" aria-hidden="true" />
               <span class="btn-text">记忆</span>
             </button>
             <button type="button" class="ghost-btn" aria-label="玩剪刀石头布，输了封号五分钟" @click="rpsOpen = true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="6" cy="6" r="2.6" stroke="currentColor" stroke-width="2" />
-                <circle cx="6" cy="18" r="2.6" stroke="currentColor" stroke-width="2" />
-                <path d="M8.2 7.6 19.5 17.6M8.2 16.4 19.5 6.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
+              <Icon icon="tabler:scissors" width="15" height="15" aria-hidden="true" />
               <span class="btn-text">猜拳</span>
             </button>
             <button
@@ -511,9 +503,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
               :disabled="!sessionReady || isStreaming"
               @click="startNewChat"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
+              <Icon icon="tabler:plus" width="16" height="16" aria-hidden="true" />
               <span class="btn-text">新对话</span>
             </button>
           </div>
@@ -543,9 +533,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
             aria-label="回到底部"
             @click="jumpToBottom"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 5v14M5 12l7 7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+            <Icon icon="tabler:arrow-down" width="16" height="16" aria-hidden="true" />
           </button>
         </div>
 
@@ -589,9 +577,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 title="停止生成"
                 @click="abort"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <rect x="6" y="6" width="12" height="12" rx="2" />
-                </svg>
+                <Icon icon="tabler:player-stop-filled" width="18" height="18" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -601,9 +587,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 :disabled="!sessionReady || isStreaming || !draft.trim()"
                 @click="sendMessage"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M5 12h12M13 7l5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
+                <Icon icon="tabler:arrow-right" width="18" height="18" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -622,27 +606,8 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 
 <style scoped>
 .smart-page {
-  --xq-bg: #eef3f7;
-  --xq-bg-soft: linear-gradient(180deg, #f6f9fc 0%, #eef3f7 48%, #e8eef4 100%);
-  --xq-surface: #ffffff;
-  --xq-surface-muted: #f3f6f9;
-  --xq-accent: #2aab9f;
-  --xq-accent-deep: #1f8f86;
-  --xq-accent-soft: rgba(42, 171, 159, 0.12);
-  --xq-accent-border: rgba(42, 171, 159, 0.28);
-  --xq-accent-ring: rgba(42, 171, 159, 0.1);
-  --xq-user-bg: linear-gradient(135deg, #2aab9f 0%, #45c4b8 100%);
-  --xq-user-text: #ffffff;
-  --xq-text: #1c2530;
-  --xq-text-secondary: #4a5568;
-  --xq-text-muted: #8b95a5;
-  --xq-border: rgba(15, 23, 42, 0.07);
-  --xq-step-bg: rgba(255, 255, 255, 0.72);
-  --xq-step-border: rgba(42, 171, 159, 0.14);
-  --xq-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
-  --xq-shadow-user: 0 4px 14px rgba(42, 171, 159, 0.28);
+  /* 气泡/步骤卡统一最大宽度（仅布局尺寸，取色全部走全站 token） */
   --xq-bubble-max: min(100%, 520px);
-  --xq-radius-lg: 20px;
 
   box-sizing: border-box;
   display: flex;
@@ -651,30 +616,8 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   min-height: 0;
   width: 100%;
   overflow: hidden;
-  color: var(--xq-text);
-  background: var(--xq-bg-soft);
-}
-
-:global(body.dark-mode) .smart-page {
-  --xq-bg: #1a1f26;
-  --xq-bg-soft: linear-gradient(180deg, #1e242c 0%, #1a1f26 100%);
-  --xq-surface: #252b34;
-  --xq-surface-muted: #2f3640;
-  --xq-accent: #4ecdc4;
-  --xq-accent-deep: #7ee8df;
-  --xq-accent-soft: rgba(78, 205, 196, 0.14);
-  --xq-accent-border: rgba(78, 205, 196, 0.32);
-  --xq-accent-ring: rgba(78, 205, 196, 0.12);
-  --xq-user-bg: linear-gradient(135deg, #3a9e96 0%, #4ecdc4 100%);
-  --xq-user-text: #0f1419;
-  --xq-text: #e8edf3;
-  --xq-text-secondary: #b8c0cc;
-  --xq-text-muted: #7a8494;
-  --xq-border: rgba(255, 255, 255, 0.08);
-  --xq-step-bg: rgba(37, 43, 52, 0.88);
-  --xq-step-border: rgba(78, 205, 196, 0.18);
-  --xq-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
-  --xq-shadow-user: 0 4px 16px rgba(78, 205, 196, 0.18);
+  color: var(--color-text);
+  background: var(--color-bg);
 }
 
 .smart-page button {
@@ -686,8 +629,8 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 图标装甲：站点全局样式环境下 svg 曾被压缩到 4px 宽（来源不明的规则），
-   我方图标一律内联级 !important 锁死尺寸，flex: none 防挤压 */
+/* 图标装甲：站点全局样式环境下 svg 曾被压缩到极小宽度（来源不明的规则），
+   内联级 !important 锁死尺寸，flex: none 防挤压 */
 .smart-page button svg,
 .smart-page .jump-bottom svg {
   flex: none;
@@ -723,9 +666,9 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 .smart-page :focus-visible,
 .smart-page :deep(input:focus-visible),
 .smart-page :deep(textarea:focus-visible) {
-  outline: 2px solid var(--xq-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .page-shell {
@@ -753,7 +696,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   inset: 0;
   z-index: 2600;   /* 高于站点 MobileHeader(2100)/BottomNavbar(2000) */
   display: flex;
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .side-mobile-panel {
@@ -769,14 +712,15 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   height: 36px;
   margin-right: 2px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--xq-text-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 
 .icon-menu:hover {
-  background: var(--xq-surface-muted);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 .top-actions {
@@ -785,7 +729,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   gap: 8px;
 }
 
-/* 顶栏 */
+/* 顶栏：毛玻璃底，与全站导航同源 */
 .top-bar {
   flex-shrink: 0;
   display: flex;
@@ -793,9 +737,9 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px 12px;
-  background: color-mix(in srgb, var(--xq-surface) 82%, transparent);
+  background: var(--color-nav-bg);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--xq-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .brand {
@@ -810,8 +754,8 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   height: 40px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--xq-surface);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1);
+  border: 2px solid var(--color-card);
+  box-shadow: var(--color-card-shadow);
 }
 
 .brand-copy {
@@ -821,52 +765,50 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 .brand-copy h1 {
   margin: 0;
   font-size: 17px;
-  font-weight: 650;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--xq-text);
+  color: var(--color-text);
 }
 
 .status {
   margin: 2px 0 0;
   font-size: 12px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .status.live {
-  color: var(--xq-accent-deep);
-  font-weight: 500;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .status.pending {
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
+/* 顶栏动作：透明胶囊，hover 浅灰底 */
 .ghost-btn {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--xq-border);
-  background: var(--xq-surface);
-  color: var(--xq-text-secondary);
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
   font-size: 13px;
   cursor: pointer;
-  box-shadow: var(--xq-shadow);
   transition:
     background 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease;
+    color 0.15s ease;
 }
 
 .ghost-btn:hover:not(:disabled) {
-  color: var(--xq-accent-deep);
-  border-color: var(--xq-accent-border);
-  background: var(--xq-accent-soft);
+  color: var(--color-text);
+  background: var(--color-hover);
 }
 
 .ghost-btn:disabled {
@@ -911,17 +853,17 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 50%;
-  border: 1px solid var(--xq-border);
-  background: var(--xq-surface);
-  color: var(--xq-text-secondary);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
   cursor: pointer;
-  box-shadow: var(--xq-shadow);
+  box-shadow: var(--color-card-hover-shadow);
 }
 
 .jump-bottom:hover {
-  color: var(--xq-accent-deep);
-  border-color: var(--xq-accent-border);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .lite-scrollbar::-webkit-scrollbar {
@@ -929,26 +871,21 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 }
 
 .lite-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.15);
-  border-radius: 999px;
-}
-
-:global(body.dark-mode) .lite-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--color-scroll-thumb);
+  border-radius: var(--radius-full);
 }
 
 .alert-bar {
   flex-shrink: 0;
   margin: 0 16px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   font-size: 13px;
-  color: #c62828;
-  background: rgba(239, 83, 80, 0.1);
-  border: 1px solid rgba(239, 83, 80, 0.2);
+  color: var(--color-error);
+  background: var(--color-error-soft);
 }
 
-/* 开场建议 */
+/* 开场建议：与全站 chips 同语言的胶囊 */
 .sug-row {
   flex-shrink: 0;
   display: flex;
@@ -973,11 +910,11 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 .sug-chip {
   flex: 0 0 auto;
   max-width: 72vw;
-  padding: 9px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--xq-accent-border);
-  background: color-mix(in srgb, var(--xq-surface) 88%, transparent);
-  color: var(--xq-text-secondary);
+  padding: 9px 15px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
   font-size: 12.5px;
   line-height: 1.4;
   text-align: left;
@@ -988,22 +925,21 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   scroll-snap-align: start;
   transition:
     background 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease;
+    color 0.15s ease;
 }
 
 .sug-chip:hover {
-  color: var(--xq-accent-deep);
-  background: var(--xq-accent-soft);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* 输入区 */
 .composer-shell {
   flex-shrink: 0;
   padding: 10px 16px 14px;
-  background: color-mix(in srgb, var(--xq-surface) 90%, transparent);
+  background: var(--color-nav-bg);
   backdrop-filter: blur(12px);
-  border-top: 1px solid var(--xq-border);
+  border-top: 1px solid var(--color-border);
 }
 
 .composer {
@@ -1013,20 +949,20 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   align-items: flex-end;
   gap: 10px;
   padding: 8px 8px 8px 16px;
-  border-radius: var(--xq-radius-lg);
-  background: var(--xq-surface);
-  border: 1px solid var(--xq-border);
-  box-shadow: var(--xq-shadow);
+  border-radius: var(--radius-xl);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--color-card-shadow);
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
 .composer:focus-within {
-  border-color: var(--xq-accent-border);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   box-shadow:
-    0 0 0 4px var(--xq-accent-ring),
-    var(--xq-shadow);
+    0 0 0 3px var(--accent-soft),
+    var(--color-card-shadow);
 }
 
 .composer-input {
@@ -1038,7 +974,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   border: none;
   outline: none;
   background: transparent;
-  color: var(--xq-text);
+  color: var(--color-text);
   font: inherit;
   font-size: 15px;
   line-height: 1.5;
@@ -1046,7 +982,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 }
 
 .composer-input::placeholder {
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .composer-input:disabled {
@@ -1067,47 +1003,48 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   border: none;
   cursor: pointer;
   transition:
     transform 0.12s ease,
     opacity 0.12s ease,
-    background 0.15s ease;
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
+/* 停止生成：警示红点缀 */
 .icon-btn.stop {
-  background: var(--xq-surface-muted);
-  color: var(--xq-text-secondary);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
 }
 
 .icon-btn.stop:hover {
-  background: rgba(239, 83, 80, 0.12);
-  color: #ef5350;
+  background: var(--color-error-soft);
+  color: var(--color-error);
 }
 
+/* 发送：主色主按钮 */
 .send-btn {
-  background: var(--xq-accent);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(42, 171, 159, 0.35);
+  background: var(--accent);
+  color: var(--color-button);
 }
 
 .send-btn:hover:not(:disabled) {
   transform: scale(1.04);
-  background: var(--xq-accent-deep);
+  background: var(--accent-hover);
 }
 
 .send-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 .composer-hint {
   max-width: 680px;
   margin: 8px auto 0;
   font-size: 11px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   text-align: center;
 }
 

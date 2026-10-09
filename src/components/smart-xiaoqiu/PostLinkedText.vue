@@ -54,20 +54,23 @@ function openPost(id: string) {
   white-space: pre-wrap;
 }
 
+/* 帖子内链：主色浅底 pill，跟全站链接色 */
 .post-link {
   display: inline;
   margin: 0 2px;
   padding: 0 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--chat-bg-main);
-  color: var(--color-title-selected, #00a4af);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
   font: inherit;
   cursor: pointer;
   vertical-align: baseline;
+  transition: background 0.15s ease;
 }
 
 .post-link:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   text-decoration: underline;
 }
 </style>

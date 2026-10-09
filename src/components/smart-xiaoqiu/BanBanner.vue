@@ -90,6 +90,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* 封禁提示胶囊：毛玻璃底 + 警示红点缀，纯状态展示不挡点击 */
 .ban-pill {
   position: fixed;
   top: calc(10px + env(safe-area-inset-top, 0px));
@@ -101,12 +102,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   max-width: min(92vw, 520px);
   padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(239, 83, 80, 0.26);
-  background: color-mix(in srgb, var(--xq-surface) 78%, transparent);
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--color-error) 26%, transparent);
+  background: var(--color-nav-bg);
   backdrop-filter: blur(8px);
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
-  color: var(--xq-text-secondary);
+  box-shadow: var(--color-card-hover-shadow);
+  color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.4;
   pointer-events: none;   /* 纯状态提示，绝不挡点击 */
@@ -118,7 +119,7 @@ onBeforeUnmount(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #ef5350;
+  background: var(--color-error);
   opacity: 0.75;
   animation: ban-pulse 2.4s ease-in-out infinite;
 }
@@ -130,7 +131,7 @@ onBeforeUnmount(() => {
 }
 
 .ban-count {
-  color: #e53935;
+  color: var(--color-error);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   margin: 0 2px;
@@ -138,7 +139,7 @@ onBeforeUnmount(() => {
 
 .ban-reason {
   flex: none;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .sr-only {
