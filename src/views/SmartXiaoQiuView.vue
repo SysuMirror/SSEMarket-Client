@@ -232,17 +232,23 @@ async function runBootstrap(initialId?: string) {
   }
 }
 
+/** 懒创建：仅预热并切换到新会话（不 seed 欢迎语），供发送时兜底 */
+async function ensureFreshSession(): Promise<string> {
+  const freshId = newSessionId()
+  await fetchConversationBootstrap(freshId)
+  sessionId.value = freshId
+  timeline.value = []
+  ratings.value = {}
+  return freshId
+}
+
 async function startNewChat() {
   if (isStreaming.value) {
     showMsg('小秋正在回复，请先停止或等待完成。')
     return
   }
   try {
-    const freshId = newSessionId()
-    await fetchConversationBootstrap(freshId)
-    sessionId.value = freshId
-    timeline.value = []
-    ratings.value = {}
+    await ensureFreshSession()
     seedWelcomeMessages()
     void loadSuggestions()
     sidebarOpen.value = false
@@ -299,8 +305,12 @@ async function onRemove(id: string) {
     await deleteConversation(id)
     conversations.value = conversations.value.filter(c => c.session_id !== id)
     if (id === sessionId.value) {
-      showMsg('当前会话已删除，已为你开启新对话。')
-      await startNewChat()
+      // 删除当前会话：回到空态首屏，不自动新建；首条消息发出时再懒创建会话
+      sessionId.value = ''
+      timeline.value = []
+      ratings.value = {}
+      sidebarOpen.value = false
+      showMsg('会话已删除', 'success')
     }
   }
   catch (e) {
@@ -341,6 +351,10 @@ async function sendMessage() {
   const content = draft.value.trim()
   if (!content || isStreaming.value || !sessionReady.value)
     return
+
+  // 删除会话后的空态：首条消息发出时才懒创建新会话
+  if (!sessionId.value)
+    await ensureFreshSession()
 
   pushUserMessage(content)
   draft.value = ''
