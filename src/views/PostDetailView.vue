@@ -401,6 +401,16 @@ onBeforeUnmount(() => {
                 @info-change="infoChange"
                 @watch-change="(w) => { if (post) post.IsWatched = w }"
               />
+              <!-- 码住/投票：紧跟正文之后 -->
+              <div v-if="post" class="post-detail-overlay__quick-actions">
+                <PostWatchButton
+                  :post-i-d="post.PostID"
+                  :watched="!!post.IsWatched"
+                  variant="prominent"
+                  @watched-change="(w) => { if (post) post.IsWatched = w }"
+                />
+                <VoteLink :post-i-d="post.PostID" variant="prominent" />
+              </div>
               <section v-if="post && lottery" class="lottery-detail-wrap">
                 <LotteryDetailBox
                   :post-i-d="post.PostID"
@@ -458,13 +468,6 @@ onBeforeUnmount(() => {
                 写评论…
               </button>
               <div class="post-detail-overlay__actions">
-                <PostWatchButton
-                  :post-i-d="post.PostID"
-                  :watched="!!post.IsWatched"
-                  variant="prominent"
-                  @watched-change="(w) => { if (post) post.IsWatched = w }"
-                />
-                <VoteLink :post-i-d="post.PostID" variant="prominent" />
                 <BasicInfo
                   time=""
                   hide-time
@@ -748,6 +751,15 @@ onBeforeUnmount(() => {
 
 .post-detail-overlay__right-scroll .comment-panel__header {
   margin: 0 0 8px;
+}
+
+/* 码住/投票：紧跟正文之后的快捷操作行 */
+.post-detail-overlay__quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 0;
+  padding: 10px 20px 0;
 }
 
 /* 弹层评论编辑器：展开时位于操作条正上方 */
