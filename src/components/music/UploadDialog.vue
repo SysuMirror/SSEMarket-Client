@@ -71,7 +71,7 @@ async function onAudioChosen(e: Event) {
     return
   const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
   if (!['.mp3', '.flac', '.ogg', '.wav', '.m4a'].includes(ext)) {
-    showMsg('仅支持 mp3/flac/ogg/wav/m4a 格式')
+    showMsg('仅支持 mp3/flac/ogg/wav/m4a 格式', 'error')
     input.value = ''
     return
   }
@@ -88,7 +88,7 @@ async function onDrop(e: DragEvent) {
   if (!file)
     return
   if (!/\.(?:mp3|flac|ogg|wav|m4a)$/i.test(file.name)) {
-    showMsg('仅支持 mp3/flac/ogg/wav/m4a 格式')
+    showMsg('仅支持 mp3/flac/ogg/wav/m4a 格式', 'error')
     return
   }
   await startUpload(file)
@@ -151,7 +151,7 @@ async function doPublish() {
       album: album.value.trim() || undefined,
       cover: coverFile.value,
     })
-    showMsg('发布成功')
+    showMsg('发布成功', 'success')
     emit('published', published)
     visible.value = false
   }

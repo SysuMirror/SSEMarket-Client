@@ -106,7 +106,7 @@ async function submitComment() {
   try {
     const result = await sendCommentFunc()
     if (!result) {
-      showMsg('评论失败，请稍后再试')
+      showMsg('评论失败，请稍后再试', 'error')
       return
     }
     root.value?.dispatchEvent(new CustomEvent('comment-handle', {
@@ -128,14 +128,14 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy') {
           userInfo.phone,
         )
         if (!ok) {
-          showMsg(msg || '失败了:-(')
+          showMsg(msg || '失败了:-(', 'error')
           return
         }
         useCustomEvent('save', isSaved ?? !post.IsSaved)
       }
       catch (e) {
         console.error(e)
-        showMsg('失败了:-(')
+        showMsg('失败了:-(', 'error')
       }
       break
     }
@@ -155,7 +155,7 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy') {
         const nextPrivate = !post.IsPrivate
         await updatePostPrivacy(post.PostID, userInfo.phone, nextPrivate)
         useCustomEvent('privacy', nextPrivate)
-        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开')
+        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开', 'success')
       }
       catch (error) {
         console.error(error)

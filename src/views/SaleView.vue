@@ -82,15 +82,15 @@ async function submit() {
       syncFeedPost.value,
     )
     if (!id) {
-      showMsg('发布失败')
+      showMsg('发布失败', 'error')
       return
     }
-    showMsg(syncFeedPost.value ? '已发布，并已同步发帖到主页' : '商品发布成功')
+    showMsg(syncFeedPost.value ? '已发布，并已同步发帖到主页' : '商品发布成功', 'success')
     router.push(shopProductPath(id))
   }
   catch (e) {
     console.error(e)
-    showMsg('发布失败')
+    showMsg('发布失败', 'error')
   }
   finally {
     submitting.value = false

@@ -104,7 +104,7 @@ async function saveDraft() {
 
   const newDraftId = await addDraft({ title: draftTitle, content: draftContent }) as unknown as number
   selectDraft(newDraftId)
-  showMsg('草稿已保存')
+  showMsg('草稿已保存', 'success')
 }
 
 function autoSaveDraft() {
@@ -191,7 +191,7 @@ async function submitPost() {
       postPinned.value,
     )
     if (!res || typeof res.msg !== 'string') {
-      showMsg('发帖失败，请检查网络后重试')
+      showMsg('发帖失败，请检查网络后重试', 'error')
       return
     }
     // 发帖后生成一次并落库：静默预生成，不阻塞跳转；120s 覆盖服务端 LLM 最长 100s

@@ -135,7 +135,7 @@ async function like() {
     useCustomEvent('like')
   }
   catch (e) {
-    showMsg('失败')
+    showMsg('失败', 'error')
     console.error(e)
   }
 }
@@ -150,14 +150,14 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
           userInfo.phone,
         )
         if (!ok) {
-          showMsg(msg || '失败了:-(')
+          showMsg(msg || '失败了:-(', 'error')
           return
         }
         useCustomEvent('save', isSaved ?? !post.IsSaved)
       }
       catch (e) {
         console.error(e)
-        showMsg('失败了:-(')
+        showMsg('失败了:-(', 'error')
       }
       break
     }
@@ -168,7 +168,7 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
       }
       catch (error) {
         console.error(error)
-        showMsg('删除失败，请稍后再试')
+        showMsg('删除失败，请稍后再试', 'error')
       }
       break
     }
@@ -177,11 +177,11 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
         const nextPrivate = !post.IsPrivate
         await updatePostPrivacy(post.PostID, userInfo.phone, nextPrivate)
         useCustomEvent('privacy', nextPrivate)
-        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开')
+        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开', 'success')
       }
       catch (error) {
         console.error(error)
-        showMsg('设置失败，请稍后再试')
+        showMsg('设置失败，请稍后再试', 'error')
       }
       break
     }
@@ -189,17 +189,17 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
       try {
         const { ok, msg } = await pinPost(post.PostID)
         if (!ok) {
-          showMsg(msg || '置顶失败')
+          showMsg(msg || '置顶失败', 'error')
           return
         }
         post.IsPinned = true
-        showMsg('已置顶 1 小时')
+        showMsg('已置顶 1 小时', 'success')
         // 通知上层刷新置顶列表(主页场景下 store 会重置 pinnedPosts)
         usePinCustomEvent(true)
       }
       catch (error) {
         console.error(error)
-        showMsg('置顶失败，请稍后再试')
+        showMsg('置顶失败，请稍后再试', 'error')
       }
       break
     }
@@ -207,16 +207,16 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
       try {
         const { ok, msg } = await unpinPost(post.PostID)
         if (!ok) {
-          showMsg(msg || '取消置顶失败')
+          showMsg(msg || '取消置顶失败', 'error')
           return
         }
         post.IsPinned = false
-        showMsg('已取消置顶')
+        showMsg('已取消置顶', 'success')
         usePinCustomEvent(false)
       }
       catch (error) {
         console.error(error)
-        showMsg('取消置顶失败，请稍后再试')
+        showMsg('取消置顶失败，请稍后再试', 'error')
       }
       break
     }

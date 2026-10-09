@@ -75,12 +75,12 @@ async function resetHandler() {
         showMsg(res.msg)
         return
       }
-      showMsg('重置密码成功')
+      showMsg('重置密码成功', 'success')
       router.push('/auth/login')
     }
     catch (e) {
       console.error(e)
-      showMsg('重置密码失败，请稍后再试')
+      showMsg('重置密码失败，请稍后再试', 'error')
     }
   }
   else {

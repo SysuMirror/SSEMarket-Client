@@ -43,7 +43,7 @@ async function loginHandler() {
     if (email && password) {
       const result = await userLogin(email, password)
       if (!result) {
-        showMsg('登录失败')
+        showMsg('登录失败', 'error')
         return
       }
       if (rememberMe.value) {
@@ -60,7 +60,7 @@ async function loginHandler() {
   }
   catch (error) {
     console.error('登录失败', error)
-    showMsg('登录失败')
+    showMsg('登录失败', 'error')
   }
 }
 

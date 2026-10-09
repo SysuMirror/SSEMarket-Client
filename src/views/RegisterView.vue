@@ -132,12 +132,12 @@ async function registerAction() {
       console.error('获取用户信息失败', e)
     }
 
-    showMsg('注册成功，已自动登录')
+    showMsg('注册成功，已自动登录', 'success')
     router.push('/')
   }
   catch (error) {
     console.error('Register failed:', error)
-    showMsg('注册失败，请稍后再试')
+    showMsg('注册失败，请稍后再试', 'error')
   }
 }
 </script>
