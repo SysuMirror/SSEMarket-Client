@@ -388,7 +388,8 @@ onBeforeUnmount(() => {
   }
 }
 
-.post-detail-page--overlay {
+/* 双类名提高权重：基础 .post-detail-page 规则在后方，需覆盖其列方向与宽度 */
+.post-detail-page.post-detail-page--overlay {
   display: flex;
   flex-direction: row;
   align-items: stretch;
@@ -398,6 +399,9 @@ onBeforeUnmount(() => {
   margin: auto;
   padding: 0;
   overflow: hidden;
+  background: var(--color-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
 }
 
 /* 弹层左栏：正文与附属卡，独立滚动 */
@@ -441,7 +445,7 @@ onBeforeUnmount(() => {
 }
 
 @media screen and (max-width: 1100px) {
-  .post-detail-page--overlay {
+  .post-detail-page.post-detail-page--overlay {
     width: 98vw;
   }
 
