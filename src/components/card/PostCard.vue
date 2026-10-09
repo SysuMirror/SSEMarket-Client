@@ -61,12 +61,9 @@ const previewImages = computed<string[]>(() => {
 const coverImage = computed(() => previewImages.value[0] || '')
 const coverCount = computed(() => previewImages.value.length)
 
-/** PC 端点卡片带 overlay=1，详情以弹层展示；移动端普通跳转 */
+/** PC 端点卡片打开详情弹层（路由由 PostDetail 按 isPC 决定形态），移动端普通跳转 */
 const isPC = inject<Ref<boolean>>('isPC', ref(false))
-const detailRoute = computed(() => ({
-  path: `/postdetail/${post.PostID}`,
-  query: isPC.value ? { overlay: '1' } : undefined,
-}))
+const detailRoute = computed(() => `/postdetail/${post.PostID}`)
 
 /** 纯文字帖的浅彩引号封面：按 PostID 稳定轮换色板，暗色由 CSS 压暗混色 */
 const textCoverColor = computed(() => textCoverColorFor(post.PostID))

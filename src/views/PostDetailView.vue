@@ -45,9 +45,9 @@ const route = useRoute()
 const router = useRouter()
 const { userInfo } = useUserStore()
 
-// PC 端信息流点入时以弹层展示（路由带 ?overlay=1），移动端与直链保持普通页面
+// PC 端帖子详情一律以弹层展示（分享直链同样生效）；移动端保持普通页面
 const isPC = inject<Ref<boolean>>('isPC', ref(false))
-const isOverlay = computed(() => isPC.value && route.query.overlay === '1')
+const isOverlay = computed(() => isPC.value)
 
 function closeOverlay() {
   const state = window.history.state as { back?: string } | null
