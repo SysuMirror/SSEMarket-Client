@@ -5,12 +5,13 @@
 </template>
 
 <style lang="scss">
+/* 通用卡片容器：全站共用，仅承载卡底/圆角/边框等基础视觉 */
 .card-root {
   position: relative;
   padding: 14px;
-  background: var(--color-card, #ffffff);
-  border: none;
-  border-radius: var(--radius-lg, 8px);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   box-shadow: var(--color-card-shadow);
   transition:
     box-shadow 0.15s ease,

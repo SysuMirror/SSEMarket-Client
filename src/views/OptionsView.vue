@@ -14,8 +14,8 @@ import { showMsg } from '@/components/MessageBox'
 import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsToggle } from '@/components/settings'
 import { usePWA } from '@/composables/usePWA'
 import { useUserStore } from '@/store/userStore'
-import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
+import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 
 const router = useRouter()
 const isPC = inject('isPC', ref(false)) as Ref<boolean>
@@ -638,18 +638,57 @@ onMounted(() => {
   background: var(--color-bg);
 }
 
+/* 锚点：点「编辑资料」后滚动定位用（不可见） */
 .options-anchor {
   position: relative;
   top: -100px;
   visibility: hidden;
 }
 
+/* 表单内按钮：跟随全局胶囊风格 */
 .options-form-btn {
   width: 100%;
-  padding: 9px 12px;
+  padding: 9px 16px;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+
+  &--primary {
+    background: var(--accent);
+    color: var(--color-unread-text);
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+  }
+
+  &--secondary {
+    background: var(--color-tag-bg);
+    color: var(--accent);
+
+    &:hover {
+      background: var(--accent-soft);
+    }
+  }
+}
+
+/* 退出登录：语义红仅用于危险操作的弱提醒 */
+.options-logout {
+  margin-top: 24px;
+  width: 100%;
+  padding: 12px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-error);
+  font-size: 14px;
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
@@ -658,46 +697,9 @@ onMounted(() => {
     border-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
-  &--primary {
-    background: var(--accent);
-    color: #fff;
-
-    &:hover {
-      background: var(--accent-hover);
-    }
-  }
-
-  &--secondary {
-    background: var(--color-card);
-    border-color: var(--color-border-strong);
-    color: var(--accent);
-
-    &:hover {
-      background: var(--color-hover);
-    }
-  }
-}
-
-.options-logout {
-  margin-top: 24px;
-  width: 100%;
-  padding: 12px;
-  background: var(--color-card);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  border-radius: var(--radius-lg);
-  color: #ef4444;
-  font-size: 14px;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  box-shadow: var(--color-card-shadow);
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-
   &:hover {
-    background: rgba(239, 68, 68, 0.06);
-    border-color: rgba(239, 68, 68, 0.55);
+    background: var(--color-error-soft);
+    border-color: var(--color-error);
   }
 }
 
@@ -712,6 +714,6 @@ onMounted(() => {
   display: inline-block;
   margin-left: 8px;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 </style>

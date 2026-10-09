@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Icon } from '@iconify/vue'
+
 defineProps<{
   avatarSrc: string
   name: string
@@ -31,10 +33,7 @@ defineEmits<{
             @error="$emit('avatarError')"
           >
           <span class="settings-hero__avatar-badge" aria-hidden="true">
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-              <path d="M9 4h6l1 2h3v14H5V6h3l1-2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-              <circle cx="12" cy="13" r="3" stroke="currentColor" stroke-width="2" />
-            </svg>
+            <Icon icon="tabler:camera" width="11" height="11" />
           </span>
           <input
             type="file"
@@ -53,7 +52,7 @@ defineEmits<{
           <div class="settings-hero__level-row">
             <span class="settings-hero__level-badge" :class="levelClass">{{ levelLabel }}</span>
             <span class="settings-hero__exp-text">{{ score }} / {{ expTarget }} 经验</span>
-            <span class="settings-hero__next-level">{{ nextLevelLabel }}</span>
+            <span class="settings-hero__next-level">下一级 {{ nextLevelLabel }}</span>
           </div>
           <div
             class="settings-hero__progress"
@@ -67,6 +66,7 @@ defineEmits<{
         </div>
       </div>
       <button type="button" class="settings-hero__edit-btn" @click="$emit('editProfile')">
+        <Icon icon="tabler:pencil" width="14" height="14" aria-hidden="true" />
         编辑资料
       </button>
     </div>
@@ -74,6 +74,7 @@ defineEmits<{
 </template>
 
 <style scoped lang="scss">
+/* 资料头卡：通用内容卡（卡底 + 1px 边框 + 大圆角，无阴影），头像可点换 */
 .settings-hero {
   position: relative;
 
@@ -81,8 +82,8 @@ defineEmits<{
     position: relative;
     padding: 16px;
     background: var(--color-card);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--color-card-shadow);
   }
 
   &__main {
@@ -96,11 +97,10 @@ defineEmits<{
     flex-shrink: 0;
     width: 60px;
     height: 60px;
-    border-radius: 0;
+    border-radius: 50%;
     overflow: hidden;
     cursor: pointer;
-    border: 2px solid var(--color-card);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    background: var(--color-skeleton);
   }
 
   &__avatar {
@@ -108,22 +108,22 @@ defineEmits<{
     width: 100%;
     height: 100%;
     object-fit: cover;
-    background: var(--accent);
   }
 
   &__avatar-badge {
     position: absolute;
-    bottom: -2px;
-    right: -2px;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 20px;
     height: 20px;
     border-radius: 50%;
     background: var(--color-card);
     border: 1px solid var(--color-border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-secondary);
+    color: var(--accent);
+    box-sizing: border-box;
   }
 
   &__file-input {
@@ -166,10 +166,10 @@ defineEmits<{
   &__level-badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
+    padding: 2px 9px;
     border-radius: var(--radius-full);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     background: var(--accent-soft);
     color: var(--accent);
   }
@@ -186,9 +186,9 @@ defineEmits<{
   }
 
   &__progress {
-    margin-top: 6px;
-    height: 4px;
-    background: var(--color-button-bg-secondary);
+    margin-top: 8px;
+    height: 5px;
+    background: var(--color-tag-bg);
     border-radius: var(--radius-full);
     overflow: hidden;
   }
@@ -201,20 +201,30 @@ defineEmits<{
   }
 
   &__edit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     margin-top: 14px;
     width: 100%;
-    padding: 9px 12px;
-    background: var(--color-button-bg-secondary);
+    padding: 9px 16px;
+    background: var(--color-tag-bg);
     border: none;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-full);
     font-size: 13px;
     font-weight: 500;
+    font-family: inherit;
     color: var(--color-text);
     cursor: pointer;
     transition: background 0.15s ease;
 
     &:hover {
       background: var(--color-hover);
+      color: var(--color-text);
+    }
+
+    &:active {
+      transform: scale(0.98);
     }
   }
 }

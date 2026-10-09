@@ -9,8 +9,8 @@ import { getInfoById, normalizeAllInfo } from '@/api/info/getInfo'
 import { showMsg } from '@/components/MessageBox'
 import PostList from '@/components/PostList.vue'
 import { useUserStore } from '@/store/userStore'
-import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
+import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 import { setWindowScrollY } from '@/utils/windowScroll'
 
 const PAGE_SIZE = 15
@@ -165,84 +165,80 @@ function onAvatarError(e: Event) {
 
 <template>
   <div v-if="user" class="profile-page">
-    <!-- 企业微信风格：顶部藏青色色块 -->
-    <div class="profile-banner" />
-
-    <!-- 头像 + 名称区域：半悬浮在 banner 上 -->
-    <div class="profile-avatar-zone">
-      <img
-        class="profile-avatar-zone__img"
-        :src="avatarSrc"
-        :alt="user.name || '头像'"
-        loading="lazy"
-        @error="onAvatarError"
-      >
-      <h1 class="profile-avatar-zone__name">
-        {{ user.name || '未命名用户' }}
-      </h1>
-      <div class="profile-avatar-zone__badges">
-        <span class="profile-badge" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
-      </div>
-    </div>
-
-    <!-- 操作栏 -->
-    <div v-if="!isSelf" class="profile-actions">
-      <button type="button" class="profile-actions__btn" @click="navigateChat">
-        <Icon icon="tabler:message-circle" width="20" height="20" aria-hidden="true" />
-        <span>发私信</span>
-      </button>
-    </div>
-
-    <!-- 信息卡片：iOS 设置式分组列表 -->
-    <div class="profile-group">
-      <div v-if="user.intro" class="profile-row">
-        <Icon icon="tabler:quote" class="profile-row__icon" width="20" height="20" aria-hidden="true" />
-        <div class="profile-row__body">
-          <p class="profile-row__label">
-            简介
-          </p>
-          <p class="profile-row__value">
-            {{ user.intro }}
-          </p>
+    <!-- 资料卡：头像 + 昵称 + 等级 + 操作，信息行用极淡分割线分组 -->
+    <section class="profile-card">
+      <div class="profile-card__head">
+        <img
+          class="profile-card__avatar"
+          :src="avatarSrc"
+          :alt="user.name || '头像'"
+          loading="lazy"
+          @error="onAvatarError"
+        >
+        <div class="profile-card__id">
+          <h1 class="profile-card__name">
+            {{ user.name || '未命名用户' }}
+          </h1>
+          <div class="profile-card__badges">
+            <span class="profile-badge" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
+          </div>
         </div>
+        <button v-if="!isSelf" type="button" class="profile-card__chat" @click="navigateChat">
+          <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
+          <span>发私信</span>
+        </button>
       </div>
 
-      <div class="profile-row">
-        <Icon icon="tabler:trophy" class="profile-row__icon" width="20" height="20" aria-hidden="true" />
-        <div class="profile-row__body">
-          <p class="profile-row__label">
-            经验值
-          </p>
-          <div class="profile-row__exp">
-            <span class="profile-row__value">{{ user.score ?? 0 }} / {{ expTarget }}</span>
-            <div class="profile-exp-bar">
-              <div class="profile-exp-bar__fill" :style="{ width: `${expPercent}%` }" />
+      <div class="profile-card__rows">
+        <div v-if="user.intro" class="profile-row">
+          <Icon icon="tabler:quote" class="profile-row__icon" width="18" height="18" aria-hidden="true" />
+          <div class="profile-row__body">
+            <p class="profile-row__label">
+              简介
+            </p>
+            <p class="profile-row__value">
+              {{ user.intro }}
+            </p>
+          </div>
+        </div>
+
+        <div class="profile-row">
+          <Icon icon="tabler:trophy" class="profile-row__icon" width="18" height="18" aria-hidden="true" />
+          <div class="profile-row__body">
+            <p class="profile-row__label">
+              经验值
+            </p>
+            <div class="profile-row__exp">
+              <span class="profile-row__value">{{ user.score ?? 0 }} / {{ expTarget }}</span>
+              <div class="profile-exp-bar">
+                <div class="profile-exp-bar__fill" :style="{ width: `${expPercent}%` }" />
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="profile-row">
-        <Icon icon="tabler:id-badge-2" class="profile-row__icon" width="20" height="20" aria-hidden="true" />
-        <div class="profile-row__body">
-          <p class="profile-row__label">
-            UID
-          </p>
-          <p class="profile-row__value">
-            {{ user.userID }}
-          </p>
+        <div class="profile-row">
+          <Icon icon="tabler:id-badge-2" class="profile-row__icon" width="18" height="18" aria-hidden="true" />
+          <div class="profile-row__body">
+            <p class="profile-row__label">
+              UID
+            </p>
+            <p class="profile-row__value">
+              {{ user.userID }}
+            </p>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- 动态列表 -->
-    <div v-if="showPostHistory" class="profile-posts">
-      <div class="profile-posts__head">
+    <!-- 动态列表：标题 + 数量 chip，瀑布流交由 PostList 渲染 -->
+    <section v-if="showPostHistory" class="profile-posts">
+      <header class="profile-posts__head">
         <h2 class="profile-posts__title">
           {{ postsSectionTitle }}
         </h2>
         <span v-if="profileTotal > 0" class="profile-posts__count">{{ profileTotal }} 条</span>
-      </div>
+      </header>
 
       <div v-if="postsEmpty" class="profile-empty">
         <Icon icon="tabler:notes-off" width="36" height="36" aria-hidden="true" />
@@ -258,9 +254,9 @@ function onAvatarError(e: Event) {
           @bottom="loadMoreProfilePosts"
         />
       </div>
-    </div>
+    </section>
 
-    <div v-else class="profile-hidden">
+    <section v-else class="profile-hidden">
       <Icon icon="tabler:eye-off" width="32" height="32" aria-hidden="true" />
       <p class="profile-hidden__title">
         发帖记录已隐藏
@@ -268,7 +264,7 @@ function onAvatarError(e: Event) {
       <p class="profile-hidden__hint">
         该用户关闭了动态展示
       </p>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -277,116 +273,114 @@ function onAvatarError(e: Event) {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 0 0 2rem;
+  padding: 8px 0 2rem;
   box-sizing: border-box;
   min-height: 100%;
   color: var(--color-text);
   background: var(--color-bg);
 }
 
-/* —— 顶部藏青色 banner —— */
-.profile-banner {
-  width: 100%;
-  height: 120px;
-  background: linear-gradient(135deg, var(--accent) 0%, #1e293b 100%);
-  flex-shrink: 0;
+/* —— 资料卡（通用内容卡：卡底 + 1px 边框 + 大圆角，无阴影） —— */
+.profile-card {
+  margin: 0 12px 16px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
-/* —— 头像区域 —— */
-.profile-avatar-zone {
+.profile-card__head {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  margin-top: -48px;
-  padding: 0 16px;
+  gap: 14px;
+  padding: 16px;
 }
 
-.profile-avatar-zone__img {
-  width: 96px;
-  height: 96px;
+.profile-card__avatar {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   object-fit: cover;
-  border: 4px solid var(--color-card, #fff);
-  background: var(--color-bg);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: var(--color-skeleton);
 }
 
-.profile-avatar-zone__name {
-  margin: 12px 0 6px;
-  font-size: 1.25rem;
-  font-weight: 600;
+.profile-card__id {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-card__name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
   color: var(--color-text);
-  text-align: center;
+  line-height: 1.3;
   word-break: break-word;
 }
 
-.profile-avatar-zone__badges {
+.profile-card__badges {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+  margin-top: 6px;
 }
 
 .profile-badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border-radius: var(--radius-full, 999px);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-/* —— 操作栏 —— */
-.profile-actions {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  padding: 16px;
-}
-
-.profile-actions__btn {
+/* 私信按钮：次要胶囊，图标 + 文案 */
+.profile-card__chat {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 24px;
-  border-radius: var(--radius-md, 8px);
+  gap: 5px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 7px 14px;
   border: none;
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
   font-family: inherit;
-  transition: background 0.15s ease;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
   &:hover {
-    background: var(--accent-hover);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 
   &:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 }
 
-/* —— iOS 设置式分组列表 —— */
-.profile-group {
-  background: var(--color-card, #fff);
-  border-radius: var(--radius-lg, 8px);
-  box-shadow: var(--color-card-shadow);
-  margin: 0 12px 12px;
-  overflow: hidden;
+/* —— 资料信息行 —— */
+.profile-card__rows {
+  border-top: 1px solid var(--color-hr);
 }
 
 .profile-row {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border);
+  padding: 12px 16px;
 
-  &:last-child {
-    border-bottom: none;
+  & + .profile-row {
+    border-top: 1px solid var(--color-hr);
   }
 }
 
@@ -425,42 +419,46 @@ function onAvatarError(e: Event) {
 
 .profile-exp-bar {
   flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--color-border);
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
   overflow: hidden;
 }
 
 .profile-exp-bar__fill {
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--radius-full);
   background: var(--accent);
   transition: width 0.3s ease;
 }
 
-/* —— 动态列表 —— */
+/* —— 动态区 —— */
 .profile-posts {
   padding: 0 12px;
 }
 
 .profile-posts__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 4px 8px;
+  padding: 2px 4px 10px;
 }
 
 .profile-posts__title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   color: var(--color-text);
 }
 
 .profile-posts__count {
-  font-size: 13px;
-  color: var(--color-text-muted);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-tag-text);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .profile-feed {
@@ -501,7 +499,7 @@ function onAvatarError(e: Event) {
   }
 }
 
-/* —— 隐藏动态 —— */
+/* —— 动态已隐藏 —— */
 .profile-hidden {
   display: flex;
   flex-direction: column;
@@ -509,9 +507,9 @@ function onAvatarError(e: Event) {
   text-align: center;
   padding: 2.5rem 1.5rem;
   margin: 0 12px;
-  background: var(--color-card, #fff);
-  border-radius: var(--radius-lg, 8px);
-  box-shadow: var(--color-card-shadow);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   color: var(--color-text-muted);
 
   .profile-hidden__title {
@@ -529,17 +527,17 @@ function onAvatarError(e: Event) {
 }
 
 @media screen and (max-width: 480px) {
-  .profile-banner {
-    height: 100px;
+  .profile-card__head {
+    padding: 14px;
   }
 
-  .profile-avatar-zone__img {
-    width: 80px;
-    height: 80px;
+  .profile-card__avatar {
+    width: 56px;
+    height: 56px;
   }
 
-  .profile-avatar-zone__name {
-    font-size: 1.125rem;
+  .profile-card__name {
+    font-size: 17px;
   }
 }
 </style>

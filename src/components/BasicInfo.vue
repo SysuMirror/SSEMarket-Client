@@ -105,12 +105,13 @@ function LikeChange() {
 </template>
 
 <style lang="scss" scoped>
+/* 帖子统计行：时间戳与互动数据统一弱化为灰，点赞激活用点缀红 */
 .basic-info__time {
   margin-bottom: 4px;
 
   span {
     font-size: 12px;
-    color: var(--chat-text-secondary);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -120,10 +121,10 @@ function LikeChange() {
   justify-content: space-between;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--chat-border);
+  border-top: 1px solid var(--color-hr);
   font-size: 13px;
   font-weight: 500;
-  color: var(--chat-text);
+  color: var(--color-text-secondary);
   gap: 8px;
 }
 
@@ -148,7 +149,7 @@ function LikeChange() {
 }
 
 .basic-info__icon {
-  color: var(--chat-accent);
+  color: var(--accent);
   opacity: 1;
 }
 
@@ -157,7 +158,7 @@ function LikeChange() {
 
   &.basic-info__stat--liked,
   &.basic-info__stat--liked .basic-info__icon {
-    color: #e11d48;
+    color: var(--color-like);
   }
 }
 
