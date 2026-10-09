@@ -19,10 +19,11 @@ import PostWatchButton from '../PostWatchButton.vue'
 import UserAvatar from '../UserAvatar.vue'
 import UserButton from '../UserButton.vue'
 import VoteLink from '../VoteLink.vue'
-import BasicCard from './BasicCard.vue'
 
-const { post } = defineProps<{
+const { post, region = 'all' } = defineProps<{
   post: Post
+  /** all：完整卡片（默认）；media：仅封面媒体；meta：作者/操作/正文/时间（弹层右栏） */
+  region?: 'all' | 'media' | 'meta'
 }>()
 
 const emits = defineEmits<{
@@ -59,6 +60,16 @@ const extraMentionUsers = computed(() => {
   if (name && id > 0)
     list.push({ name, userID: id })
   return list
+})
+
+const postTimeText = computed(() => {
+  return new Date(post.PostTime).toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 })
 
 const root = useTemplateRef('root')
@@ -175,75 +186,103 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
 </script>
 
 <template>
-  <BasicCard class="detail-card">
-    <div ref="root" class="detail-card__head">
-      <div class="detail-card__profile">
-        <UserAvatar
-          :src="post.UserAvatar"
-          :user-id="profileOwnerId"
-          :user-identity="post.UserIdentity"
-          :user-name="post.UserName"
-          :user-score="post.UserScore"
+  <!-- region=all 时复用 card-root 全局卡片外观（与原 BasicCard 包裹等价） -->
+  <div
+    ref="root"
+    class="detail-card flex flex-col"
+    :class="region === 'all' ? 'card-root mx-a' : `detail-card--${region}`"
+  >
+    <!-- 作者行 + 管理操作（meta / all） -->
+    <template v-if="region !== 'media'">
+      <div class="detail-card__head">
+        <div class="detail-card__profile">
+          <UserAvatar
+            :src="post.UserAvatar"
+            :user-id="profileOwnerId"
+            :user-identity="post.UserIdentity"
+            :user-name="post.UserName"
+            :user-score="post.UserScore"
+          />
+        </div>
+        <UserButton
+          class="detail-card__toolbar"
+          compact
+          :is-saved="post.IsSaved"
+          :is-self="isSelf"
+          :is-private="!!post.IsPrivate"
+          @user-action="handleUserActionDebounce"
         />
       </div>
-      <UserButton
-        class="detail-card__toolbar"
-        compact
-        :is-saved="post.IsSaved"
-        :is-self="isSelf"
-        :is-private="!!post.IsPrivate"
-        @user-action="handleUserActionDebounce"
-      />
-    </div>
-    <div class="extension-slot">
-      <slot name="right-extension" />
-    </div>
-    <div
-      class="card-title"
-    >
-      <span v-if="post.IsPrivate" class="detail-card__private-badge">仅自己可见</span>
-      <h2>
-        {{ post.Title || '' }}
-      </h2>
-    </div>
-    <MarkdownContainer
-      :markdown-content="post.Content || 'loading'"
-      :extra-mention-users="extraMentionUsers"
-    />
-    <template v-if="post.Photos">
-      <OldImages :photos="post.Photos" />
+      <div class="extension-slot">
+        <slot name="right-extension" />
+      </div>
     </template>
-    <BasicInfo :time="post.PostTime" :browse="post.Browse" :comment="post.Comment" :is-like="post.IsLiked" :like="post.Like" @like-change="like" />
-    <CommentToolbar
-      reply-label="写评论"
-
-      reply-align-end reply-prominent no-top-border
-      :reply-open="commentButtonIsShow"
-      :show-sub-toggle="false"
-      @toggle-reply="commentButtonIsShow = !commentButtonIsShow"
-    >
-      <template #leading>
-        <div class="detail-card__leading">
-          <PostWatchButton
-            :post-i-d="post.PostID"
-            :watched="!!post.IsWatched"
-            variant="prominent"
-            @watched-change="(w) => emits('watchChange', w)"
-          />
-          <VoteLink :post-i-d="post.PostID" variant="prominent" />
-        </div>
-      </template>
-    </CommentToolbar>
-    <div v-if="commentButtonIsShow" class="comment-compose max-w-full">
-      <MarkdownEditor
-        v-model="commentContent"
-        compact
-        placeholder="写下你的评论…（@昵称+空格 可通知对方）"
-        :submit-busy="commentSubmitting"
-        @send="submitComment"
+    <!-- 标题 + 正文 + 数据（all） -->
+    <template v-if="region === 'all'">
+      <div class="card-title">
+        <span v-if="post.IsPrivate" class="detail-card__private-badge">仅自己可见</span>
+        <h2>
+          {{ post.Title || '' }}
+        </h2>
+      </div>
+      <MarkdownContainer
+        :markdown-content="post.Content || 'loading'"
+        :extra-mention-users="extraMentionUsers"
       />
-    </div>
-  </BasicCard>
+      <template v-if="post.Photos">
+        <OldImages :photos="post.Photos" />
+      </template>
+      <BasicInfo :time="post.PostTime" :browse="post.Browse" :comment="post.Comment" :is-like="post.IsLiked" :like="post.Like" @like-change="like" />
+    </template>
+    <!-- 操作条 + 写评论（meta / all） -->
+    <template v-if="region !== 'media'">
+      <CommentToolbar
+        reply-label="写评论"
+
+        reply-align-end reply-prominent no-top-border
+        :reply-open="commentButtonIsShow"
+        :show-sub-toggle="false"
+        @toggle-reply="commentButtonIsShow = !commentButtonIsShow"
+      >
+        <template #leading>
+          <div class="detail-card__leading">
+            <PostWatchButton
+              :post-i-d="post.PostID"
+              :watched="!!post.IsWatched"
+              variant="prominent"
+              @watched-change="(w) => emits('watchChange', w)"
+            />
+            <VoteLink :post-i-d="post.PostID" variant="prominent" />
+          </div>
+        </template>
+      </CommentToolbar>
+      <div v-if="commentButtonIsShow" class="comment-compose max-w-full">
+        <MarkdownEditor
+          v-model="commentContent"
+          compact
+          placeholder="写下你的评论…（@昵称+空格 可通知对方）"
+          :submit-busy="commentSubmitting"
+          @send="submitComment"
+        />
+      </div>
+    </template>
+    <!-- 右栏：标题 + 正文 + 日期（meta） -->
+    <template v-if="region === 'meta'">
+      <div class="card-title">
+        <span v-if="post.IsPrivate" class="detail-card__private-badge">仅自己可见</span>
+        <h2>
+          {{ post.Title || '' }}
+        </h2>
+      </div>
+      <MarkdownContainer
+        :markdown-content="post.Content || 'loading'"
+        :extra-mention-users="extraMentionUsers"
+      />
+      <div class="detail-card__date">
+        {{ postTimeText }}
+      </div>
+    </template>
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -324,5 +363,34 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+/* ===== 弹层分区模式 ===== */
+/* meta：右栏信息面板（作者行 + 码住/投票/写评论 + 标题正文 + 日期） */
+.detail-card--meta {
+  gap: 12px;
+  padding: 18px 20px 12px;
+  background: var(--color-card);
+}
+
+.detail-card--meta .detail-card__head {
+  margin-bottom: 0;
+}
+
+.detail-card--meta .detail-card__profile {
+  --userImage: 40px;
+}
+
+.detail-card--meta :deep(.user) {
+  --userImage: 40px;
+}
+
+.detail-card--meta :deep(.card-title) {
+  margin-top: 4px;
+}
+
+.detail-card--meta .detail-card__date {
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 </style>
