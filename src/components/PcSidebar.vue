@@ -402,7 +402,4 @@ onBeforeUnmount(() => {
   background: var(--color-like);
   flex-shrink: 0;
 }
-
-}
-
 </style>
