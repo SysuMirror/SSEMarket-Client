@@ -86,7 +86,14 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
 <template>
   <aside class="conv-sidebar">
     <button type="button" class="new-chat-btn" :disabled="props.loading" @click="emit('create')">
-      <Icon icon="tabler:plus" width="15" height="15" aria-hidden="true" />
+      <Icon
+        :icon="props.loading ? 'tabler:loader-2' : 'tabler:plus'"
+        width="15"
+        height="15"
+        class="new-chat-btn__icon"
+        :class="{ 'new-chat-btn__icon--spin': props.loading }"
+        aria-hidden="true"
+      />
       开启新对话
     </button>
 
@@ -94,10 +101,7 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
       <p class="list-title">
         历史对话
       </p>
-      <p v-if="props.loading" class="list-empty" aria-live="polite">
-        加载中…
-      </p>
-      <p v-else-if="props.conversations.length === 0" class="list-empty">
+      <p v-if="props.conversations.length === 0" class="list-empty">
         还没有历史对话，发第一条消息开始吧
       </p>
       <div
@@ -434,6 +438,17 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   .conv-sidebar *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* 加载态：仅按钮图标旋转，列表区零布局变化（避免侧栏抖动） */
+.new-chat-btn__icon--spin {
+  animation: conv-spin 0.8s linear infinite;
+}
+
+@keyframes conv-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>
