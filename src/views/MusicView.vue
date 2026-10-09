@@ -104,14 +104,14 @@ const emptyHint = computed(() =>
 
 <template>
   <div class="music-view">
-    <div class="page-head">
-      <h1 class="page-title">
-        <Icon icon="tabler:disc" />
+    <header class="music-view__toolbar">
+      <h1 class="music-view__title">
+        <Icon icon="tabler:disc" width="20" height="20" aria-hidden="true" />
         音乐
       </h1>
-      <div class="head-actions">
+      <div class="music-view__actions">
         <form
-          class="search"
+          class="music-view__search"
           @submit.prevent="search"
         >
           <input
@@ -119,33 +119,36 @@ const emptyHint = computed(() =>
             type="text"
             placeholder="搜索歌曲 / 歌手 / 专辑"
           >
-          <button type="submit">
-            <Icon icon="tabler:search" />
+          <button
+            type="submit"
+            aria-label="搜索"
+          >
+            <Icon icon="tabler:search" width="16" height="16" aria-hidden="true" />
           </button>
         </form>
         <button
           type="button"
-          class="btn play-all"
+          class="btn music-view__btn music-view__btn--secondary"
           :disabled="songs.length === 0"
           @click="playEverything"
         >
-          <Icon icon="tabler:player-play-filled" />
+          <Icon icon="tabler:player-play-filled" width="16" height="16" aria-hidden="true" />
           播放全部
         </button>
         <button
           type="button"
-          class="btn upload"
+          class="btn music-view__btn"
           @click="uploadVisible = true"
         >
-          <Icon icon="tabler:cloud-upload" />
+          <Icon icon="tabler:cloud-upload" width="16" height="16" aria-hidden="true" />
           上传音乐
         </button>
       </div>
-    </div>
+    </header>
 
     <div
       v-if="isLoading"
-      class="loading"
+      class="music-view__state"
     >
       加载中…
     </div>
@@ -153,10 +156,10 @@ const emptyHint = computed(() =>
     <template v-else>
       <div
         v-if="songs.length === 0"
-        class="empty"
+        class="music-view__state music-view__state--empty"
       >
-        <Icon icon="tabler:music" class="empty-icon" />
-        <div>{{ emptyHint }}</div>
+        <Icon icon="tabler:music" width="36" height="36" aria-hidden="true" />
+        <p>{{ emptyHint }}</p>
       </div>
 
       <div
@@ -261,153 +264,157 @@ const emptyHint = computed(() =>
 </template>
 
 <style lang="scss" scoped>
-$accent: #ec4141;
-
 .music-view {
   width: 100%;
-  max-width: 960px;
+  max-width: 840px;
   margin: 0 auto;
-  padding: 16px 12px 32px;
+  padding: 0 2px 32px;
+  box-sizing: border-box;
+  color: var(--color-text);
 }
 
-.page-head {
+/* ===== 顶部工具条：标题 + 搜索/操作 ===== */
+.music-view__toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 10px 12px;
+  padding: 2px 2px 12px;
+}
 
-  .page-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 24px;
-    font-weight: 700;
-    color: var(--color-text);
-    margin: 0;
+.music-view__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
 
-    .iconify {
-      color: $accent;
-    }
+  .iconify {
+    color: var(--accent);
   }
 }
 
-.head-actions {
+@media screen and (min-width: 769px) {
+  /* PC 端有侧栏「音乐」入口，标题让位于搜索与操作 */
+  .music-view__title {
+    display: none;
+  }
+}
+
+.music-view__actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.search {
+/* 搜索框：胶囊底 + 无边框，focus 主色描边（参照顶栏搜索） */
+.music-view__search {
   display: flex;
   align-items: center;
+  height: 36px;
+  padding: 0 4px 0 14px;
+  background: var(--color-tag-bg);
+  border-radius: var(--radius-full);
+  transition:
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+
+  &:focus-within {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
 
   input {
-    width: 200px;
-    height: 36px;
-    padding: 0 12px;
-    font-size: 13px;
-    color: var(--color-text);
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 18px 0 0 18px;
+    width: 180px;
+    border: none;
     outline: none;
+    background: transparent;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--color-text);
 
-    &:focus {
-      border-color: $accent;
+    &::placeholder {
+      color: var(--color-text-muted);
     }
   }
 
   button {
-    width: 40px;
-    height: 36px;
-    border: 1px solid var(--color-border);
-    border-left: none;
-    border-radius: 0 18px 18px 0;
-    background: var(--color-nav-bg);
-    color: var(--color-text);
-    cursor: pointer;
-    font-size: 17px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text-secondary);
 
     &:hover {
-      color: $accent;
+      background: var(--color-hover);
+      color: var(--accent);
     }
   }
 }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.music-view__btn {
   padding: 8px 16px;
   font-size: 13px;
-  border-radius: 18px;
-  border: none;
-  cursor: pointer;
+  background: var(--accent);
+  color: var(--color-button);
 
-  &.play-all {
-    background: var(--color-nav-bg);
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+    color: var(--color-button);
+  }
+
+  &--secondary {
+    background: var(--color-card);
     color: var(--color-text);
     border: 1px solid var(--color-border);
 
     &:hover:not(:disabled) {
-      color: $accent;
-      border-color: $accent;
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
+      background: var(--color-hover);
+      color: var(--color-text);
+      border-color: var(--color-border);
     }
   }
 
-  &.upload {
-    background: $accent;
-    color: #fff;
-
-    &:hover {
-      background: lighten($accent, 6%);
-    }
-  }
-
-  &.page-btn {
-    background: var(--color-nav-bg);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-
-    &:hover:not(:disabled) {
-      color: $accent;
-      border-color: $accent;
-    }
-
-    &:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 }
 
-.loading,
-.empty {
+/* ===== 加载 / 空状态 ===== */
+.music-view__state {
   padding: 64px 0;
   text-align: center;
-  color: var(--color-text);
-  opacity: 0.6;
+  font-size: 14px;
+  color: var(--color-text-muted);
 
-  .empty-icon {
-    font-size: 56px;
-    opacity: 0.4;
+  &--empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+
+    p {
+      margin: 0;
+    }
   }
 }
 
+/* ===== 歌曲列表：通用内容卡 ===== */
 .song-list {
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  background: var(--color-bg);
+  background: var(--color-card);
   border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -415,25 +422,20 @@ $accent: #ec4141;
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 16px;
+  padding: 10px 14px;
   cursor: pointer;
-  border-bottom: 1px solid var(--color-border);
-  transition: background 0.15s;
-
-  &:last-child {
-    border-bottom: none;
-  }
+  transition: background 0.15s ease;
 
   &:hover {
-    background: var(--color-nav-hover);
+    background: var(--color-hover);
 
     .delete {
-      opacity: 0.55;
+      opacity: 0.6;
     }
   }
 
   &.current .info .title {
-    color: $accent;
+    color: var(--accent);
   }
 
   .index {
@@ -442,20 +444,19 @@ $accent: #ec4141;
     flex-shrink: 0;
 
     .num {
-      font-size: 13px;
-      color: var(--color-text);
-      opacity: 0.5;
+      font-size: 12px;
+      color: var(--color-text-muted);
       font-variant-numeric: tabular-nums;
     }
   }
 
   .cover {
-    width: 52px;
-    height: 52px;
-    border-radius: 8px;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-md);
     object-fit: cover;
     flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    background: var(--color-skeleton);
   }
 
   .info {
@@ -463,7 +464,7 @@ $accent: #ec4141;
     min-width: 0;
 
     .title {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       color: var(--color-text);
       white-space: nowrap;
@@ -473,8 +474,7 @@ $accent: #ec4141;
 
     .artist {
       font-size: 12px;
-      color: var(--color-text);
-      opacity: 0.55;
+      color: var(--color-text-secondary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -486,8 +486,7 @@ $accent: #ec4141;
   .plays,
   .uploader {
     font-size: 12px;
-    color: var(--color-text);
-    opacity: 0.6;
+    color: var(--color-text-secondary);
     flex-shrink: 0;
   }
 
@@ -514,21 +513,28 @@ $accent: #ec4141;
   }
 
   .delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 30px;
     height: 30px;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     background: none;
-    color: var(--color-text);
+    color: var(--color-text-secondary);
     opacity: 0;
-    font-size: 17px;
     cursor: pointer;
     flex-shrink: 0;
     padding: 0;
+    transition:
+      opacity 0.15s ease,
+      color 0.15s ease,
+      background 0.15s ease;
 
     &:hover {
       opacity: 1;
-      color: $accent;
+      background: var(--color-like-soft);
+      color: var(--color-like);
     }
   }
 
@@ -536,6 +542,11 @@ $accent: #ec4141;
     width: 30px;
     flex-shrink: 0;
   }
+}
+
+/* 相邻行用极淡分割线 */
+.song-row + .song-row {
+  border-top: 1px solid var(--color-hr);
 }
 
 /* 当前曲目跳动条 */
@@ -547,7 +558,7 @@ $accent: #ec4141;
 
   span {
     width: 3px;
-    background: $accent;
+    background: var(--accent);
     border-radius: 1px;
     animation: eq-bounce 0.9s ease-in-out infinite;
 
@@ -582,23 +593,46 @@ $accent: #ec4141;
   }
 }
 
+/* ===== 分页 ===== */
 .pagination {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  margin-top: 18px;
+  gap: 14px;
+  padding-top: 18px;
+
+  .page-btn {
+    padding: 7px 16px;
+    font-size: 13px;
+    background: var(--color-card);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+
+    &:hover:not(:disabled) {
+      background: var(--color-hover);
+      color: var(--color-text);
+      border-color: var(--color-border);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
 
   .page-info {
-    font-size: 13px;
-    color: var(--color-text);
-    opacity: 0.6;
+    font-size: 12px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 }
 
 /* 移动端精简列 */
 @media screen and (max-width: 768px) {
   .song-row {
+    gap: 12px;
+    padding: 10px 12px;
+
     .uploader,
     .plays {
       display: none;
@@ -610,8 +644,8 @@ $accent: #ec4141;
     }
   }
 
-  .search input {
-    width: 140px;
+  .music-view__search input {
+    width: 120px;
   }
 }
 </style>

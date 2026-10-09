@@ -33,19 +33,20 @@ const sourceLabel = computed(() =>
 
 <template>
   <RouterLink class="video-card" :to="`/video/${video.videoID}`">
-    <div class="cover">
+    <div class="video-card__cover">
       <img
         v-if="video.coverURL"
         :src="video.coverURL"
         :alt="video.title"
         loading="lazy"
+        decoding="async"
       >
-      <span class="duration">{{ duration }}</span>
-      <span class="source">{{ sourceLabel }}</span>
+      <span class="video-card__badge video-card__badge--duration">{{ duration }}</span>
+      <span class="video-card__badge video-card__badge--source">{{ sourceLabel }}</span>
     </div>
-    <div class="info">
-      <h3>{{ video.title }}</h3>
-      <p v-if="publishDate">
+    <div class="video-card__body">
+      <h3 class="video-card__title">{{ video.title }}</h3>
+      <p v-if="publishDate" class="video-card__date">
         {{ publishDate }}
       </p>
     </div>
@@ -53,88 +54,96 @@ const sourceLabel = computed(() =>
 </template>
 
 <style scoped>
+/* 视频卡：与信息流笔记卡同语言（封面圆角 12、标题 2 行、角标黑底白字） */
 .video-card {
   display: block;
-  overflow: hidden;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  transition:
-    border-color 0.2s ease,
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.video-card:hover {
-  border-color: #94a3b8;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-  transform: translateY(-2px);
-}
-
-.cover {
+.video-card__cover {
   position: relative;
   aspect-ratio: 16 / 9;
-  background: #e2e8f0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-skeleton);
+  /* 隔离子元素 transform，修复 Safari 圆角裁剪失效 */
+  transform: translateZ(0);
 }
 
-.cover img {
+.video-card__cover img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.4s ease;
 }
 
-.duration,
-.source {
+@media (hover: hover) {
+  .video-card:hover .video-card__cover img {
+    transform: scale(1.04);
+  }
+}
+
+/* 角标：黑底白字毛玻璃 pill（亮暗通用） */
+.video-card__badge {
   position: absolute;
   z-index: 1;
-  padding: 3px 7px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.5);
   color: #fff;
   font-size: 12px;
-  line-height: 1.3;
-  background: rgba(15, 23, 42, 0.78);
-  border-radius: 4px;
+  line-height: 1.4;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
-.duration {
+.video-card__badge--duration {
   right: 8px;
   bottom: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
-.source {
+.video-card__badge--source {
   top: 8px;
   left: 8px;
 }
 
-.info {
-  padding: 12px 14px 14px;
+.video-card__body {
+  padding: 8px 2px 0;
+  min-width: 0;
 }
 
-.info h3 {
+.video-card__title {
   display: -webkit-box;
   overflow: hidden;
-  margin: 0;
-  color: #0f172a;
-  font-size: 15px;
-  line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.info p {
-  margin: 6px 0 0;
-  color: #64748b;
+.video-card__date {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .video-card {
+  .video-card__cover img {
     transition: none;
   }
 
-  .video-card:hover {
+  .video-card:hover .video-card__cover img {
     transform: none;
   }
 }

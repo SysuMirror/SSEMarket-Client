@@ -327,8 +327,6 @@ function onClose() {
 </template>
 
 <style lang="scss" scoped>
-$accent: #ec4141;
-
 .dialog-mask {
   position: fixed;
   inset: 0;
@@ -340,13 +338,15 @@ $accent: #ec4141;
   padding: 20px;
 }
 
+/* 上传弹窗：卡片底 + 大圆角 + 浮层阴影 */
 .dialog {
   width: min(560px, 100%);
   max-height: 88vh;
   overflow-y: auto;
-  background: var(--color-bg);
-  border-radius: 14px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
 }
 
 .dialog-head {
@@ -357,47 +357,57 @@ $accent: #ec4141;
   font-size: 16px;
   font-weight: 600;
   color: var(--color-text);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-hr);
 
   .close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     border: none;
+    border-radius: var(--radius-full);
     background: none;
+    color: var(--color-text-secondary);
     font-size: 20px;
-    color: var(--color-text);
-    opacity: 0.6;
     cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
 
     &:hover {
-      opacity: 1;
+      background: var(--color-hover);
+      color: var(--color-text);
     }
   }
 }
 
-/* 选择文件 */
+/* 选择文件：虚线拖拽区 */
 .dropzone {
   margin: 24px 20px;
   padding: 44px 20px;
-  border: 2px dashed var(--color-border);
-  border-radius: 12px;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   cursor: pointer;
   transition:
-    border-color 0.2s,
-    background 0.2s;
+    border-color 0.15s ease,
+    background 0.15s ease;
 
   &:hover,
   &:focus {
-    border-color: $accent;
-    background: rgba(236, 65, 65, 0.05);
+    border-color: var(--accent);
+    background: var(--accent-soft);
     outline: none;
   }
 
   .dz-icon {
-    font-size: 52px;
-    color: $accent;
+    font-size: 44px;
+    color: var(--accent);
   }
 
   .dz-text {
@@ -407,8 +417,7 @@ $accent: #ec4141;
 
   .dz-hint {
     font-size: 12px;
-    color: var(--color-text);
-    opacity: 0.55;
+    color: var(--color-text-muted);
   }
 }
 
@@ -421,8 +430,8 @@ $accent: #ec4141;
   gap: 12px;
 
   .up-icon {
-    font-size: 48px;
-    color: $accent;
+    font-size: 44px;
+    color: var(--accent);
   }
 
   .up-name {
@@ -437,22 +446,21 @@ $accent: #ec4141;
   .up-bar {
     width: 100%;
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--radius-full);
     background: var(--color-border);
     overflow: hidden;
 
     .up-fill {
       height: 100%;
-      background: $accent;
-      border-radius: 3px;
-      transition: width 0.2s;
+      background: var(--accent);
+      border-radius: var(--radius-full);
+      transition: width 0.2s ease;
     }
   }
 
   .up-pct {
     font-size: 12px;
-    color: var(--color-text);
-    opacity: 0.6;
+    color: var(--color-text-muted);
   }
 }
 
@@ -476,9 +484,9 @@ $accent: #ec4141;
   .cover-preview {
     width: 180px;
     height: 180px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     object-fit: cover;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+    background: var(--color-skeleton);
   }
 
   .cover-btn {
@@ -487,21 +495,24 @@ $accent: #ec4141;
     gap: 6px;
     padding: 7px 14px;
     font-size: 13px;
-    border: 1px solid $accent;
-    border-radius: 16px;
-    background: none;
-    color: $accent;
+    border: none;
+    border-radius: var(--radius-full);
+    background: var(--accent-soft);
+    color: var(--accent);
     cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
 
     &:hover {
-      background: rgba(236, 65, 65, 0.08);
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--accent);
     }
   }
 
   .cover-hint {
     font-size: 11px;
-    color: var(--color-text);
-    opacity: 0.5;
+    color: var(--color-text-muted);
     max-width: 180px;
     text-align: center;
   }
@@ -521,30 +532,38 @@ $accent: #ec4141;
 
     span {
       font-size: 12px;
-      color: var(--color-text);
-      opacity: 0.65;
+      color: var(--color-text-secondary);
     }
 
+    /* 输入框：胶囊底 + 无边框，focus 主色描边 */
     input {
       height: 38px;
       padding: 0 12px;
       font-size: 14px;
+      font-family: inherit;
       color: var(--color-text);
-      background: var(--color-bg);
-      border: 1px solid var(--color-border);
-      border-radius: 8px;
+      background: var(--color-tag-bg);
+      border: none;
+      border-radius: var(--radius-md);
       outline: none;
+      transition:
+        box-shadow 0.15s ease,
+        background 0.15s ease;
+
+      &::placeholder {
+        color: var(--color-text-muted);
+      }
 
       &:focus {
-        border-color: $accent;
+        background: var(--color-card);
+        box-shadow: 0 0 0 1.5px var(--accent);
       }
     }
   }
 
   .file-meta {
     font-size: 12px;
-    color: var(--color-text);
-    opacity: 0.5;
+    color: var(--color-text-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -560,26 +579,26 @@ $accent: #ec4141;
   .btn {
     padding: 9px 26px;
     font-size: 14px;
-    border-radius: 18px;
-    cursor: pointer;
-    border: none;
 
     &.ghost {
-      background: none;
+      background: transparent;
       border: 1px solid var(--color-border);
-      color: var(--color-text);
+      color: var(--color-text-secondary);
 
       &:hover {
-        border-color: var(--color-text);
+        background: var(--color-hover);
+        border-color: var(--color-border-strong);
+        color: var(--color-text);
       }
     }
 
     &.primary {
-      background: $accent;
-      color: #fff;
+      background: var(--accent);
+      color: var(--color-button);
 
-      &:hover {
-        background: lighten($accent, 6%);
+      &:hover:not(:disabled) {
+        background: var(--accent-hover);
+        color: var(--color-button);
       }
 
       &:disabled {

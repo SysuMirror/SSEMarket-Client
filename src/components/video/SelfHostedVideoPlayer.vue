@@ -105,6 +105,7 @@ onBeforeUnmount(destroyPlayer)
 </template>
 
 <style scoped>
+/* 播放器容器：黑底 letterbox（装饰黑），圆角由外壳统一裁剪 */
 .self-hosted-player {
   width: 100%;
   height: 100%;
@@ -116,12 +117,12 @@ onBeforeUnmount(destroyPlayer)
   place-items: center;
   width: 100%;
   height: 100%;
-  color: #e2e8f0;
-  background: #0f172a;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.85);
+  font-size: 14px;
 }
 
 .player-failed p {
   margin: 0;
-  font-size: 14px;
 }
 </style>

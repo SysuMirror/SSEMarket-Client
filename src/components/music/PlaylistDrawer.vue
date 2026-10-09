@@ -93,27 +93,27 @@ function close() {
 </template>
 
 <style lang="scss" scoped>
-$accent: #ec4141;
-
 .drawer-mask {
   position: fixed;
   inset: 0;
   z-index: 2500;
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.4);
 }
 
+/* 播放队列弹层：卡片底 + 大圆角 + 浮层阴影 */
 .drawer {
   position: absolute;
   right: 12px;
-  bottom: 80px;
+  /* 避让底部播放条（勿写死高度） */
+  bottom: calc(var(--music-bar-h, 0px) + 12px);
   width: 360px;
   max-height: min(60vh, 480px);
   display: flex;
   flex-direction: column;
-  background: var(--color-bg);
+  background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
@@ -125,19 +125,29 @@ $accent: #ec4141;
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-hr);
   flex-shrink: 0;
 
   .close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
     border: none;
+    border-radius: var(--radius-full);
     background: none;
-    color: var(--color-text);
-    opacity: 0.6;
+    color: var(--color-text-secondary);
     font-size: 18px;
     cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
 
     &:hover {
-      opacity: 1;
+      background: var(--color-hover);
+      color: var(--color-text);
     }
   }
 }
@@ -152,29 +162,31 @@ $accent: #ec4141;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
+  transition: background 0.15s ease;
 
   &:hover {
-    background: var(--color-nav-hover);
+    background: var(--color-hover);
 
     .remove {
-      opacity: 0.55;
+      opacity: 0.6;
     }
   }
 
   &.active {
     .title {
-      color: $accent;
+      color: var(--accent);
     }
   }
 
   .cover {
     width: 40px;
     height: 40px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     object-fit: cover;
     flex-shrink: 0;
+    background: var(--color-skeleton);
   }
 
   .info {
@@ -191,8 +203,7 @@ $accent: #ec4141;
 
     .artist {
       font-size: 12px;
-      color: var(--color-text);
-      opacity: 0.55;
+      color: var(--color-text-secondary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -201,16 +212,28 @@ $accent: #ec4141;
   }
 
   .remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
     border: none;
+    border-radius: var(--radius-full);
     background: none;
-    color: var(--color-text);
+    color: var(--color-text-secondary);
     opacity: 0;
     font-size: 16px;
     cursor: pointer;
-    padding: 4px;
+    transition:
+      opacity 0.15s ease,
+      background 0.15s ease,
+      color 0.15s ease;
 
     &:hover {
       opacity: 1;
+      background: var(--color-hover);
+      color: var(--color-text);
     }
   }
 }
@@ -231,7 +254,7 @@ $accent: #ec4141;
 
   span {
     width: 3px;
-    background: $accent;
+    background: var(--accent);
     border-radius: 1px;
     animation: eq-bounce 0.9s ease-in-out infinite;
 
@@ -274,7 +297,7 @@ $accent: #ec4141;
     bottom: 0;
     width: auto;
     max-height: 60vh;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
 }
 

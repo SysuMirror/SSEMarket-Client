@@ -202,14 +202,14 @@ function onBarUp() {
 </template>
 
 <style lang="scss" scoped>
-$accent: #ec4141;
-
+/* 沉浸式播放页：封面模糊暗场底（装饰性半透明黑，亮暗主题通用） */
 .now-playing {
   position: fixed;
   inset: 0;
   z-index: 3000;
   overflow: hidden;
-  background: #0d1424;
+  background: rgba(0, 0, 0, 0.92);
+  color: #fff;
 }
 
 .bg {
@@ -224,7 +224,7 @@ $accent: #ec4141;
 .bg-mask {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(13, 20, 36, 0.25), rgba(13, 20, 36, 0.85));
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.82));
 }
 
 .close {
@@ -235,7 +235,7 @@ $accent: #ec4141;
   width: 40px;
   height: 40px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   font-size: 26px;
@@ -243,6 +243,7 @@ $accent: #ec4141;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background 0.15s ease;
 
   &:hover {
     background: rgba(255, 255, 255, 0.22);
@@ -260,7 +261,6 @@ $accent: #ec4141;
   align-items: center;
   justify-content: center;
   gap: 64px;
-  color: #fff;
 }
 
 /* ---------- 黑胶唱片 ---------- */
@@ -275,8 +275,11 @@ $accent: #ec4141;
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  background: repeating-radial-gradient(circle at center, #14161d 0px, #14161d 2px, #1e212b 3px, #14161d 4px), #14161d;
+  border-radius: var(--radius-full);
+  /* 唱片纹理：黑底 + 半透明白细纹（纯装饰） */
+  background:
+    repeating-radial-gradient(circle at center, rgba(0, 0, 0, 0.92) 0px, rgba(0, 0, 0, 0.92) 2px, rgba(255, 255, 255, 0.05) 3px, rgba(0, 0, 0, 0.92) 4px),
+    rgba(0, 0, 0, 0.9);
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
@@ -300,19 +303,19 @@ $accent: #ec4141;
 .disc-cover {
   width: 66%;
   height: 66%;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   object-fit: cover;
-  border: 6px solid #0a0c11;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  border: 6px solid rgba(0, 0, 0, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .disc-hole {
   position: absolute;
   width: 26px;
   height: 26px;
-  border-radius: 50%;
-  background: $accent;
-  box-shadow: inset 0 0 0 8px #0d1424;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 8px rgba(0, 0, 0, 0.92);
 
   &::after {
     content: '';
@@ -321,8 +324,8 @@ $accent: #ec4141;
     margin: auto;
     width: 8px;
     height: 8px;
-    border-radius: 50%;
-    background: #0a0c11;
+    border-radius: var(--radius-full);
+    background: rgba(0, 0, 0, 0.85);
   }
 }
 
@@ -348,8 +351,10 @@ $accent: #ec4141;
     right: 0;
     width: 38px;
     height: 38px;
-    border-radius: 50%;
-    background: linear-gradient(145deg, #3a4051, #1c202b);
+    border-radius: var(--radius-full);
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.06)),
+      rgba(0, 0, 0, 0.55);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   }
 
@@ -360,7 +365,7 @@ $accent: #ec4141;
     width: 5px;
     height: 100%;
     border-radius: 3px;
-    background: linear-gradient(#c9cedb, #6c7383);
+    background: linear-gradient(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35));
     transform: rotate(18deg);
     transform-origin: top center;
   }
@@ -372,7 +377,9 @@ $accent: #ec4141;
     width: 18px;
     height: 26px;
     border-radius: 6px;
-    background: linear-gradient(145deg, #3a4051, #1c202b);
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.06)),
+      rgba(0, 0, 0, 0.55);
     transform: rotate(18deg);
   }
 }
@@ -428,7 +435,7 @@ $accent: #ec4141;
   position: relative;
   flex: 1;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.22);
   cursor: pointer;
 
@@ -441,8 +448,8 @@ $accent: #ec4141;
 
   .progress-fill {
     height: 100%;
-    border-radius: 2px;
-    background: #fff;
+    border-radius: var(--radius-full);
+    background: var(--accent);
   }
 
   .progress-thumb {
@@ -450,7 +457,7 @@ $accent: #ec4141;
     top: 50%;
     width: 12px;
     height: 12px;
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     background: #fff;
     transform: translate(-50%, -50%);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
@@ -484,17 +491,19 @@ $accent: #ec4141;
   width: 44px;
   height: 44px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: none;
   color: #fff;
   cursor: pointer;
   font-size: 26px;
   transition:
-    color 0.15s,
-    transform 0.1s;
+    color 0.15s ease,
+    background 0.15s ease,
+    transform 0.1s ease;
 
   &:hover {
-    color: $accent;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--accent);
   }
 
   &:active {
@@ -506,18 +515,20 @@ $accent: #ec4141;
   }
 
   &.ctrl--active {
-    color: $accent;
+    color: var(--accent);
   }
 
+  /* 播放主按钮：胶囊（正圆）+ 主色底 */
   &.play {
     width: 62px;
     height: 62px;
-    background: $accent;
-    font-size: 42px;
+    background: var(--accent);
+    color: var(--color-button);
+    font-size: 40px;
 
     &:hover {
-      background: lighten($accent, 6%);
-      color: #fff;
+      background: var(--accent-hover);
+      color: var(--color-button);
     }
   }
 }

@@ -20,6 +20,7 @@ defineEmits<{
 </template>
 
 <style scoped>
+/* B 站嵌入 iframe：黑底（装饰黑），圆角由外层播放器外壳裁剪 */
 .bili-frame {
   display: block;
   width: 100%;

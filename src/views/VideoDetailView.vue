@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PublicVideo } from '@/types/video'
+import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
 import { getVideo } from '@/api/video/getVideos'
 import { recordVideoPlayed } from '@/api/video/recordPlayed'
@@ -69,21 +70,22 @@ onMounted(loadVideo)
 
 <template>
   <div class="video-detail">
-    <RouterLink class="back" to="/video">
+    <RouterLink class="video-detail__back" to="/video">
+      <Icon icon="tabler:arrow-left" width="16" height="16" aria-hidden="true" />
       返回视频
     </RouterLink>
 
-    <div v-if="isLoading" class="state" aria-live="polite">
+    <div v-if="isLoading" class="video-detail__state" aria-live="polite">
       加载中…
     </div>
-    <div v-else-if="error || !video" class="state" aria-live="assertive">
+    <div v-else-if="error || !video" class="video-detail__state" aria-live="assertive">
       {{ error || '视频不存在' }}
     </div>
     <template v-else>
       <VideoPlayer :video="video" @play="onPlayed" />
-      <div class="meta">
+      <div class="video-detail__meta">
         <h1>{{ video.title }}</h1>
-        <div class="meta-row">
+        <div class="video-detail__meta-row">
           <span>{{ video.sourceType === 'bilibili' ? 'B站视频' : '本站视频' }}</span>
           <span v-if="publishDate">{{ publishDate }}</span>
           <a
@@ -93,7 +95,7 @@ onMounted(loadVideo)
             rel="noopener noreferrer"
           >去B站观看</a>
         </div>
-        <p v-if="video.description" class="description">
+        <p v-if="video.description" class="video-detail__description">
           {{ video.description }}
         </p>
       </div>
@@ -103,73 +105,93 @@ onMounted(loadVideo)
 
 <style scoped>
 .video-detail {
-  max-width: 1080px;
+  width: 100%;
+  max-width: 840px;
   margin: 0 auto;
-  padding: 20px 20px 44px;
+  padding: 0 2px 44px;
+  box-sizing: border-box;
+  color: var(--color-text);
 }
 
-.back {
-  display: inline-block;
-  margin-bottom: 14px;
-  color: #0f766e;
+/* 返回入口：胶囊 hover */
+.video-detail__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  font-size: 13px;
   text-decoration: none;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
-.back:hover {
-  text-decoration: underline;
+.video-detail__back:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
-.state {
+.video-detail__state {
   display: grid;
   place-items: center;
   min-height: 300px;
-  color: #64748b;
-  border: 1px dashed #d7dee8;
-  border-radius: 8px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-muted);
+  font-size: 14px;
 }
 
-.meta {
-  margin-top: 20px;
+.video-detail__meta {
+  margin-top: 18px;
 }
 
-.meta h1 {
+.video-detail__meta h1 {
   margin: 0;
-  color: #0f172a;
-  font-size: 24px;
-  line-height: 1.3;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--color-text);
 }
 
-.meta-row {
+.video-detail__meta-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
   margin-top: 10px;
-  color: #64748b;
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 
-.meta-row a {
-  color: #0f766e;
+.video-detail__meta-row a {
+  color: var(--accent);
+  text-decoration: none;
 }
 
-.description {
-  margin: 18px 0 0;
+.video-detail__meta-row a:hover {
+  text-decoration: underline;
+}
+
+.video-detail__description {
+  margin: 16px 0 0;
   padding-top: 16px;
-  color: #334155;
-  font-size: 15px;
+  border-top: 1px solid var(--color-hr);
+  color: var(--color-text);
+  font-size: 14px;
   line-height: 1.7;
   white-space: pre-line;
-  border-top: 1px solid #e2e8f0;
 }
 
 @media (max-width: 640px) {
   .video-detail {
-    padding: 14px 14px 36px;
+    padding: 0 0 36px;
   }
 
-  .meta h1 {
-    font-size: 21px;
+  .video-detail__meta h1 {
+    font-size: 18px;
   }
 }
 </style>

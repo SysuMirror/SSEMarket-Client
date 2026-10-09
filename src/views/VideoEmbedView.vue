@@ -72,13 +72,15 @@ watch(() => props.videoID, loadVideo, { immediate: true })
 </template>
 
 <style scoped>
+/* 嵌入页跟随站点主题，靠 token 自动适配亮暗 */
 .video-embed {
   min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 16px;
-  background: #0f172a;
-  color: #e2e8f0;
+  box-sizing: border-box;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 .video-embed__state {
@@ -86,7 +88,8 @@ watch(() => props.videoID, loadVideo, { immediate: true })
   display: grid;
   place-items: center;
   padding: 24px;
-  color: #94a3b8;
+  color: var(--color-text-muted);
+  font-size: 14px;
 }
 
 .video-embed__content {
@@ -104,16 +107,16 @@ watch(() => props.videoID, loadVideo, { immediate: true })
 .video-embed__meta span {
   display: inline-block;
   margin-bottom: 4px;
-  color: #94a3b8;
-  font-size: 13px;
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
 
 .video-embed__meta h1 {
   margin: 0;
-  color: #f8fafc;
-  font-size: 18px;
-  line-height: 1.35;
-  font-weight: 650;
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
 }
 
 @media (max-width: 640px) {
