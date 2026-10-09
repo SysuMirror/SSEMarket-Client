@@ -350,8 +350,8 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
 /* 常规 PC：左侧边栏 240px，主内容让位 */
 @media screen and (min-width: 769px) {
   .root.has-sidebar .content {
-    margin-left: 240px;
-    width: calc(100% - 240px);
+    margin-left: 200px;
+    width: calc(100% - 200px);
   }
 }
 

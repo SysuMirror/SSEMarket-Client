@@ -2,11 +2,8 @@
 import { Icon } from '@iconify/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getSelfAllInfo } from '@/api/info/getInfo'
 import ModeButton from '@/components/ModeButton.vue'
-import UserAvatar from '@/components/UserAvatar.vue'
 import { useUserStore } from '@/store/userStore'
-import { levelClassHandler, levelNameHandler } from '@/utils/level'
 
 defineProps<{
   unreadNoticeNum: number
@@ -16,19 +13,6 @@ defineProps<{
 const route = useRoute()
 const router = useRouter()
 const { userInfo } = useUserStore()
-
-/* —— 底部用户区 —— */
-/** 当前用户等级分：null 表示尚未拉取到，等级行先不渲染 */
-const userScore = ref<number | null>(null)
-
-/** 是否已登录（userID > 0 时展示完整资料行） */
-const isLoggedIn = computed(() => userInfo.userID > 0)
-
-/** 登录态点击去个人主页，未登录去登录页 */
-const userLink = computed(() => (isLoggedIn.value ? `/user/${userInfo.userID}` : '/auth/login'))
-
-/** 昵称为空时兜底文案 */
-const displayName = computed(() => userInfo.name || '未登录')
 
 interface SidebarItem {
   to: string
@@ -42,8 +26,11 @@ interface SidebarItem {
   mark?: string
 }
 
-/* —— 主列表：高频核心入口 —— */
-const items: SidebarItem[] = [
+/** 是否已登录（userID > 0）；未登录时「我」项指向登录页 */
+const isLoggedIn = computed(() => userInfo.userID > 0)
+
+/* —— 主列表：高频核心入口（末尾为「我」） —— */
+const items = computed<SidebarItem[]>(() => [
   { to: '/', label: '发现', icon: 'tabler:home', exact: true },
   { to: '/partitions', label: '分区广场', icon: 'tabler:layout-grid' },
   { to: '/course', label: '课程专区', icon: 'tabler:book' },
@@ -52,7 +39,10 @@ const items: SidebarItem[] = [
   { to: '/music', label: '音乐', icon: 'tabler:music' },
   { to: '/smart-xiaoqiu', label: '小秋', icon: 'tabler:sparkles', mark: 'AI' },
   { to: '/workbench', label: '工作台', icon: 'tabler:apps' },
-]
+  isLoggedIn.value
+    ? { to: `/user/${userInfo.userID}`, label: '我', icon: 'tabler:user' }
+    : { to: '/auth/login', label: '登录', icon: 'tabler:user' },
+])
 
 /* —— 「更多」面板：低频入口收纳（路由项 + 深色模式行） —— */
 const moreItems: SidebarItem[] = [
@@ -101,17 +91,6 @@ function onDocumentKeydown(e: KeyboardEvent) {
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
   document.addEventListener('keydown', onDocumentKeydown)
-
-  // 已登录时静默拉取一次完整资料以取得 score；接口挂掉不影响侧栏其余功能
-  if (!isLoggedIn.value)
-    return
-  getSelfAllInfo(userInfo.userID)
-    .then((info) => {
-      userScore.value = info.score
-    })
-    .catch(() => {
-      // 静默失败：等级徽章保持隐藏
-    })
 })
 
 onBeforeUnmount(() => {
@@ -136,7 +115,7 @@ onBeforeUnmount(() => {
         :class="{ 'pc-sidebar__item--active': isActive(item.to, item.exact) }"
       >
         <span class="pc-sidebar__icon">
-          <Icon :icon="item.icon" width="22" height="22" aria-hidden="true" />
+          <Icon :icon="item.icon" width="24" height="24" aria-hidden="true" />
         </span>
         <span class="pc-sidebar__label">
           {{ item.label }}
@@ -152,25 +131,6 @@ onBeforeUnmount(() => {
     </nav>
 
     <div class="pc-sidebar__foot">
-      <!-- 用户区保留在 foot 原位 -->
-      <RouterLink :to="userLink" class="pc-sidebar__item pc-sidebar__user">
-        <UserAvatar
-          class="pc-sidebar__user-avatar"
-          :src="userInfo.avatarURL"
-          :user-id="userInfo.userID"
-          :user-identity="userInfo.identity"
-        />
-        <span class="pc-sidebar__user-meta">
-          <span class="pc-sidebar__user-name">{{ displayName }}</span>
-          <!-- 等级行：score 拉取成功前不显示 -->
-          <span
-            v-if="userScore !== null"
-            class="pc-sidebar__user-level"
-            :class="levelClassHandler(userScore)"
-          >{{ levelNameHandler(userScore) }}</span>
-        </span>
-      </RouterLink>
-
       <!-- 「更多」行 + 向上弹出的收纳面板 -->
       <div ref="moreRef" class="pc-sidebar__more">
         <button
@@ -237,12 +197,12 @@ onBeforeUnmount(() => {
   bottom: 0;
   left: 0;
   z-index: 2000;
-  width: 240px;
+  width: 200px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 12px calc(14px + var(--music-bar-h, 0px));
+  padding: 14px 10px calc(14px + var(--music-bar-h, 0px));
   background: var(--color-card);
   border-right: 1px solid var(--color-border);
   overflow-y: auto;
@@ -299,10 +259,11 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 11px 12px;
+  min-height: 46px;
   border-radius: var(--radius-full);
   color: var(--color-text);
-  font-size: 15px;
+  font-size: 16px;
   text-decoration: none;
   transition: background 0.15s ease, color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
@@ -366,9 +327,7 @@ onBeforeUnmount(() => {
 }
 
 .pc-sidebar__foot {
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border);
+  margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -419,54 +378,6 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-full);
   background: var(--color-like);
   flex-shrink: 0;
-}
-
-/* 底部用户区：40px 头像 + 右侧两行（昵称 / 等级徽章）。
-   UserAvatar 根默认 width:100% 且纵向排列，这里强制横向紧凑 */
-.pc-sidebar__user-avatar.user {
-  --userImage: 40px;
-  width: auto;
-  flex-direction: row;
-  align-items: center;
-}
-
-.pc-sidebar__user-avatar {
-  flex-shrink: 0;
-}
-
-.pc-sidebar__user-meta {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-}
-
-.pc-sidebar__user-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--color-text);
-}
-
-/* 等级徽章：沿用个人主页 profile-badge 的主色胶囊，缩小适配侧栏；色值走 token，暗色自动适配 */
-.pc-sidebar__user-level {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
 }
 
 .pc-sidebar__mode-row {

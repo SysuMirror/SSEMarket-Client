@@ -411,7 +411,7 @@ onMounted(() => {
 <style lang="scss">
 /* 非 scoped：桌面侧边栏展开时播放栏让位（常规侧栏 240px） */
 body.site-sidebar-open .player-bar {
-  left: 240px;
+  left: 200px;
 }
 </style>
 
