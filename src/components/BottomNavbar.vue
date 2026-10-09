@@ -90,7 +90,7 @@ onUnmounted(() => {
         to="/"
         @click="onHomeNavClick"
       >
-        <Icon icon="tabler:home" class="bottom-nav__icon bottom-nav__icon--home" width="24" height="24" aria-hidden="true" />
+        <Icon icon="tabler:home" class="bottom-nav__icon bottom-nav__icon--home" width="22" height="22" aria-hidden="true" />
         <span class="bottom-nav__text">主页</span>
       </RouterLink>
 
@@ -102,7 +102,7 @@ onUnmounted(() => {
       >
         <span class="bottom-nav__icon-slot">
           <span v-if="totalMessageNum > 0" class="bottom-nav__badge">{{ totalMessageNum > 99 ? '99+' : totalMessageNum }}</span>
-          <Icon icon="tabler:messages" class="bottom-nav__icon bottom-nav__icon--messages" width="24" height="24" aria-hidden="true" />
+          <Icon icon="tabler:message" class="bottom-nav__icon bottom-nav__icon--messages" width="22" height="22" aria-hidden="true" />
         </span>
         <span class="bottom-nav__text">消息</span>
       </RouterLink>
@@ -115,7 +115,7 @@ onUnmounted(() => {
         @click="closeMyMenu"
       >
         <span class="bottom-nav__post-btn">
-          <Icon icon="tabler:plus" width="26" height="26" aria-hidden="true" />
+          <Icon icon="tabler:plus" width="24" height="24" aria-hidden="true" />
         </span>
         <span class="bottom-nav__text">发帖</span>
       </RouterLink>
@@ -126,7 +126,7 @@ onUnmounted(() => {
         to="/workbench"
         @click="closeMyMenu"
       >
-        <Icon icon="tabler:grid-dots" class="bottom-nav__icon bottom-nav__icon--workbench" width="24" height="24" aria-hidden="true" />
+        <Icon icon="tabler:grid-dots" class="bottom-nav__icon bottom-nav__icon--workbench" width="22" height="22" aria-hidden="true" />
         <span class="bottom-nav__text">工作台</span>
       </RouterLink>
 
@@ -139,7 +139,7 @@ onUnmounted(() => {
           aria-label="我的菜单"
           @click.stop="toggleMyMenu"
         >
-          <Icon icon="tabler:user" class="bottom-nav__icon bottom-nav__icon--user" width="24" height="24" aria-hidden="true" />
+          <Icon icon="tabler:user" class="bottom-nav__icon bottom-nav__icon--user" width="22" height="22" aria-hidden="true" />
           <span class="bottom-nav__text">我的</span>
         </button>
         <Transition name="bottom-nav-drop" :duration="150">
@@ -164,26 +164,28 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
+/* 移动端底部导航：白底毛玻璃 + 上边框，激活态主色，中央发帖红钮凸起 */
 .bottom-nav {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 2000;
-  padding: 0;
-  background: var(--color-nav-bg, var(--chat-bg-highlight));
+  background: var(--color-nav-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--color-border);
   pointer-events: none;
 }
 
+/* 不支持毛玻璃时退化为不透明卡片底 */
 @supports not (
   (
     backdrop-filter: blur(1px),
   )
 ) {
   .bottom-nav {
-    background: var(--color-card, #fff);
+    background: var(--color-card);
   }
 }
 
@@ -192,16 +194,11 @@ onUnmounted(() => {
   display: flex;
   align-items: stretch;
   justify-content: space-between;
-  gap: 4px;
+  gap: 2px;
   width: 100%;
-  max-width: none;
+  box-sizing: border-box;
   margin: 0;
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--color-border, var(--chat-border));
-  border-radius: 0;
-  box-shadow: 0 -2px 12px rgba(71, 85, 105, 0.06);
+  padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
 }
 
 .bottom-nav__item {
@@ -211,47 +208,34 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 2px;
-  padding: 6px 2px;
-  border-radius: 14px;
+  padding: 4px 2px;
+  border-radius: var(--radius-md);
   text-decoration: none;
-  font-size: 10px;
-  font-weight: 500;
+  font-size: 11px;
   line-height: 1.2;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background 0.18s ease,
-    box-shadow 0.18s ease;
+  transition: color 0.15s ease;
 
   .bottom-nav__text {
-    color: var(--chat-text-secondary);
-    transition:
-      color 0.18s ease,
-      font-weight 0.18s ease;
+    color: var(--color-text-muted);
+    transition: color 0.15s ease;
   }
 
-  &:not(.bottom-nav__item--my):hover {
-    background: var(--accent-soft, rgba(44, 61, 86, 0.06));
-    box-shadow: none;
+  &:hover .bottom-nav__text {
+    color: var(--color-text-secondary);
+  }
+
+  /* 激活态：图标与文字转主色，不加底色，向主流移动端底栏看齐 */
+  &--active {
+    .bottom-nav__icon,
+    .bottom-nav__text {
+      color: var(--accent);
+    }
 
     .bottom-nav__text {
-      color: var(--chat-text);
       font-weight: 600;
-    }
-  }
-
-  &--active:not(.bottom-nav__item--my) {
-    background: transparent;
-    box-shadow: none;
-
-    .bottom-nav__icon {
-      color: var(--accent, var(--chat-accent));
-    }
-
-    .bottom-nav__text {
-      color: var(--accent, var(--chat-accent));
-      font-weight: 700;
     }
   }
 
@@ -260,15 +244,22 @@ onUnmounted(() => {
   }
 
   &--post {
-    position: relative;
-    flex: 1;
     overflow: visible;
   }
 
   &--my {
-    flex: 1;
     padding: 0;
   }
+}
+
+.bottom-nav__icon {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  transition: color 0.15s ease;
+}
+
+.bottom-nav__item:hover .bottom-nav__icon {
+  color: var(--color-text-secondary);
 }
 
 .bottom-nav__my-trigger {
@@ -278,144 +269,72 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 2px;
-  padding: 6px 2px;
+  padding: 4px 2px;
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
   font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background 0.18s ease,
-    box-shadow 0.18s ease;
 
   .bottom-nav__text {
-    color: var(--chat-text-secondary);
-    transition:
-      color 0.18s ease,
-      font-weight 0.18s ease;
+    color: var(--color-text-muted);
+    transition: color 0.15s ease;
   }
 
-  &:hover {
-    background: var(--accent-soft, rgba(44, 61, 86, 0.06));
-    box-shadow: none;
-
-    .bottom-nav__text {
-      color: var(--chat-text);
-      font-weight: 600;
-    }
+  &:hover .bottom-nav__text {
+    color: var(--color-text-secondary);
   }
 }
 
+/* 「我的」分区激活态（含子页 /options /save 等） */
 .bottom-nav__item--active.bottom-nav__item--my .bottom-nav__my-trigger {
-  background: transparent;
-  box-shadow: none;
-
-  .bottom-nav__icon {
-    color: var(--accent, var(--chat-accent));
+  .bottom-nav__icon,
+  .bottom-nav__text {
+    color: var(--accent);
   }
 
   .bottom-nav__text {
-    color: var(--accent, var(--chat-accent));
-    font-weight: 700;
+    font-weight: 600;
   }
 }
 
-.bottom-nav__icon {
-  flex-shrink: 0;
-  opacity: 0.8;
-  color: var(--color-text-secondary, var(--chat-text-secondary));
-  transition:
-    color 0.18s ease,
-    opacity 0.18s ease;
-}
-
-/* 中间凸起发帖按钮：藏青底色 + 白色加号，垂直突出于导航条 */
+/* 中央发帖大按钮：全站唯一常驻红色圆钮，垂直凸出于导航条 */
 .bottom-nav__post-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 46px;
   height: 46px;
-  margin-top: -16px;
-  border-radius: 50%;
-  color: var(--color-to-post, #fff);
-  background: var(--accent, var(--chat-accent));
-  box-shadow:
-    0 4px 12px rgba(44, 61, 86, 0.3),
-    0 0 0 3px var(--color-card, var(--chat-bg-highlight));
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+  margin-top: -18px;
+  border-radius: var(--radius-full);
+  color: var(--color-to-post);
+  background: var(--color-to-post-bg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 
 .bottom-nav__item--post:hover .bottom-nav__post-btn {
   transform: translateY(-2px);
-  box-shadow:
-    0 6px 16px rgba(44, 61, 86, 0.4),
-    0 0 0 3px var(--color-card, var(--chat-bg-highlight));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
 }
 
 .bottom-nav__item--post:active .bottom-nav__post-btn {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.97);
 }
 
+/* 发帖页激活时红钮微亮，标签跟随点缀红 */
 .bottom-nav__item--post.bottom-nav__item--active .bottom-nav__post-btn {
-  background: var(--accent-hover, var(--chat-accent));
+  filter: brightness(1.06);
 }
 
-body.dark-mode .bottom-nav__post-btn {
-  color: var(--color-to-post);
-  background: var(--accent);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.3),
-    0 0 0 3px var(--color-card);
-}
-
-body.dark-mode .bottom-nav__item:not(.bottom-nav__item--my):hover {
-  background: var(--accent-soft);
-  box-shadow: none;
-
-  .bottom-nav__text {
-    color: var(--chat-text);
-  }
-}
-
-body.dark-mode .bottom-nav__item--active:not(.bottom-nav__item--my) {
-  background: transparent;
-  box-shadow: none;
-
-  .bottom-nav__icon {
-    color: var(--accent);
-  }
-
-  .bottom-nav__text {
-    color: var(--accent);
-  }
-}
-
-body.dark-mode .bottom-nav__my-trigger:hover {
-  background: var(--accent-soft);
-  box-shadow: none;
-
-  .bottom-nav__text {
-    color: var(--chat-text);
-  }
-}
-
-body.dark-mode .bottom-nav__item--active.bottom-nav__item--my .bottom-nav__my-trigger {
-  background: transparent;
-  box-shadow: none;
-
-  .bottom-nav__icon {
-    color: var(--accent);
-  }
-
-  .bottom-nav__text {
-    color: var(--accent);
-  }
+.bottom-nav__item--post.bottom-nav__item--active .bottom-nav__text {
+  color: var(--color-to-post-bg);
+  font-weight: 600;
 }
 
 .bottom-nav__text {
@@ -429,24 +348,27 @@ body.dark-mode .bottom-nav__item--active.bottom-nav__item--my .bottom-nav__my-tr
   justify-content: center;
 }
 
+/* 未读徽标：点缀红 pill，描边跟随导航底色 */
 .bottom-nav__badge {
   position: absolute;
-  top: -7px;
-  right: -9px;
+  top: -6px;
+  right: -10px;
   z-index: 2;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
+  box-sizing: border-box;
   font-size: 10px;
   font-weight: 700;
   line-height: 16px;
   text-align: center;
-  color: var(--color-unread-text, #fff);
-  background: var(--color-unread, #ef4444);
-  border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--color-card, var(--chat-bg-highlight));
+  color: var(--color-unread-text);
+  background: var(--color-unread-bg);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--color-card);
 }
 
+/* 「我的」弹出菜单：卡片底 + 大圆角 + 浮层阴影 */
 .bottom-nav__dropdown {
   position: absolute;
   bottom: calc(100% + 10px);
@@ -454,41 +376,32 @@ body.dark-mode .bottom-nav__item--active.bottom-nav__item--my .bottom-nav__my-tr
   left: auto;
   min-width: 148px;
   padding: 6px;
-  background: var(--color-card, var(--chat-bg-highlight));
-  border: 1px solid var(--color-border, var(--chat-border));
-  border-radius: var(--radius-lg, 14px);
-  box-shadow: var(--color-card-hover-shadow, 0 8px 28px rgba(71, 85, 105, 0.12));
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
 }
 
 .bottom-nav__drop-link {
   display: block;
   padding: 10px 12px;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   text-align: left;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  color: var(--chat-text);
-  transition: background 0.12s ease;
+  color: var(--color-text);
+  transition: background 0.15s ease, color 0.15s ease;
 
   &:hover {
     background: var(--color-hover);
-    color: var(--color-text);
   }
 
   &.router-link-active {
-    color: var(--accent, var(--chat-accent));
+    color: var(--accent);
     background: var(--accent-soft);
+    font-weight: 600;
   }
-}
-
-body.dark-mode .bottom-nav__drop-link:hover {
-  background: var(--color-hover);
-}
-
-body.dark-mode .bottom-nav__drop-link.router-link-active {
-  color: var(--accent);
-  background: var(--accent-soft);
 }
 
 .bottom-nav-drop-enter-active,
@@ -501,16 +414,5 @@ body.dark-mode .bottom-nav__drop-link.router-link-active {
 .bottom-nav-drop-leave-to {
   opacity: 0;
   transform: translateY(6px);
-}
-
-@media screen and (min-width: 768px) {
-  .bottom-nav {
-    position: relative;
-    padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .bottom-nav__inner {
-    max-width: 640px;
-  }
 }
 </style>

@@ -191,8 +191,8 @@ function onProfileKeydown(event: KeyboardEvent) {
     }
 
     &:focus-visible {
-      box-shadow: 0 0 0 2px var(--chat-accent-soft, rgba(44, 61, 86, 0.2));
-      border-radius: 8px;
+      box-shadow: 0 0 0 2px var(--accent-soft);
+      border-radius: var(--radius-md);
     }
   }
 
@@ -221,7 +221,9 @@ function onProfileKeydown(event: KeyboardEvent) {
       height: 100%;
       border-radius: 50%;
       object-fit: cover;
-      background: #fff;
+      /* 占位底与发丝描边走 token，亮暗自适应 */
+      background: var(--color-user-avatar-bg);
+      box-shadow: 0 0 0 1px var(--color-border);
       filter: none;
     }
 
@@ -249,7 +251,7 @@ function onProfileKeydown(event: KeyboardEvent) {
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--chat-text-secondary, #64748b);
+  color: var(--color-text-secondary);
   padding-left: 0;
   box-sizing: border-box;
 }

@@ -76,87 +76,83 @@ function goBack() {
   <!-- PWA模式下的常驻侧边栏菜单 -->
   <div class="pwa-sidebar" :class="{ collapsed: !isMenuOpen }">
     <div class="sidebar-header" />
-    <div class="sidebar-links">
+    <nav class="sidebar-links" aria-label="PWA 导航">
       <router-link to="/" :class="{ 'router-link-active': router.currentRoute.value.name === 'Home' }" active-class="">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=59809&format=png&color=000000);" />
+        <span class="icon"><Icon icon="tabler:home" width="22" height="22" aria-hidden="true" /></span>
         <span>首页</span>
       </router-link>
       <router-link to="/post">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=89802&format=png&color=000000); background-size: 90% 90%;" />
+        <span class="icon"><Icon icon="tabler:pencil-plus" width="22" height="22" aria-hidden="true" /></span>
         <span>发帖</span>
       </router-link>
       <router-link to="/partitions">
-        <div class="icon" style="background-image: url(https://sse-market-source-1320172928.cos.ap-guangzhou.myqcloud.com/src/images/uploads/1729566876258317319_icons8-top-wide-sidebar-followed-by-partition-at-bottom-24.png); background-size: 80% 80%;" />
+        <span class="icon"><Icon icon="tabler:layout-grid" width="22" height="22" aria-hidden="true" /></span>
         <span>分区</span>
       </router-link>
       <router-link to="/course">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=85872&format=png&color=000000); background-size: 95% 95%;" />
+        <span class="icon"><Icon icon="tabler:book" width="22" height="22" aria-hidden="true" /></span>
         <span>课程专区</span>
       </router-link>
       <router-link to="/feedback">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=85500&format=png&color=000000);" />
+        <span class="icon"><Icon icon="tabler:flag" width="22" height="22" aria-hidden="true" /></span>
         <span>反馈</span>
       </router-link>
       <router-link to="/shop">
-        <div class="icon" style="background-image: url(https://img.icons8.com/ios-filled/100/shopping-bag.png);" />
+        <span class="icon"><Icon icon="tabler:shopping-bag" width="22" height="22" aria-hidden="true" /></span>
         <span>闲置</span>
       </router-link>
       <router-link to="/music">
-        <div class="icon" style="background-image: url(https://img.icons8.com/ios-filled/100/music.png);" />
+        <span class="icon"><Icon icon="tabler:music" width="22" height="22" aria-hidden="true" /></span>
         <span>音乐</span>
       </router-link>
       <router-link to="/rating">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=60985&format=png&color=000000);" />
+        <span class="icon"><Icon icon="tabler:star" width="22" height="22" aria-hidden="true" /></span>
         <span>打分</span>
       </router-link>
       <router-link to="/smart-xiaoqiu">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=59695&format=png&color=000000); background-size: 90% 90%;" />
+        <span class="icon"><Icon icon="tabler:sparkles" width="22" height="22" aria-hidden="true" /></span>
         <span>小秋</span>
       </router-link>
       <div class="sidebar-divider" />
       <router-link to="/save">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=85185&format=png&color=000000);" />
+        <span class="icon"><Icon icon="tabler:bookmark" width="22" height="22" aria-hidden="true" /></span>
         <span>收藏</span>
       </router-link>
       <router-link to="/history">
-        <div class="icon" style="background-image: url(https://img.icons8.com/?size=100&id=83976&format=png&color=000000); background-size: 90% 90%;" />
+        <span class="icon"><Icon icon="tabler:history" width="22" height="22" aria-hidden="true" /></span>
         <span>历史</span>
       </router-link>
       <router-link to="/messages">
-        <div class="icon-wrapper">
-          <Icon icon="tabler:messages" class="sidebar-messages-icon" width="22" height="22" aria-hidden="true" />
+        <span class="icon-wrapper">
+          <Icon icon="tabler:message" class="sidebar-messages-icon" width="22" height="22" aria-hidden="true" />
           <div v-if="unreadNoticeNum + unreadChatNum > 0" class="notice-num">
             {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
           </div>
-        </div>
+        </span>
         <span>消息</span>
       </router-link>
       <div class="sidebar-bottom">
         <router-link to="/resume" class="sidebar-link-resume">
-          <Icon icon="tabler:file-cv" class="sidebar-resume-icon" width="22" height="22" aria-hidden="true" />
+          <span class="icon"><Icon icon="tabler:file-cv" class="sidebar-resume-icon" width="22" height="22" aria-hidden="true" /></span>
           <span>简历专区</span>
         </router-link>
         <router-link to="/options">
-          <div class="user-avatar-icon">
+          <span class="icon user-avatar-icon">
             <img :src="headerAvatarSrc" alt="avatar" @error="onHeaderAvatarError">
-          </div>
+          </span>
           <span>{{ userInfo.name }}</span>
         </router-link>
       </div>
-    </div>
+    </nav>
   </div>
 
   <!-- PWA模式下的搜索Header -->
   <div class="site-header pwa-header" :class="{ 'menu-collapsed': !isMenuOpen }">
-    <button type="button" class="menu-button" @click="toggleMenu">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M3 12H21M3 6H21M3 18H21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-      </svg>
+    <button type="button" class="menu-button" aria-label="收起/展开菜单" @click="toggleMenu">
+      <Icon icon="tabler:menu-2" width="22" height="22" aria-hidden="true" />
     </button>
-    <button type="button" class="back-button" :disabled="!canGoBack" @click="goBack">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+    <button type="button" class="back-button" :disabled="!canGoBack" aria-label="返回" @click="goBack">
+      <Icon icon="tabler:arrow-left" width="22" height="22" aria-hidden="true" />
     </button>
     <div class="search-container">
       <form class="search" @submit.prevent="search">
@@ -180,17 +176,10 @@ function goBack() {
               {{ searchPlaceholder }}
             </span>
           </Transition>
+          <button type="submit" class="search-submit" aria-label="搜索">
+            <Icon icon="tabler:search" width="19" height="19" aria-hidden="true" />
+          </button>
         </label>
-        <button type="submit">
-          <div
-            class="icon"
-            style="
-								background-image: url(https://img.icons8.com/?size=100&id=131&format=png&color=000000);
-								background-size: 75% 75%;
-								background-position: 0px 0px;
-							"
-          />
-        </button>
       </form>
     </div>
     <ModeButton class="pwa-mode-toggle" />
@@ -198,51 +187,177 @@ function goBack() {
 </template>
 
 <style lang="scss" scoped>
-/* PWA模式样式 */
+/* ===== PWA 侧栏：与常规 PC 侧栏同语言（卡片底 + 胶囊导航项） ===== */
 .pwa-sidebar {
   position: fixed;
   top: var(--pc-header-total, calc(2.75rem + 3em));
   left: 0;
   width: 280px;
   height: calc(100vh - var(--pc-header-total, calc(2.75rem + 3em)));
-  background: #ffffffa0;
-  backdrop-filter: blur(10px);
-  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.2);
-  z-index: 1998;
-  overflow-y: auto;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  background: var(--color-card);
+  border-right: 1px solid var(--color-border);
+  z-index: 1998;
+  overflow-y: auto;
+  overflow-x: hidden;
   transition: transform 0.3s ease;
-}
-
-@supports not (
-  (
-    backdrop-filter: blur(1px),
-  )
-) {
-  .pwa-sidebar,
-  .site-header.pwa-header {
-    background: var(--color-card, #fff);
-  }
 }
 
 .pwa-sidebar.collapsed {
   transform: translateX(-100%);
 }
 
+/* 顶部留白（保留原占位结构） */
+.sidebar-header {
+  flex-shrink: 0;
+  padding: 10px 0 2px;
+}
+
+.sidebar-links {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px 12px;
+  position: relative;
+}
+
+/* 胶囊导航项：hover 浅灰底，激活 --accent-soft + --accent */
+.sidebar-links a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: var(--radius-full);
+  text-decoration: none;
+  color: var(--color-text);
+  font-size: 14px;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+  }
+
+  &.router-link-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+
+    .icon {
+      color: var(--accent);
+    }
+  }
+
+  span:last-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.sidebar-links a .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  transition: color 0.15s ease;
+}
+
+.sidebar-messages-icon {
+  color: inherit;
+}
+
+.sidebar-resume-icon {
+  color: inherit;
+}
+
+.sidebar-links a .icon-wrapper {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  transition: color 0.15s ease;
+}
+
+.sidebar-links a.router-link-active .icon-wrapper {
+  color: var(--accent);
+}
+
+/* 用户头像项 */
+.sidebar-links a .user-avatar-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: var(--color-user-avatar-bg);
+  }
+}
+
+.sidebar-divider {
+  flex-shrink: 0;
+  height: 1px;
+  background: var(--color-border);
+  margin: 6px 14px;
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+}
+
+/* 未读徽标：点缀红 pill */
+.notice-num {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--color-unread-bg);
+  color: var(--color-unread-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--color-card);
+}
+
+/* ===== PWA 顶栏：菜单/返回 + 居中胶囊搜索 + 深色模式 ===== */
 .site-header.pwa-header {
   display: flex;
-  background: #ffffffa0;
-  backdrop-filter: blur(10px);
+  align-items: center;
+  gap: 6px;
   min-height: var(--layout-nav-h, 2.125rem);
   height: var(--layout-nav-h, 2.125rem);
-  color: #444;
-  align-items: center;
-  padding: 0 0.65em;
-  box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.2);
+  box-sizing: border-box;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--color-text);
   width: 100%;
   justify-content: flex-start;
-  gap: 0.5em;
   position: relative;
   z-index: 1999;
 }
@@ -251,6 +366,7 @@ function goBack() {
   display: flex;
   align-items: center;
   flex: 1;
+  min-width: 0;
   margin-left: 280px;
   transition: margin-left 0.3s ease;
   justify-content: center;
@@ -261,47 +377,41 @@ function goBack() {
 }
 
 .site-header.pwa-header .pwa-mode-toggle {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding: 0 0.25em;
-  color: #444;
-}
-
-.menu-button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0.5em;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-  color: #444;
   flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+
+  &:hover {
+    background: var(--color-hover);
+  }
 }
 
-.menu-button:hover {
-  background: rgba(0, 0, 0, 0.1);
-}
-
+/* 圆形图标按钮（菜单 / 返回） */
+.menu-button,
 .back-button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0.5em;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-  color: #444;
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
   flex-shrink: 0;
-}
+  transition: background 0.15s ease, color 0.15s ease;
 
-.back-button:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.1);
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 
 .back-button:disabled {
@@ -309,91 +419,120 @@ function goBack() {
   cursor: not-allowed;
 }
 
-.site-header.pwa-header .search-container .search {
+/* 胶囊搜索框（与常规 PC 顶栏同款） */
+.site-header.pwa-header .search {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 1;
-  gap: 0.45em;
-  margin: 0 1em;
-  text-align: center;
-  max-width: 48em;
+  min-width: 0;
+  max-width: 560px;
 }
 
 .site-header.pwa-header .search .search-input-wrap {
-  --search-toggle-w: 4.6em;
+  --search-toggle-w: 4.2em;
   flex: 1;
   min-width: 0;
   width: 100%;
-  max-width: 48em;
-  height: 1.86em;
   position: relative;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 6px 0 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+
+  &:focus-within {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
 }
 
-.site-header.pwa-header .search .search-input,
-.site-header.pwa-header .search input {
+.site-header.pwa-header .search .search-input {
   width: 100%;
   height: 100%;
-  padding: 0 calc(var(--search-toggle-w) + 0.35em) 0 0.5em;
-  font-size: 12px;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  line-height: 0.8;
-  vertical-align: middle;
   box-sizing: border-box;
+  padding: 0 calc(var(--search-toggle-w) + 38px) 0 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
 }
 
 .site-header.pwa-header .search .search-mode-toggle--in-field {
   position: absolute;
-  right: 2px;
+  right: 40px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
-  height: calc(100% - 4px);
+  height: 26px;
   width: var(--search-toggle-w);
   margin: 0;
-  padding: 0 2px;
+  padding: 0 6px;
   border: none;
-  border-left: 1px solid #d7d7d7;
-  border-radius: 0 4px 4px 0;
-  background: #f3f3f3;
-  color: #555;
-  font-size: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-hover);
+  color: var(--color-text-secondary);
+  font-size: 11px;
   line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--color-active);
+  }
 }
 
 .site-header.pwa-header .search .rolling-placeholder {
   position: absolute;
-  left: 0.5em;
-  right: calc(var(--search-toggle-w) + 0.4em);
+  left: 14px;
+  right: calc(var(--search-toggle-w) + 44px);
   top: 0;
   bottom: 0;
   display: flex;
   align-items: center;
   overflow: hidden;
-  color: #777;
-  font-size: 12px;
+  color: var(--color-text-muted);
+  font-size: 14px;
   line-height: 1;
   white-space: nowrap;
   text-overflow: ellipsis;
   pointer-events: none;
 }
 
-.site-header.pwa-header .search button[type='submit'] {
-  flex-shrink: 0;
-  background: unset;
+.site-header.pwa-header .search .search-submit {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 1.86em;
-  width: 1.86em;
-  padding: 0;
+  width: 30px;
+  height: 30px;
   margin: 0;
-  vertical-align: middle;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 
+/* 热词滚动动画 */
 .hot-query-roll-enter-active,
 .hot-query-roll-leave-active {
   transition:
@@ -409,221 +548,5 @@ function goBack() {
 .hot-query-roll-leave-to {
   opacity: 0;
   transform: translateY(-55%);
-}
-
-.site-header.pwa-header .search .search-mode-toggle--in-field:hover {
-  background: #ebebeb;
-}
-
-.sidebar-header {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 1em;
-}
-
-.sidebar-header h3 {
-  margin: 0;
-  font-size: 1.2em;
-  color: #444;
-}
-
-.sidebar-links {
-  flex: 1;
-  padding: 0.5em 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-}
-
-.sidebar-bottom {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-}
-
-.sidebar-messages-icon {
-  flex-shrink: 0;
-  color: #2563eb;
-}
-
-body.dark-mode .sidebar-messages-icon {
-  color: #60a5fa;
-}
-
-.sidebar-resume-icon {
-  flex-shrink: 0;
-  color: #0d9488;
-}
-
-body.dark-mode .sidebar-resume-icon {
-  color: #2dd4bf;
-}
-
-.sidebar-links a {
-  display: flex;
-  align-items: center;
-  padding: 0.75em 1.5em;
-  text-decoration: none;
-  color: #444;
-  transition: background-color 0.2s;
-  position: relative;
-  gap: 0.75em;
-}
-
-.sidebar-links a:hover {
-  background: rgba(0, 0, 0, 0.1);
-}
-
-.sidebar-links a.router-link-active:not([active-class='']) {
-  background: rgba(0, 0, 0, 0.1);
-}
-
-.sidebar-links a .icon-wrapper {
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sidebar-links a .icon {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-}
-
-.sidebar-links a .user-avatar-icon {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sidebar-links a .user-avatar-icon img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.sidebar-links a span {
-  flex: 1;
-}
-
-.sidebar-divider {
-  height: 1px;
-  background: rgba(0, 0, 0, 0.1);
-  margin: 0.5em 1.5em;
-}
-
-.notice-num {
-  position: absolute;
-  top: -4px;
-  right: -3px;
-  border-radius: 9px;
-  background: #ff5050;
-  color: #eee;
-  height: 1rem;
-  text-align: center;
-  line-height: 1;
-  font-size: 11px;
-  padding: 2px 4px;
-  z-index: 10;
-  min-width: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon {
-  width: 20px;
-  height: 20px;
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-size: contain;
-  background-position: 0px 3px;
-  display: inline-block;
-}
-
-/* 暗色模式 */
-.dark-mode .pwa-sidebar {
-  background: #000000a0;
-  color: #ddd;
-}
-
-.dark-mode .site-header.pwa-header {
-  background: #000000a0;
-  color: #ddd;
-}
-
-.dark-mode .menu-button {
-  color: #ddd;
-}
-
-.dark-mode .menu-button:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.dark-mode .back-button {
-  color: #ddd;
-}
-
-.dark-mode .back-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.dark-mode .site-header.pwa-header .search input {
-  background: #88888880;
-  border: 1px solid #ccc;
-  color: #ccc;
-}
-
-.dark-mode .site-header.pwa-header .search .rolling-placeholder {
-  color: #aaa;
-}
-
-.dark-mode .site-header.pwa-header .search input::placeholder {
-  color: #aaa;
-}
-
-.dark-mode .site-header.pwa-header .search .search-mode-toggle--in-field {
-  background: #ffffff18;
-  border-left-color: #666;
-  color: #ddd;
-}
-
-.dark-mode .sidebar-header {
-  border-bottom-color: rgba(255, 255, 255, 0.1);
-}
-
-.dark-mode .sidebar-header h3 {
-  color: #ddd;
-}
-
-.dark-mode .sidebar-links a {
-  color: #ddd;
-}
-
-.dark-mode .sidebar-links a:hover,
-.dark-mode .sidebar-links a.router-link-active {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.dark-mode .sidebar-divider {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-body.dark-mode .icon {
-  filter: invert(1);
 }
 </style>
