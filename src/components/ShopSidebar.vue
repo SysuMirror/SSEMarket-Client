@@ -38,47 +38,56 @@ function isActive(link: (typeof links)[0]) {
 </template>
 
 <style scoped lang="scss">
+/* 商城侧栏：通用内容卡（白底 + 1px 边框 + 大圆角，不加阴影） */
 .shop-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px 10px;
+  gap: 2px;
+  padding: 12px 8px;
   width: 100%;
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 10px;
-  background: var(--hp-card, var(--chat-bg-elevated));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
 }
 
 .shop-sidebar__title {
-  margin: 0 0 6px 4px;
+  margin: 0 6px 8px;
   font-size: 12px;
   font-weight: 800;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text-muted);
   letter-spacing: 0.04em;
 }
 
+/* 导航项：胶囊，选中态主色浅底（与全局侧栏规范一致） */
 .shop-sidebar__item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 10px;
+  padding: 9px 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: transparent;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--color-text-secondary);
   cursor: pointer;
   text-align: left;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
-  &--on {
-    background: var(--chat-accent-soft, #fff5eb);
-    color: var(--chat-accent);
+  &--on,
+  &--on:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
   }
 
   &:hover:not(&--on) {
-    background: var(--chat-bg-muted, #f4f5f7);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 }
 </style>

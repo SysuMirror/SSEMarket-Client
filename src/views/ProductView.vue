@@ -132,17 +132,21 @@ watch(() => route.params.ProductID, loadDetail)
     </header>
 
     <div v-if="loading" class="shop-detail__loading">
-      加载中…
+      <Icon icon="tabler:loader-2" width="20" height="20" class="shop-detail__spin" aria-hidden="true" />
+      <span>加载中…</span>
     </div>
 
     <template v-else-if="product">
       <article class="shop-detail__card">
         <div v-if="hasImages" class="shop-detail__gallery">
-          <img
-            :src="product.Photos[imageIndex]"
-            :alt="product.Name"
-            class="shop-detail__main-img"
-          >
+          <div class="shop-detail__main-wrap">
+            <img
+              :src="product.Photos[imageIndex]"
+              :alt="product.Name"
+              class="shop-detail__main-img"
+            >
+            <span v-if="product.ISSold" class="shop-detail__sold-tag">已售出</span>
+          </div>
           <div v-if="product.Photos.length > 1" class="shop-detail__thumbs">
             <button
               v-for="(url, i) in product.Photos"
@@ -157,16 +161,14 @@ watch(() => route.params.ProductID, loadDetail)
           </div>
         </div>
         <div v-else class="shop-detail__no-img">
-          <Icon icon="tabler:photo-off" width="32" height="32" />
+          <Icon icon="tabler:photo-off" width="36" height="36" aria-hidden="true" />
         </div>
-
-        <span v-if="product.ISSold" class="shop-detail__sold-tag">已售出</span>
 
         <h1 class="shop-detail__title">
           {{ product.Name }}
         </h1>
         <p class="shop-detail__price">
-          ¥{{ product.Price }}
+          <span class="shop-detail__price-cur">¥</span>{{ product.Price }}
         </p>
         <p class="shop-detail__meta">
           <span>{{ sellerLabel }}</span>
@@ -215,16 +217,19 @@ watch(() => route.params.ProductID, loadDetail)
 </template>
 
 <style scoped lang="scss">
+/* 商品详情：720px 内容列 + 通用内容卡 */
 .shop-detail {
   max-width: 720px;
   margin: 0 auto;
   padding: 4px 0 12px;
+  color: var(--color-text);
 }
 
+/* 顶部导航：返回圆钮 + 页面标题 */
 .shop-detail__nav {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-bottom: 8px;
 }
 
@@ -232,45 +237,90 @@ watch(() => route.params.ProductID, loadDetail)
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 8px;
-  background: var(--hp-card, #fff);
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
   cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 
 .shop-detail__nav-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text);
 }
 
 .shop-detail__loading {
-  padding: 32px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 160px;
   font-size: 13px;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text-muted);
 }
 
+.shop-detail__spin {
+  animation: shop-detail-spin 0.8s linear infinite;
+}
+
+@keyframes shop-detail-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 详情内容卡：白底 + 1px 边框 + 大圆角 */
 .shop-detail__card {
-  position: relative;
-  padding: 12px;
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 10px;
-  background: var(--hp-card, #fff);
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
 }
 
 .shop-detail__gallery {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+.shop-detail__main-wrap {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  /* 隔离子元素 transform，修复 Safari 圆角裁剪失效 */
+  transform: translateZ(0);
 }
 
 .shop-detail__main-img {
+  display: block;
   width: 100%;
-  max-height: 360px;
+  max-height: 400px;
   object-fit: contain;
-  border-radius: 8px;
-  background: var(--chat-bg-muted, #f4f5f7);
+  background: var(--color-skeleton);
+}
+
+/* 已售出角标：点缀红胶囊浮于主图 */
+.shop-detail__sold-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-like);
+  background: var(--color-like-soft);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-radius: var(--radius-full);
 }
 
 .shop-detail__thumbs {
@@ -278,25 +328,33 @@ watch(() => route.params.ProductID, loadDetail)
   gap: 6px;
   margin-top: 8px;
   overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .shop-detail__thumb {
   flex: 0 0 52px;
   height: 52px;
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 6px;
+  border: none;
+  border-radius: var(--radius-sm);
   overflow: hidden;
-  cursor: pointer;
+  background: var(--color-skeleton);
+  box-shadow: 0 0 0 1.5px transparent;
+  transition: box-shadow 0.15s ease;
 
   &--on {
-    border-color: var(--chat-accent);
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
   }
 }
 
@@ -304,36 +362,35 @@ watch(() => route.params.ProductID, loadDetail)
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 160px;
-  margin-bottom: 10px;
-  border-radius: 8px;
-  background: var(--chat-bg-muted, #f4f5f7);
-  color: var(--hp-muted, var(--chat-text-secondary));
+  height: 180px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-skeleton);
+  color: var(--color-text-muted);
 }
 
-.shop-detail__sold-tag {
-  display: inline-block;
-  margin-bottom: 6px;
-  padding: 3px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #fff;
-  background: #c62828;
-  border-radius: 4px;
-}
-
+/* 信息区文字层级 */
 .shop-detail__title {
   margin: 0 0 6px;
   font-size: 18px;
-  font-weight: 800;
-  line-height: 1.35;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
 .shop-detail__price {
   margin: 0 0 8px;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
-  color: var(--chat-accent);
+  color: var(--shop-price);
+  line-height: 1.2;
+}
+
+.shop-detail__price-cur {
+  font-size: 15px;
+  font-weight: 700;
+  margin-right: 1px;
 }
 
 .shop-detail__meta {
@@ -342,56 +399,65 @@ watch(() => route.params.ProductID, loadDetail)
   gap: 8px;
   margin: 0 0 10px;
   font-size: 12px;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text-secondary);
 }
 
 .shop-detail__desc {
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
+  color: var(--color-text);
   white-space: pre-wrap;
   word-break: break-word;
 }
 
+/* 底部操作：胶囊按钮，主操作主色、危险操作红 */
 .shop-detail__actions {
   display: flex;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: 8px;
   margin-top: 10px;
 }
 
 .shop-detail__btn {
   flex: 1 1 0;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 10px 12px;
   white-space: nowrap;
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 8px;
-  background: var(--hp-card, #fff);
-  font-size: 13px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  font-size: 14px;
   font-weight: 600;
-  cursor: pointer;
+  transition: background 0.15s ease;
 
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 
   &--primary {
-    border-color: var(--chat-accent);
-    background: var(--chat-accent);
-    color: var(--chat-unread-text, #fff);
+    background: var(--accent);
+    color: var(--color-button);
+
+    &:hover:not(:disabled) {
+      background: var(--accent-hover);
+      color: var(--color-button);
+    }
   }
 
   &--danger {
-    color: #c62828;
-    border-color: rgba(198, 40, 40, 0.35);
+    background: var(--color-error-soft);
+    color: var(--color-error);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-error) 18%, transparent);
+      color: var(--color-error);
+    }
   }
 }
 
-.shop-detail--sold .shop-detail__card {
-  background: var(--chat-bg-muted, #f0f2f5);
-}
-
+/* 已售出态：图片去饱和、正文弱化 */
 .shop-detail--sold .shop-detail__main-img,
 .shop-detail--sold .shop-detail__thumb img {
   filter: grayscale(0.85) brightness(0.72);
@@ -400,15 +466,11 @@ watch(() => route.params.ProductID, loadDetail)
 .shop-detail--sold .shop-detail__title,
 .shop-detail--sold .shop-detail__desc,
 .shop-detail--sold .shop-detail__meta {
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text-secondary);
 }
 
 .shop-detail--sold .shop-detail__price {
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text-secondary);
   font-weight: 600;
-}
-
-body.dark-mode .shop-detail--sold .shop-detail__card {
-  background: rgba(255, 255, 255, 0.04);
 }
 </style>

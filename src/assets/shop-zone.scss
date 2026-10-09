@@ -1,25 +1,28 @@
-/* 商城专区 — 对齐打分专区变量 */
+/* 商城专区全局层 —— 全部取色消费 src/assets/mode.css 的 token
+   只调整视觉属性（圆角/底色/边框/间距/阴影），保留全部旧选择器与变量名，
+   旧类名继续生效；暗色模式靠 token 自动适配 */
 
 .shop-zone,
 .shop-page,
 .shop-detail-page,
 .shop-sale-page {
-  --shop-primary: var(--chat-accent);
-  --shop-primary-soft: var(--chat-accent-soft);
-  --shop-bg: var(--chat-bg-main);
-  --shop-card: var(--shop-card-bg, var(--chat-bg-elevated));
-  --shop-text: var(--chat-text);
-  --shop-muted: var(--shop-text-secondary, var(--chat-text-secondary));
-  --shop-border: var(--chat-border);
+  --shop-primary: var(--accent);
+  --shop-primary-soft: var(--accent-soft);
+  --shop-bg: var(--color-bg);
+  --shop-card: var(--shop-card-bg, var(--color-card));
+  --shop-text: var(--color-text);
+  --shop-muted: var(--shop-text-secondary, var(--color-text-secondary));
+  --shop-border: var(--color-border);
 }
 
-/* 轮播 */
+/* 轮播：轻卡片，圆角 12 */
 .shop-hero {
-  margin-bottom: 6px;
-  border-radius: 8px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--shop-border);
   background: var(--shop-card);
+  box-shadow: var(--color-card-shadow);
 }
 
 .shop-hero__track {
@@ -54,7 +57,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 14px 10px 6px;
+  padding: 18px 12px 8px;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
   color: #fff;
 }
@@ -82,52 +85,57 @@
   flex-wrap: nowrap;
   justify-content: center;
   gap: 5px;
-  padding: 5px 8px;
+  padding: 6px 8px;
 }
 
 .shop-hero__dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   border: none;
   padding: 0;
-  background: var(--shop-border);
-  cursor: pointer;
+  background: var(--color-border-strong);
+  transition: background 0.15s ease;
 }
 
 .shop-hero__dot--active {
   background: var(--shop-primary);
 }
 
-/* 商品卡片 */
+/* 商品卡：向信息流卡片看齐（封面圆角 12 + 标题两行 + 红色加粗价格 + 卖家行） */
 .shop-product-card {
+  position: relative;
   display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
+  flex-direction: column;
+  min-width: 0;
   padding: 8px;
   border: 1px solid var(--shop-border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--shop-card);
   text-decoration: none;
   color: inherit;
+  box-shadow: var(--color-card-shadow);
+  -webkit-tap-highlight-color: transparent;
   transition:
-    border-color 0.15s ease,
+    transform 0.15s ease,
     box-shadow 0.15s ease;
 }
 
 .shop-product-card:hover:not(.shop-product-card--sold) {
-  border-color: var(--chat-border-strong);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  transform: translateY(-1px);
+  box-shadow: var(--color-card-hover-shadow);
 }
 
 .shop-product-card__cover {
   position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   flex-shrink: 0;
-  width: 72px;
-  height: 72px;
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--shop-bg);
+  background: var(--shop-skeleton-bg, var(--color-skeleton));
+  /* 隔离子元素 transform，修复 Safari 圆角裁剪失效 */
+  transform: translateZ(0);
 }
 
 .shop-product-card__cover img {
@@ -135,19 +143,37 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.4s ease;
+}
+
+.shop-product-card:hover:not(.shop-product-card--sold) .shop-product-card__cover img {
+  transform: scale(1.04);
+}
+
+/* 无图占位：骨架底 + 弱化图标 */
+.shop-product-card__cover-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--shop-text-muted);
 }
 
 .shop-product-card__sold-badge {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 3px 0;
-  text-align: center;
-  font-size: 10px;
-  font-weight: 700;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
   color: #fff;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   letter-spacing: 0.04em;
 }
 
@@ -156,51 +182,84 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  gap: 4px;
+  padding: 8px 4px 2px;
 }
 
 .shop-product-card__name {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.4;
   color: var(--shop-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .shop-product-card__desc {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--shop-muted);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+/* 卖家行：小头像 + 灰字名字 */
+.shop-product-card__seller {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.shop-product-card__seller-avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-muted);
+}
+
+.shop-product-card__seller-name {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--shop-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shop-product-card__meta {
   display: flex;
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   margin-top: 2px;
 }
 
 .shop-product-card__price {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--shop-primary);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--shop-price);
   white-space: nowrap;
 }
 
-/* 已售出：整体压暗 */
+/* 已售出：整体压暗，不参与浮起 */
 .shop-product-card--sold {
-  background: var(--chat-bg-muted, #f0f2f5);
+  background: var(--shop-card);
   border-color: var(--shop-border);
+  opacity: 0.72;
 }
 
 .shop-product-card--sold .shop-product-card__cover img {
@@ -217,27 +276,21 @@
   font-weight: 600;
 }
 
-body.dark-mode .shop-product-card--sold {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
-  filter: grayscale(0.7) brightness(0.55);
-}
-
-/* 商城顶栏导航（移动端） */
+/* 商城顶栏导航（移动端）：毛玻璃胶囊条 */
 .shop-nav-tabs {
   display: flex;
   flex-wrap: nowrap;
   flex-shrink: 0;
   align-items: stretch;
   justify-content: space-around;
-  gap: 2px;
-  padding: 6px 4px;
+  gap: 4px;
+  padding: 5px 6px;
   border: 1px solid var(--shop-border);
-  border-radius: 10px;
-  background: var(--shop-card);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  border-radius: var(--radius-full);
+  background: var(--color-nav-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: var(--color-card-shadow);
 }
 
 .shop-nav-tabs__item {
@@ -250,7 +303,7 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   min-width: 0;
   padding: 6px 4px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--shop-muted);
   font-size: 11px;
@@ -258,12 +311,25 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   white-space: nowrap;
   cursor: pointer;
   font-family: inherit;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    color: var(--shop-text);
+    background: var(--color-hover);
+  }
 }
 
 .shop-nav-tabs__item--active {
   color: var(--shop-primary);
   background: var(--shop-primary-soft);
   font-weight: 600;
+
+  &:hover {
+    color: var(--shop-primary);
+    background: var(--shop-primary-soft);
+  }
 }
 
 /* 详情页（旧类名，部分页面仍可能引用） */
@@ -280,15 +346,19 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--shop-border);
-  border-radius: 8px;
-  background: var(--shop-card);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
   color: var(--shop-text);
   cursor: pointer;
+
+  &:hover {
+    background: var(--color-hover);
+  }
 }
 
 .shop-detail-page__gallery {
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--shop-border);
   background: var(--shop-card);
@@ -299,7 +369,7 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   max-height: 280px;
   object-fit: contain;
   display: block;
-  background: var(--shop-bg);
+  background: var(--shop-skeleton-bg, var(--color-skeleton));
 }
 
 .shop-detail-page__thumbs {
@@ -313,12 +383,16 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   flex: 0 0 auto;
   width: 56px;
   height: 56px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   border: 2px solid transparent;
   padding: 0;
   cursor: pointer;
   background: transparent;
+
+  &:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 
 .shop-detail-page__thumb--active {
@@ -333,22 +407,23 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
 
 .shop-detail-page__info {
   margin-top: 12px;
-  padding: 12px;
-  border-radius: 10px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--shop-border);
   background: var(--shop-card);
 }
 
 .shop-detail-page__price {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--shop-primary);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--shop-price);
 }
 
 .shop-detail-page__name {
   margin: 6px 0 0;
   font-size: 18px;
   font-weight: 600;
+  color: var(--shop-text);
 }
 
 .shop-detail-page__seller {
@@ -376,9 +451,9 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   flex: 1 1 auto;
   min-width: 100px;
   padding: 10px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--shop-border);
-  background: var(--shop-card);
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-tag-bg);
   color: var(--shop-text);
   font-size: 14px;
   font-weight: 600;
@@ -386,20 +461,36 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   font-family: inherit;
   text-transform: none;
   letter-spacing: 0;
+  transition: background 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
 }
 
 .shop-detail-page__btn--primary {
   background: var(--shop-primary);
-  border-color: var(--shop-primary);
-  color: var(--chat-unread-text, #fff);
+  border-color: transparent;
+  color: var(--color-button);
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+    color: var(--color-button);
+  }
 }
 
 .shop-detail-page__btn--danger {
-  border-color: rgba(220, 38, 38, 0.4);
-  color: #c50f1f;
+  background: var(--color-error-soft);
+  border-color: transparent;
+  color: var(--color-error);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-error) 18%, transparent);
+    color: var(--color-error);
+  }
 }
 
-/* 发布页 */
+/* 发布页（旧类名） */
 .shop-sale-page__head {
   display: flex;
   align-items: center;
@@ -408,17 +499,17 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
 }
 
 .shop-sale-page__card {
-  padding: 12px;
+  padding: 16px;
   border: 1px solid var(--shop-border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--shop-card);
 }
 
 .shop-sale-page__field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin-bottom: 14px;
 }
 
 .shop-sale-page__field span {
@@ -429,13 +520,22 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
 
 .shop-sale-page__field input,
 .shop-sale-page__field textarea {
-  padding: 8px 10px;
-  border: 1px solid var(--shop-border);
-  border-radius: 8px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-family: inherit;
-  background: var(--shop-bg);
+  background: var(--color-tag-bg);
   color: var(--shop-text);
+  outline: none;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:focus {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
 }
 
 .shop-sale-page__previews {
@@ -448,7 +548,7 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   position: relative;
   width: 72px;
   height: 72px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -465,7 +565,7 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   width: 20px;
   height: 20px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
   font-size: 12px;
@@ -475,12 +575,16 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
 .shop-sale-page__add-img {
   width: 72px;
   height: 72px;
-  border: 1px dashed var(--shop-border);
-  border-radius: 8px;
-  background: transparent;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--shop-skeleton-bg, var(--color-skeleton));
   color: var(--shop-muted);
   cursor: pointer;
   font-size: 24px;
+
+  &:hover {
+    background: var(--color-hover);
+  }
 }
 
 .shop-sale-page__toggle {
@@ -497,15 +601,21 @@ body.dark-mode .shop-product-card--sold .shop-product-card__cover img {
   margin-top: 12px;
   padding: 12px;
   border: none;
-  border-radius: 8px;
-  background: var(--shop-primary);
-  color: var(--chat-unread-text, #fff);
+  border-radius: var(--radius-full);
+  background: var(--color-to-post-bg);
+  color: var(--color-to-post);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   font-family: inherit;
   text-transform: none;
   letter-spacing: 0;
+  transition: opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
+  }
 }
 
 .shop-sale-page__submit:disabled {
