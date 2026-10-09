@@ -517,6 +517,15 @@ function onDraftUpdate(updated: TimelinePostDraft) {
             @scroll.passive="onChatScroll"
           >
             <div class="chat-inner">
+              <div v-if="!timeline.length && !isStreaming" class="chat-welcome">
+                <img class="chat-welcome__avatar" :src="xiaoQiuAvatarUrl" alt="" width="72" height="72">
+                <h2 class="chat-welcome__title">
+                  Hi，我是小秋
+                </h2>
+                <p class="chat-welcome__desc">
+                  论坛里的帖子、打分、闲置我都懂一点，选个话题开始聊吧
+                </p>
+              </div>
               <SmartXiaoQiuTimeline
                 :items="timeline"
                 :ratings="ratings"
@@ -1097,5 +1106,39 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   .jump-bottom {
     scroll-behavior: auto;
   }
+}
+
+/* 空会话欢迎屏（对齐主流 AI 对话产品的首屏问候） */
+.chat-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 9vh 16px 24px;
+  text-align: center;
+}
+
+.chat-welcome__avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  object-fit: cover;
+}
+
+.chat-welcome__title {
+  margin: 6px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.chat-welcome__desc {
+  margin: 0;
+  max-width: 320px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
 }
 </style>
