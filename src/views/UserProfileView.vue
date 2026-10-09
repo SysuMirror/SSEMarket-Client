@@ -8,6 +8,7 @@ import { getUserProfilePostNum, getUserProfilePosts } from '@/api/browse/getUser
 import { getInfoById, normalizeAllInfo } from '@/api/info/getInfo'
 import { showMsg } from '@/components/MessageBox'
 import PostList from '@/components/PostList.vue'
+import UserIdentityIcon from '@/components/UserIdentityIcon.vue'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
@@ -49,6 +50,18 @@ const levelLabel = computed(() => {
 })
 
 const isSelf = computed(() => userInfo.userID === user.value?.userID)
+
+/** 身份角标数据：AllInfo 不含 identity 字段，仅本人主页能从登录态取到 */
+const profileIdentity = computed(() => (isSelf.value ? userInfo.identity : ''))
+
+/** 元信息行的身份徽标文案（教师/组织），无身份数据时不展示 */
+const identityBadgeText = computed(() => {
+  if (profileIdentity.value === 'teacher')
+    return '教师'
+  if (profileIdentity.value === 'organization')
+    return '组织'
+  return ''
+})
 
 const expTarget = computed(() => {
   const s = user.value?.score ?? 0
@@ -165,73 +178,65 @@ function onAvatarError(e: Event) {
 
 <template>
   <div v-if="user" class="profile-page">
-    <!-- 资料卡：头像 + 昵称 + 等级 + 操作，信息行用极淡分割线分组 -->
-    <section class="profile-card">
-      <div class="profile-card__head">
-        <img
-          class="profile-card__avatar"
-          :src="avatarSrc"
-          :alt="user.name || '头像'"
-          loading="lazy"
-          @error="onAvatarError"
-        >
-        <div class="profile-card__id">
-          <h1 class="profile-card__name">
-            {{ user.name || '未命名用户' }}
-          </h1>
-          <div class="profile-card__badges">
-            <span class="profile-badge" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
-          </div>
+    <!-- 头部 hero：通栏白底无卡框。上排横排——80px 大头像（身份角标）+ 昵称/等级胶囊 + 简介，动作收在右侧 -->
+    <section class="profile-hero">
+      <div class="profile-hero__main">
+        <div class="profile-hero__avatar-box">
+          <img
+            class="profile-hero__avatar"
+            :src="avatarSrc"
+            :alt="user.name || '头像'"
+            loading="lazy"
+            @error="onAvatarError"
+          >
+          <UserIdentityIcon :identity="profileIdentity" />
         </div>
-        <button v-if="!isSelf" type="button" class="profile-card__chat" @click="navigateChat">
-          <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
-          <span>发私信</span>
-        </button>
+
+        <div class="profile-hero__info">
+          <div class="profile-hero__name-row">
+            <h1 class="profile-hero__name">
+              {{ user.name || '未命名用户' }}
+            </h1>
+            <span class="profile-hero__level" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
+          </div>
+          <p v-if="user.intro" class="profile-hero__intro">
+            {{ user.intro }}
+          </p>
+        </div>
+
+        <!-- 操作行：私信等动作胶囊化，收在 hero 右上，不与信息混排 -->
+        <div v-if="!isSelf" class="profile-hero__actions">
+          <button type="button" class="profile-hero__chat" @click="navigateChat">
+            <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
+            <span>发私信</span>
+          </button>
+        </div>
       </div>
 
-      <div class="profile-card__rows">
-        <div v-if="user.intro" class="profile-row">
-          <Icon icon="tabler:quote" class="profile-row__icon" width="18" height="18" aria-hidden="true" />
-          <div class="profile-row__body">
-            <p class="profile-row__label">
-              简介
-            </p>
-            <p class="profile-row__value">
-              {{ user.intro }}
-            </p>
-          </div>
-        </div>
-
-        <div class="profile-row">
-          <Icon icon="tabler:trophy" class="profile-row__icon" width="18" height="18" aria-hidden="true" />
-          <div class="profile-row__body">
-            <p class="profile-row__label">
-              经验值
-            </p>
-            <div class="profile-row__exp">
-              <span class="profile-row__value">{{ user.score ?? 0 }} / {{ expTarget }}</span>
-              <div class="profile-exp-bar">
-                <div class="profile-exp-bar__fill" :style="{ width: `${expPercent}%` }" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="profile-row">
-          <Icon icon="tabler:id-badge-2" class="profile-row__icon" width="18" height="18" aria-hidden="true" />
-          <div class="profile-row__body">
-            <p class="profile-row__label">
-              UID
-            </p>
-            <p class="profile-row__value">
-              {{ user.userID }}
-            </p>
-          </div>
-        </div>
+      <!-- 下沿弱化元信息行：UID · 经验进度（160px 小进度条）· 身份徽标 -->
+      <div class="profile-hero__meta">
+        <span class="profile-hero__meta-item">UID {{ user.userID }}</span>
+        <span class="profile-hero__meta-dot" aria-hidden="true">·</span>
+        <span class="profile-hero__exp">
+          <span class="profile-hero__meta-item">经验 {{ user.score ?? 0 }}/{{ expTarget }}</span>
+          <span
+            class="profile-hero__exp-bar"
+            role="progressbar"
+            :aria-valuenow="expPercent"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span class="profile-hero__exp-fill" :style="{ width: `${expPercent}%` }" />
+          </span>
+        </span>
+        <template v-if="identityBadgeText">
+          <span class="profile-hero__meta-dot" aria-hidden="true">·</span>
+          <span class="profile-hero__id-badge">{{ identityBadgeText }}</span>
+        </template>
       </div>
     </section>
 
-    <!-- 动态列表：标题 + 数量 chip，瀑布流交由 PostList 渲染 -->
+    <!-- 动态列表：标题 + 数量 chip，瀑布流/管理列表交由 PostList 渲染 -->
     <section v-if="showPostHistory" class="profile-posts">
       <header class="profile-posts__head">
         <h2 class="profile-posts__title">
@@ -273,76 +278,104 @@ function onAvatarError(e: Event) {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 8px 0 2rem;
+  padding: 0 0 2rem;
   box-sizing: border-box;
   min-height: 100%;
   color: var(--color-text);
   background: var(--color-bg);
 }
 
-/* —— 资料卡（通用内容卡：卡底 + 1px 边框 + 大圆角，无阴影） —— */
-.profile-card {
-  margin: 0 12px 16px;
+/* —— 头部 hero：通栏白底（无卡片边框/阴影），内容直接坐在色带上 —— */
+.profile-hero {
+  margin-bottom: 16px;
+  padding: 20px 16px 16px;
   background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
-.profile-card__head {
+.profile-hero__main {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
+  align-items: flex-start;
+  gap: 16px;
 }
 
-.profile-card__avatar {
+.profile-hero__avatar-box {
+  position: relative;
   flex-shrink: 0;
-  width: 64px;
-  height: 64px;
+  width: 80px;
+  height: 80px;
+}
+
+.profile-hero__avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
+  /* 占位底 + 发丝描边走 token，亮暗自适应 */
   background: var(--color-skeleton);
+  box-shadow: 0 0 0 1px var(--color-border);
 }
 
-.profile-card__id {
+.profile-hero__info {
   flex: 1;
   min-width: 0;
+  padding-top: 4px;
 }
 
-.profile-card__name {
+.profile-hero__name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.profile-hero__name {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
   color: var(--color-text);
-  line-height: 1.3;
   word-break: break-word;
 }
 
-.profile-card__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.profile-badge {
+/* 等级徽章：主色软底胶囊，缀在昵称后 */
+.profile-hero__level {
   display: inline-flex;
   align-items: center;
   padding: 2px 10px;
   border-radius: var(--radius-full);
-  font-size: 12px;
-  font-weight: 600;
   background: var(--accent-soft);
   color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
-/* 私信按钮：次要胶囊，图标 + 文案 */
-.profile-card__chat {
+.profile-hero__intro {
+  display: -webkit-box;
+  margin: 6px 0 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* —— hero 右侧操作：胶囊按钮，不与信息混排 —— */
+.profile-hero__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.profile-hero__chat {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  flex-shrink: 0;
   margin: 0;
   padding: 7px 14px;
   border: none;
@@ -353,6 +386,7 @@ function onAvatarError(e: Event) {
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     background 0.15s ease,
     color 0.15s ease;
@@ -368,68 +402,62 @@ function onAvatarError(e: Event) {
   }
 }
 
-/* —— 资料信息行 —— */
-.profile-card__rows {
-  border-top: 1px solid var(--color-hr);
-}
-
-.profile-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 16px;
-
-  & + .profile-row {
-    border-top: 1px solid var(--color-hr);
-  }
-}
-
-.profile-row__icon {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-  margin-top: 2px;
-}
-
-.profile-row__body {
-  min-width: 0;
-  flex: 1;
-}
-
-.profile-row__label {
-  margin: 0 0 2px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-  line-height: 1.4;
-}
-
-.profile-row__value {
-  margin: 0;
-  font-size: 14px;
-  color: var(--color-text);
-  line-height: 1.5;
-  word-break: break-word;
-  white-space: pre-wrap;
-}
-
-.profile-row__exp {
+/* —— 下沿弱化元信息行 —— */
+.profile-hero__meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 
-.profile-exp-bar {
-  flex: 1;
-  height: 5px;
+.profile-hero__meta-item {
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-hero__meta-dot {
+  opacity: 0.6;
+}
+
+/* 经验/等级进度：收成 160px 小进度条，窄屏允许收缩 */
+.profile-hero__exp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-hero__exp-bar {
+  display: inline-block;
+  flex: 0 1 160px;
+  min-width: 88px;
+  height: 4px;
   border-radius: var(--radius-full);
   background: var(--color-tag-bg);
   overflow: hidden;
 }
 
-.profile-exp-bar__fill {
+.profile-hero__exp-fill {
+  display: block;
   height: 100%;
   border-radius: var(--radius-full);
   background: var(--accent);
   transition: width 0.3s ease;
+}
+
+/* 身份徽标：中性 pill */
+.profile-hero__id-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-tag-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
 }
 
 /* —— 动态区 —— */
@@ -462,6 +490,7 @@ function onAvatarError(e: Event) {
 }
 
 .profile-feed {
+  /* 卡片占满栏宽（抵消通用卡容器的水平居中） */
   :deep(.mx-a) {
     margin-left: 0 !important;
     margin-right: 0 !important;
@@ -469,28 +498,59 @@ function onAvatarError(e: Event) {
     max-width: 100% !important;
   }
 
-  :deep(.my-2) {
-    margin-top: 6px !important;
-    margin-bottom: 6px !important;
+  /* 管理操作收敛：hover 才浮现的毛玻璃胶囊，钉在卡片右上（触屏常显） */
+  :deep(.post-card__dense-toolbar) {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 4;
+    margin-bottom: 0;
+    padding: 2px 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-nav-bg);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
   }
 
-  :deep(.my-2:first-child) {
-    margin-top: 0 !important;
+  :deep(.post-card--dense:hover .post-card__dense-toolbar),
+  :deep(.post-card--dense:focus-within .post-card__dense-toolbar) {
+    opacity: 1;
+    pointer-events: auto;
   }
 
-  :deep(.bottomDiv) {
-    padding: 12px 0 6px;
-    font-size: 13px;
-    color: var(--color-text-muted);
+  @media (hover: none) {
+    :deep(.post-card__dense-toolbar) {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  /* 统计排印收紧：与标题左对齐，取消通栏均匀拉伸与分割线 */
+  :deep(.basic-info__stats) {
+    justify-content: flex-start;
+    margin-top: 10px;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  :deep(.basic-info__stats-group) {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    gap: 16px;
   }
 }
 
+/* 空态：居中 tabler 图标 + 一句话 */
 .profile-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 2.5rem 1rem;
+  padding: 3rem 1rem;
   color: var(--color-text-muted);
 
   p {
@@ -527,17 +587,22 @@ function onAvatarError(e: Event) {
 }
 
 @media screen and (max-width: 480px) {
-  .profile-card__head {
-    padding: 14px;
+  .profile-hero {
+    padding: 16px 14px 14px;
   }
 
-  .profile-card__avatar {
-    width: 56px;
-    height: 56px;
+  .profile-hero__avatar-box {
+    width: 64px;
+    height: 64px;
   }
 
-  .profile-card__name {
-    font-size: 17px;
+  .profile-hero__name {
+    font-size: 20px;
+  }
+
+  .profile-hero__chat {
+    padding: 6px 11px;
+    font-size: 12px;
   }
 }
 </style>
