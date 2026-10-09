@@ -57,9 +57,9 @@ const sortField = ref<SortField>('time')
 const sortDesc = ref(true)
 
 const sortOptions: { field: SortField, label: string, icon: string }[] = [
-  { field: 'time', label: '时间', icon: 'tabler:clock' },
-  { field: 'like', label: '点赞', icon: 'tabler:heart' },
-  { field: 'comment', label: '回复', icon: 'tabler:message' },
+  { field: 'time', label: '最新', icon: 'tabler:clock' },
+  { field: 'like', label: '最热', icon: 'tabler:heart' },
+  { field: 'comment', label: '讨论', icon: 'tabler:message' },
 ]
 
 function toOrderBy(field: SortField, desc: boolean): HomeOrderBy {
@@ -153,7 +153,9 @@ watch(() => route.query.refresh, async (newRefresh) => {
 <template>
   <div class="home-page">
     <header class="home-page__toolbar" aria-label="主页与排序">
-      <h1 class="home-page__title">主页</h1>
+      <h1 class="home-page__title">
+        发现
+      </h1>
       <div class="home-page__sort" role="group" aria-label="帖子排序">
         <button
           v-for="opt in sortOptions"
@@ -190,7 +192,7 @@ watch(() => route.query.refresh, async (newRefresh) => {
 <style scoped lang="scss">
 .home-page {
   width: 100%;
-  max-width: 720px;
+  max-width: 1480px;
   margin: 0 auto;
   padding: 0;
   box-sizing: border-box;
@@ -202,45 +204,62 @@ watch(() => route.query.refresh, async (newRefresh) => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 2px 2px 10px;
   background: transparent;
 }
 
 .home-page__title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
   color: var(--color-text);
   flex-shrink: 0;
 }
 
+@media screen and (min-width: 769px) {
+  /* PC 端有侧栏「发现」入口，标题让位于频道 Tab */
+  .home-page__title {
+    display: none;
+  }
+}
+
+/* 频道式文字 Tab：选中态浅灰胶囊 */
 .home-page__sort {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
 }
 
 .home-page__sort-btn {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px 0;
-  font-size: 13px;
-  font-weight: 400;
+  gap: 3px;
+  margin: 0;
+  padding: 6px 15px;
+  font-size: 14px;
+  font-weight: 500;
   font-family: inherit;
   color: var(--color-text-secondary);
   background: transparent;
-  border: none;
+  border-radius: var(--radius-full);
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
     color: var(--color-text);
+    background: var(--color-hover);
   }
 
   &--active {
     color: var(--color-text);
-    font-weight: 600;
+    background: var(--color-tag-bg);
+    font-weight: 700;
+
+    &:hover {
+      background: var(--color-tag-bg);
+    }
   }
 }
 
