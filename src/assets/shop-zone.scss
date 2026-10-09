@@ -15,12 +15,12 @@
   --shop-border: var(--color-border);
 }
 
-/* 轮播：轻卡片，圆角 12 */
+/* 轮播：轻卡片，弹层级圆角 16，静置近无影 */
 .shop-hero {
+  position: relative;
   margin-bottom: 8px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  border: 1px solid var(--shop-border);
   background: var(--shop-card);
   box-shadow: var(--color-card-shadow);
 }
@@ -28,8 +28,7 @@
 .shop-hero__track {
   position: relative;
   width: 100%;
-  aspect-ratio: 2.4 / 1;
-  max-height: 148px;
+  height: 200px;
 }
 
 .shop-hero__slide {
@@ -46,25 +45,78 @@
 }
 
 .shop-hero__img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+/* 图片就绪后淡入，盖住底下的品牌渐变占位 */
+.shop-hero__img--ready {
+  opacity: 1;
+}
+
+/* 品牌渐变占位：主色 → 主色混卡片底 135deg 渐变 + 左侧标语 + 右下水印
+   （装饰性品牌渐变，属于允许的非 token 取色例外） */
+.shop-hero__brand {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    var(--accent) 0%,
+    color-mix(in srgb, var(--accent) 42%, var(--color-card)) 100%
+  );
+}
+
+.shop-hero__brand-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--color-button);
+}
+
+.shop-hero__brand-sub {
+  margin: 7px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--color-button);
+  opacity: 0.85;
+}
+
+/* 右下弱化大图标水印：半透明白属于装饰例外 */
+.shop-hero__brand-mark {
+  position: absolute;
+  right: -16px;
+  bottom: -26px;
+  width: 132px;
+  height: 132px;
+  color: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
 }
 
 .shop-hero__caption {
   position: absolute;
+  z-index: 2;
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 18px 12px 8px;
+  padding: 22px 14px 10px;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
-  color: #fff;
+  color: var(--color-button);
 }
 
 .shop-hero__caption h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -83,11 +135,13 @@
 .shop-hero__dots {
   display: flex;
   flex-wrap: nowrap;
+  align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 6px 8px;
+  padding: 8px 8px 10px;
 }
 
+/* 指示点：激活项拉长为小胶囊（主色），其余小圆点 */
 .shop-hero__dot {
   width: 6px;
   height: 6px;
@@ -95,21 +149,39 @@
   border: none;
   padding: 0;
   background: var(--color-border-strong);
-  transition: background 0.15s ease;
+  transition:
+    width 0.2s ease,
+    background 0.15s ease;
 }
 
 .shop-hero__dot--active {
+  width: 18px;
   background: var(--shop-primary);
 }
 
-/* 商品卡：向信息流卡片看齐（封面圆角 12 + 标题两行 + 红色加粗价格 + 卖家行） */
+/* 小屏轮播压低高度，避免吃掉过多首屏 */
+@media screen and (max-width: 560px) {
+  .shop-hero__track {
+    height: 150px;
+  }
+
+  .shop-hero__brand {
+    padding: 0 20px;
+  }
+
+  .shop-hero__brand-title {
+    font-size: 21px;
+  }
+}
+
+/* 商品卡：向信息流卡片看齐（封面圆角 12 + 标题两行 + 红色加粗价格 + 卖家行）
+   轻卡片：无边框、静置近无影，hover 才浮起 */
 .shop-product-card {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   padding: 8px;
-  border: 1px solid var(--shop-border);
   border-radius: var(--radius-lg);
   background: var(--shop-card);
   text-decoration: none;
@@ -121,9 +193,16 @@
     box-shadow 0.15s ease;
 }
 
-.shop-product-card:hover:not(.shop-product-card--sold) {
-  transform: translateY(-1px);
-  box-shadow: var(--color-card-hover-shadow);
+/* 悬停浮起仅在支持 hover 的指针设备生效 */
+@media (hover: hover) {
+  .shop-product-card:hover:not(.shop-product-card--sold) {
+    transform: translateY(-2px);
+    box-shadow: var(--color-card-hover-shadow);
+  }
+
+  .shop-product-card:hover:not(.shop-product-card--sold) .shop-product-card__cover img {
+    transform: scale(1.03);
+  }
 }
 
 .shop-product-card__cover {
@@ -146,17 +225,14 @@
   transition: transform 0.4s ease;
 }
 
-.shop-product-card:hover:not(.shop-product-card--sold) .shop-product-card__cover img {
-  transform: scale(1.04);
-}
-
-/* 无图占位：骨架底 + 弱化图标 */
+/* 无图 / 破图占位：标签灰底 + 居中弱化图片图标 */
 .shop-product-card__cover-empty {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: var(--color-tag-bg);
   color: var(--shop-text-muted);
 }
 
@@ -170,7 +246,7 @@
   border-radius: var(--radius-full);
   font-size: 11px;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-button);
   background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -249,7 +325,7 @@
 }
 
 .shop-product-card__price {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
   color: var(--shop-price);
   white-space: nowrap;
@@ -567,7 +643,7 @@
   border: none;
   border-radius: var(--radius-full);
   background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  color: var(--color-button);
   font-size: 12px;
   cursor: pointer;
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Icon } from '@iconify/vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   SHOP_CAROUSEL_COVER_SUBTITLE,
@@ -55,6 +56,25 @@ function stopAutoplay() {
 watch(() => props.urls, buildSlides, { immediate: true, deep: true })
 watch(slides, startAutoplay)
 
+/* 图片加载兜底（纯视觉，不影响轮播数据与自动播放）：
+   未加载完成或加载失败时，以品牌渐变占位替代灰块 */
+const imgLoaded = ref<boolean[]>([])
+const imgFailed = ref<boolean[]>([])
+
+function markLoaded(i: number) {
+  imgLoaded.value[i] = true
+}
+
+function markFailed(i: number) {
+  imgFailed.value[i] = true
+}
+
+/* 轮播数据变化时重置加载状态 */
+watch(slides, () => {
+  imgLoaded.value = []
+  imgFailed.value = []
+})
+
 onMounted(startAutoplay)
 onBeforeUnmount(stopAutoplay)
 </script>
@@ -68,8 +88,30 @@ onBeforeUnmount(stopAutoplay)
         class="shop-hero__slide"
         :class="{ 'shop-hero__slide--active': i === index }"
       >
-        <img class="shop-hero__img" :src="slide.image" :alt="slide.title" loading="lazy">
-        <div class="shop-hero__caption">
+        <!-- 品牌渐变占位：图片未加载/加载失败时兜底，避免灰块裂图 -->
+        <div v-if="imgFailed[i] || !imgLoaded[i]" class="shop-hero__brand">
+          <div class="shop-hero__brand-text">
+            <h3 class="shop-hero__brand-title">
+              {{ slide.title }}
+            </h3>
+            <p v-if="slide.subtitle" class="shop-hero__brand-sub">
+              {{ slide.subtitle }}
+            </p>
+          </div>
+          <Icon class="shop-hero__brand-mark" icon="tabler:shopping-bag" aria-hidden="true" />
+        </div>
+        <img
+          v-if="!imgFailed[i]"
+          class="shop-hero__img"
+          :class="{ 'shop-hero__img--ready': imgLoaded[i] }"
+          :src="slide.image"
+          :alt="slide.title"
+          loading="lazy"
+          @load="markLoaded(i)"
+          @error="markFailed(i)"
+        >
+        <!-- 图上说明条：仅在图片成功加载后显示，避免与占位文案重复 -->
+        <div v-if="imgLoaded[i]" class="shop-hero__caption">
           <h3>{{ slide.title }}</h3>
           <p v-if="slide.subtitle">
             {{ slide.subtitle }}

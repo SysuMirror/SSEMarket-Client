@@ -38,28 +38,25 @@ function isActive(link: (typeof links)[0]) {
 </template>
 
 <style scoped lang="scss">
-/* 商城侧栏：通用内容卡（白底 + 1px 边框 + 大圆角，不加阴影） */
+/* 商城二级侧栏：与主侧栏同语言的贴边列表——通栏无卡片底/边框/阴影，
+   直接坐在页面底色上；条目为胶囊行，激活 = 标签灰底 + 700 字重 */
 .shop-sidebar {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 8px;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-card);
 }
 
 .shop-sidebar__title {
-  margin: 0 6px 8px;
+  margin: 0 12px 6px;
   font-size: 12px;
   font-weight: 800;
   color: var(--color-text-muted);
   letter-spacing: 0.04em;
 }
 
-/* 导航项：胶囊，选中态主色浅底（与全局侧栏规范一致） */
+/* 导航项：胶囊行（icon + 文字），激活浅灰底加粗，与频道 chips 同语言 */
 .shop-sidebar__item {
   display: flex;
   align-items: center;
@@ -80,9 +77,9 @@ function isActive(link: (typeof links)[0]) {
 
   &--on,
   &--on:hover {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
+    background: var(--color-tag-bg);
+    color: var(--color-text);
+    font-weight: 700;
   }
 
   &:hover:not(&--on) {

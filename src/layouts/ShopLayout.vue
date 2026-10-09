@@ -49,19 +49,22 @@ const showMobileNav = computed(() => !isPC.value && showShopChrome.value)
   box-sizing: border-box;
 }
 
+/* 二级侧栏：贴边通栏列表（样式在 ShopSidebar 内），宽 200 紧贴主侧栏 */
 .shop-layout__aside {
-  flex: 0 0 144px;
+  flex: 0 0 200px;
   position: sticky;
   top: 12px;
   align-self: flex-start;
   min-width: 0;
 }
 
+/* 主列：放宽到 1200 居中，商品网格随宽度自动填充列数；
+   详情/发布页自带 720 内容列，在该列内继续居中 */
 .shop-layout__main {
   flex: 1;
   min-width: 0;
   width: 100%;
-  max-width: 720px;
+  max-width: 1200px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;

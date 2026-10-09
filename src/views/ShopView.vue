@@ -64,6 +64,9 @@ const statsText = computed(() => {
   return `共 ${n} 件 · 在售 ${onsale}`
 })
 
+/* 仅用于空态展示：有搜索词但无结果时展示"没有找到相关商品" */
+const hasSearchText = computed(() => searchKeyword.value.trim() !== '')
+
 async function loadProducts() {
   loading.value = true
   try {
@@ -113,17 +116,16 @@ watch(() => route.path, () => {
       </div>
     </section>
 
-    <!-- 胶囊搜索框：标签灰底、聚焦描边 -->
+    <!-- 胶囊搜索框（对齐顶栏搜索）：标签灰底、聚焦主色描边，搜索钮并入胶囊右端 -->
     <div class="shop-page__search">
-      <Icon icon="tabler:search" width="16" height="16" class="shop-page__search-ico" aria-hidden="true" />
       <input
         v-model="searchKeyword"
         type="search"
         :placeholder="isMain ? '搜索商品名或描述' : '搜索我的商品'"
         @keydown.enter="loadProducts"
       >
-      <button type="button" class="shop-page__search-go" @click="loadProducts">
-        搜索
+      <button type="button" class="shop-page__search-go" aria-label="搜索" @click="loadProducts">
+        <Icon icon="tabler:search" width="18" height="18" aria-hidden="true" />
       </button>
     </div>
 
@@ -158,6 +160,12 @@ watch(() => route.path, () => {
     <div v-if="loading" class="shop-page__state">
       <Icon icon="tabler:loader-2" class="shop-page__spin" width="20" height="20" aria-hidden="true" />
       <span>加载中…</span>
+    </div>
+
+    <!-- 搜索无结果：居中弱化空态 -->
+    <div v-else-if="filteredProducts.length === 0 && hasSearchText" class="shop-page__state shop-page__state--search">
+      <Icon icon="tabler:search" width="36" height="36" aria-hidden="true" />
+      <p>没有找到相关商品</p>
     </div>
 
     <div v-else-if="filteredProducts.length === 0" class="shop-page__state shop-page__state--empty">
@@ -266,7 +274,7 @@ watch(() => route.path, () => {
   white-space: nowrap;
 }
 
-/* 胶囊搜索框（参照顶栏搜索）：灰底无边框，聚焦主色描边 */
+/* 胶囊搜索框（参照顶栏搜索）：灰底无边框，聚焦主色描边；搜索钮并入右端 */
 .shop-page__search {
   display: flex;
   flex-wrap: nowrap;
@@ -274,7 +282,7 @@ watch(() => route.path, () => {
   gap: 6px;
   height: 40px;
   margin-bottom: 10px;
-  padding: 0 5px 0 14px;
+  padding: 0 5px 0 16px;
   border-radius: var(--radius-full);
   background: var(--color-tag-bg);
   transition:
@@ -285,11 +293,6 @@ watch(() => route.path, () => {
     background: var(--color-card);
     box-shadow: 0 0 0 1.5px var(--accent);
   }
-}
-
-.shop-page__search-ico {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
 }
 
 .shop-page__search input {
@@ -314,20 +317,26 @@ watch(() => route.path, () => {
   }
 }
 
+/* 右端搜索钮：透明图标钮，hover 浅灰底（与顶栏搜索提交钮同语言） */
 .shop-page__search-go {
   flex-shrink: 0;
-  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--color-button);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
+  background: transparent;
+  color: var(--color-text-secondary);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 
-  &:hover:not(:disabled) {
-    background: var(--accent-hover);
-    color: var(--color-button);
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 }
 
@@ -388,6 +397,19 @@ watch(() => route.path, () => {
   font-size: 13px;
 }
 
+.shop-page__state--search {
+  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 36px 16px;
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-text-muted);
+  }
+}
+
 .shop-page__state--empty {
   flex-direction: column;
   flex-wrap: wrap;
@@ -432,11 +454,12 @@ watch(() => route.path, () => {
   }
 }
 
-/* 商品卡网格：移动双列，宽屏自动填充 */
+/* 商品卡网格：响应式自动填充（240 起），窄屏兜底 min(240px, 100%) 防溢出；
+   移动端保持双列 */
 .shop-page__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
 }
 
 @media screen and (max-width: 560px) {

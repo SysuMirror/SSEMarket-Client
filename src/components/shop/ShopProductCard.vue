@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ShopProduct } from '@/api/shop/types'
+import { ref } from 'vue'
 import { Icon } from '@iconify/vue'
 import { RouterLink } from 'vue-router'
 import { shopProductPath } from '@/utils/shopRoute'
@@ -7,6 +8,9 @@ import { shopProductPath } from '@/utils/shopRoute'
 defineProps<{
   product: ShopProduct
 }>()
+
+/* 封面破图兜底：加载失败时与无图一样显示弱化占位（纯视觉，不改数据） */
+const coverError = ref(false)
 </script>
 
 <template>
@@ -18,10 +22,11 @@ defineProps<{
   >
     <div class="shop-product-card__cover">
       <img
-        v-if="product.Photos?.[0]"
+        v-if="product.Photos?.[0] && !coverError"
         :src="product.Photos[0]"
         :alt="product.Name"
         loading="lazy"
+        @error="coverError = true"
       >
       <span v-else class="shop-product-card__cover-empty" aria-hidden="true">
         <Icon icon="tabler:photo" width="24" height="24" />
