@@ -14,6 +14,14 @@
   --layout-bottom-nav-h: calc(52px + env(safe-area-inset-bottom, 0px));
 }
 
+/* PC 端顶栏加高到 56px，容纳胶囊搜索框；移动端维持 44px */
+@media screen and (min-width: 769px) {
+  :root {
+    --layout-nav-h: 3.5rem;
+    --layout-header-h: calc(var(--layout-site-top-h) + var(--layout-nav-h));
+  }
+}
+
 html {
   width: 100%;
   /* 老系统回退链：不支持 dvh 的浏览器用 vh / 百分比 */
@@ -87,7 +95,7 @@ button,
   outline: none;
   background-color: var(--color-button-bg);
   color: var(--color-button);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-full, 9999px);
   font-size: 14px;
   font-weight: 500;
   transition:
@@ -159,7 +167,7 @@ button.btn-ghost:hover,
   .btn {
     padding: 10px 16px;
     font-size: 14px;
-    border-radius: var(--radius-md, 8px);
+    border-radius: var(--radius-full, 9999px);
   }
 
   .editorButton {
