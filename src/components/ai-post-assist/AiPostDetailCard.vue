@@ -173,6 +173,7 @@ async function handleFollowUp() {
 </template>
 
 <style scoped lang="scss">
+/* AI 卡片：与抽奖盒等附属组件统一 — 卡片底 + radius-lg + 极淡描边 */
 .ai-card {
   margin: 12px 0 16px;
   overflow: hidden;
@@ -180,8 +181,8 @@ async function handleFollowUp() {
   color: var(--color-text);
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md, 10px);
-  box-shadow: var(--color-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.04));
+  border-radius: var(--radius-lg);
+  box-shadow: none;
 }
 
 .ai-card__head {
@@ -204,12 +205,12 @@ async function handleFollowUp() {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   font-size: 11px;
   font-weight: 500;
   color: var(--color-text-secondary);
-  background: var(--accent-soft, rgba(44, 61, 86, 0.06));
-  border-radius: 999px;
+  background: var(--color-tag-bg);
+  border-radius: var(--radius-full);
 }
 
 /* 正文:markdown 渲染,与站内排版一致 */
@@ -266,7 +267,7 @@ async function handleFollowUp() {
   gap: 5px;
   min-width: 0;
   font-size: 13px;
-  color: var(--color-link, var(--accent));
+  color: var(--accent);
   text-decoration: none;
 
   &:hover { text-decoration: underline; text-underline-offset: 2px; }
@@ -287,8 +288,8 @@ async function handleFollowUp() {
 .ai-card__fu {
   padding: 6px 10px;
   margin-bottom: 8px;
-  background: var(--color-bg);
-  border-radius: var(--radius-sm, 6px);
+  background: var(--color-tag-bg);
+  border-radius: var(--radius-md);
 }
 
 .ai-card__fu-q,
@@ -315,24 +316,25 @@ async function handleFollowUp() {
 
 .ai-card__compose { margin-top: 8px; }
 
+/* 输入框：标签底无边框，聚焦主色描边 */
 .ai-card__input {
   box-sizing: border-box;
   width: 100%;
   min-height: 52px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   font-family: inherit;
   font-size: 13px;
   line-height: 1.5;
   color: var(--color-text);
   resize: vertical;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm, 6px);
+  background: var(--color-tag-bg);
+  border: none;
+  border-radius: var(--radius-md);
 
   &:focus {
     outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px var(--accent-soft, rgba(44, 61, 86, 0.1));
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
 }
 
@@ -345,22 +347,22 @@ async function handleFollowUp() {
 
 .ai-card__error {
   font-size: 12px;
-  color: #dc2626;
+  color: var(--color-error);
 }
 
 .ai-card__send {
-  padding: 5px 16px;
+  padding: 6px 18px;
   margin-left: auto;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-button);
   cursor: pointer;
   background: var(--accent);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 
-  &:hover:not(:disabled) { opacity: 0.9; }
+  &:hover:not(:disabled) { background: var(--accent-hover); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
@@ -368,17 +370,17 @@ async function handleFollowUp() {
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  padding: 5px 12px;
+  padding: 5px 13px;
   margin-top: 2px;
   font-family: inherit;
   font-size: 13px;
   color: var(--accent);
   cursor: pointer;
   background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
 
-  &:hover { background: var(--accent-soft, rgba(44, 61, 86, 0.06)); }
+  &:hover { background: var(--accent-soft); }
 }
 
 /* 底栏 */
@@ -390,8 +392,6 @@ async function handleFollowUp() {
   padding: 8px 14px 10px;
   margin-top: 6px;
 }
-
-/* 反馈按钮样式已随点赞/点踩移除(2026-09-08, 秋) */
 
 .ai-card__disclaimer {
   font-size: 11px;
@@ -409,9 +409,9 @@ async function handleFollowUp() {
   color: var(--accent);
   cursor: pointer;
   background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
 
-  &:hover { background: var(--accent-soft, rgba(44, 61, 86, 0.06)); }
+  &:hover { background: var(--accent-soft); }
 }
 </style>

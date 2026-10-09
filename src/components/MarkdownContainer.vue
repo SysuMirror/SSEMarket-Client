@@ -398,9 +398,9 @@ watch(safeHTML, () => {
   margin: 10px 0;
   padding: 8px 12px 8px 8px;
   max-width: 420px;
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: 10px;
-  background: var(--color-card, #f8fafc);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
   cursor: pointer;
   user-select: none;
   transition:
@@ -409,14 +409,14 @@ watch(safeHTML, () => {
 }
 
 .markdown-body :deep(.post-music:hover) {
-  border-color: #ec4141;
-  box-shadow: 0 2px 10px rgba(236, 65, 65, 0.12);
+  border-color: var(--color-like);
+  box-shadow: 0 2px 10px var(--color-like-soft);
 }
 
 .markdown-body :deep(.post-music__cover) {
   width: 44px;
   height: 44px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -429,7 +429,7 @@ watch(safeHTML, () => {
 .markdown-body :deep(.post-music__title) {
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-text, #1f2328);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -437,7 +437,7 @@ watch(safeHTML, () => {
 
 .markdown-body :deep(.post-music__artist) {
   font-size: 12px;
-  color: var(--color-text-secondary, #6a737d);
+  color: var(--color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -449,9 +449,9 @@ watch(safeHTML, () => {
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: #ec4141;
-  color: #fff;
+  border-radius: var(--radius-full);
+  background: var(--color-like);
+  color: var(--color-button);
   flex-shrink: 0;
 }
 
@@ -461,41 +461,41 @@ watch(safeHTML, () => {
 
 .markdown-body :deep(.post-music__gone-text) {
   font-size: 13px;
-  color: var(--color-text-secondary, #9ca3af);
+  color: var(--color-text-secondary);
 }
 
 /*
- * 表格：github-markdown-light 固定浅色行底，若继承 body 的浅色字（暗色主题）会看不清。
- * 这里强制「深字 + 浅底 + 清晰边框」，在聊天气泡与帖子页均可读。
+ * 表格：跟随主题 token（卡片底 + 标签底做斑马纹），亮暗色都可读。
+ * 不再用 github-markdown 的固定浅色行底，避免暗色下白块刺眼。
  */
 .markdown-body :deep(table) {
-  color: #1f2328;
-  border-color: #d1d9e0;
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
 }
 
 .markdown-body :deep(table th),
 .markdown-body :deep(table td) {
   padding: 6px 12px;
-  color: #1f2328;
-  background-color: #ffffff;
-  border: 1px solid #c9d1d9;
+  color: var(--color-text);
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border-strong);
 }
 
 .markdown-body :deep(table th) {
   font-weight: 600;
-  background-color: #eff2f5;
+  background-color: var(--color-tag-bg);
 }
 
 .markdown-body :deep(table tbody tr:nth-child(even) td) {
-  background-color: #f6f8fa;
+  background-color: var(--color-tag-bg);
 }
 
 .markdown-body :deep(table tbody tr:nth-child(even) th) {
-  background-color: #f6f8fa;
+  background-color: var(--color-tag-bg);
 }
 
 .markdown-body :deep(.md-mention) {
-  color: #0969da;
+  color: var(--accent);
   font-weight: inherit;
   background: none;
   padding: 0;
@@ -534,9 +534,10 @@ watch(safeHTML, () => {
   gap: 4px;
   padding: 4px 8px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 6px;
-  background: rgba(15, 23, 42, 0.35);
-  color: #e2e8f0;
+  border-radius: var(--radius-sm);
+  /* 深色代码块（prism 暗色主题）上的半透明黑胶囊 + 白字，亮暗主题通用 */
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
   font-size: 12px;
   font-weight: 500;
   font-family: inherit;
@@ -549,7 +550,7 @@ watch(safeHTML, () => {
     color 0.15s ease;
 
   &:hover {
-    background: rgba(15, 23, 42, 0.55);
+    background: rgba(0, 0, 0, 0.55);
     border-color: rgba(255, 255, 255, 0.35);
     color: #fff;
   }

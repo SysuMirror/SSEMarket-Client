@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { checkUserVoted, submitVote } from '@/api/vote/vote'
 import { showMsg } from '@/components/MessageBox'
@@ -81,6 +82,8 @@ const label = computed(() => {
     return '已投票'
   return '投票'
 })
+
+const icon = computed(() => (voted.value ? 'tabler:circle-check' : 'tabler:chart-bar'))
 </script>
 
 <template>
@@ -98,6 +101,7 @@ const label = computed(() => {
     :aria-pressed="voted"
     @click="handleVote"
   >
+    <Icon :icon="icon" width="15" height="15" aria-hidden="true" />
     {{ label }}
   </button>
 </template>

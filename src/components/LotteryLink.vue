@@ -120,41 +120,46 @@ onMounted(() => {
   }
 }
 
+/* 次要：浅标签底胶囊 */
 .lottery-link--muted {
-  padding: 3px 9px;
+  min-height: 28px;
+  padding: 3px 12px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--chat-text-secondary);
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
-  background: var(--chat-bg);
+  color: var(--color-text-secondary);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
 
   &:hover:not(:disabled) {
-    color: var(--chat-accent);
-    border-color: var(--chat-accent);
-    background: var(--chat-accent-soft);
+    color: var(--accent);
+    background: var(--accent-soft);
   }
 }
 
+/* 主要：实心主色胶囊 */
 .lottery-link--prominent {
-  padding: 7px 16px;
+  min-height: 36px;
+  padding: 7px 20px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--chat-unread-text);
-  background: var(--chat-accent);
-  border: 1px solid var(--chat-accent);
-  border-radius: 8px;
+  color: var(--color-button);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-full);
 
   &:hover:not(:disabled) {
-    filter: brightness(1.08);
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 }
 
+/* 已参与：统一降为中性胶囊 */
 .lottery-link--joined.lottery-link--prominent,
 .lottery-link--joined.lottery-link--muted {
-  color: var(--chat-text-secondary);
-  background: var(--chat-bg-main);
-  border-color: var(--chat-border);
+  color: var(--color-text-secondary);
+  background: var(--color-tag-bg);
+  border-color: transparent;
   filter: none;
 }
 

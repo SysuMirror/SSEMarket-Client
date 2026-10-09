@@ -175,7 +175,7 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
 </script>
 
 <template>
-  <BasicCard class="detail-card w-15/16">
+  <BasicCard class="detail-card">
     <div ref="root" class="detail-card__head">
       <div class="detail-card__profile">
         <UserAvatar
@@ -286,21 +286,37 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
   position: relative;
 }
 
+/* 标题：笔记式排版，大字号重字重 */
 .card-title {
   margin-top: 10px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.4;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
 }
 
+/* 私密徽标：主色系小胶囊 */
 .detail-card__private-badge {
   display: inline-flex;
   align-items: center;
-  margin-bottom: 6px;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm, 4px);
+  margin-bottom: 8px;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* 正文与图片之后的留白，交给数据栏的分隔线收束 */
+.detail-card :deep(.basic-info) {
+  margin-top: 4px;
 }
 
 .detail-card__leading {

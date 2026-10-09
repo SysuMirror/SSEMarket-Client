@@ -204,7 +204,7 @@ onMounted(async () => {
 
 <template>
   <div
-    class="post-detail-page w-full flex flex-col p-1%"
+    class="post-detail-page"
     @click="clickHandler"
     @comment-handle="commentHandler"
   >
@@ -239,7 +239,7 @@ onMounted(async () => {
       :data="digestPrefData"
       @close="onPrefModalClose"
     />
-    <section v-if="post" class="comment-panel mx-a w-15/16">
+    <section v-if="post" class="comment-panel">
       <header class="comment-panel__header">
         <h2 class="comment-panel__title">
           评论
@@ -260,55 +260,84 @@ onMounted(async () => {
 </template>
 
 <style scoped lang="scss">
-.lottery-detail-wrap {
+/* 笔记式排版：主内容列居中，桌面端 840px，双端由 .content 的 5% 留白兜底 */
+.post-detail-page {
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  width: 93.75%;
-  max-width: 100%;
+  width: 100%;
+  max-width: 840px;
   margin: 0 auto;
+  padding: 12px 2px 48px;
+  color: var(--color-text);
 }
 
+/* 抽奖盒跟随主列满宽，与帖子卡片同宽对齐 */
+.lottery-detail-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 12px 0 0;
+}
+
+/* 评论区头部：标题 + 计数胶囊 + 排序切换（面板视觉交给 comment-ui 全局层） */
 .comment-panel__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 16px 0 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  border: none;
+  background: transparent;
   flex-wrap: nowrap;
-}
-
-.digest-pref-entry {
-  /* 右缘与帖卡片内容右缘对齐（卡片 w-15/16 居中 + BasicCard 14px 内边距），正对「展开全部」 */
-  align-self: flex-end;
-  margin: 0 calc(3.125% + 14px) 16px 0;
-  padding: 6px 18px;
-  font-size: 13px;
-  font-weight: 500;
-  font-family: inherit;
-  color: var(--color-text-secondary);
-  background: var(--color-card, #fff);
-  border: 1px solid var(--hp-muted, #8a9199);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.15s;
-
-  &:hover {
-    border-color: var(--accent, #6d28d9);
-    color: var(--accent, #6d28d9);
-  }
 }
 
 .comment-panel__title {
   margin: 0;
   flex: 1;
   min-width: 0;
-  font-size: 1.1rem;
+  font-size: 17px;
   font-weight: 700;
+  color: var(--color-text);
 }
 
+/* 计数：中性小胶囊，弱于标题 */
 .comment-panel__count {
-  margin-left: 6px;
-  font-size: 0.9rem;
-  color: var(--hp-muted, #8a9199);
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px;
+  vertical-align: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-tag-bg);
+  border-radius: var(--radius-full);
+}
+
+/* 日报倾向入口：幽灵胶囊，右缘与卡片内边距对齐 */
+.digest-pref-entry {
+  align-self: flex-end;
+  margin: 12px 14px 0 0;
+  padding: 6px 16px;
+  min-height: 32px;
+  font-size: 13px;
   font-weight: 500;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 </style>

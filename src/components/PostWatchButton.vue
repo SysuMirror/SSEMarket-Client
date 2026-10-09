@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Icon } from '@iconify/vue'
 import { computed, ref, watch } from 'vue'
 import { toggleWatchPost } from '@/api/watch/watch'
 import { showMsg } from '@/components/MessageBox'
@@ -30,6 +31,8 @@ const label = computed(() => {
     return '…'
   return isWatched.value ? '已码住' : '码住'
 })
+
+const watchIcon = computed(() => (isWatched.value ? 'tabler:bookmark-filled' : 'tabler:bookmark'))
 
 async function handleToggle(event: Event) {
   event.preventDefault()
@@ -71,6 +74,7 @@ async function handleToggle(event: Event) {
     :aria-pressed="isWatched"
     @click="handleToggle"
   >
+    <Icon :icon="watchIcon" width="15" height="15" aria-hidden="true" />
     {{ label }}
   </button>
 </template>
