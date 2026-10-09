@@ -59,6 +59,22 @@ const {
 const showSuggestions = computed(() =>
   suggestions.value.length > 0 && !isStreaming.value && timeline.value.length <= 1)
 
+/** 空会话（对齐主流 AI 对话首屏）：问候语 + 输入框 + 建议问题居中在屏幕中央 */
+const isEmptyChat = computed(() => timeline.value.length === 0 && !isStreaming.value)
+
+const greeting = computed(() => {
+  const h = new Date().getHours()
+  if (h < 5)
+    return '夜深了，想聊点什么？'
+  if (h < 11)
+    return '早上好，想聊点什么？'
+  if (h < 14)
+    return '中午好，想聊点什么？'
+  if (h < 18)
+    return '下午好，想聊点什么？'
+  return '晚上好，想聊点什么？'
+})
+
 const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.png`
 const xiaoQiuChatBgUrl = `${import.meta.env.BASE_URL}xiaoqiu-chat-bg.webp`
 
@@ -513,20 +529,59 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           <main
             ref="historyDiv"
             class="lite-scrollbar chat-scroll"
-            :style="{ backgroundImage: `url(${xiaoQiuChatBgUrl})` }"
+            :style="{ backgroundImage: `linear-gradient(var(--chat-veil), var(--chat-veil)), url(${xiaoQiuChatBgUrl})` }"
             @scroll.passive="onChatScroll"
           >
             <div class="chat-inner">
-              <div v-if="!timeline.length && !isStreaming" class="chat-welcome">
-                <img class="chat-welcome__avatar" :src="xiaoQiuAvatarUrl" alt="" width="72" height="72">
-                <h2 class="chat-welcome__title">
-                  Hi，我是小秋
-                </h2>
-                <p class="chat-welcome__desc">
-                  论坛里的帖子、打分、闲置我都懂一点，选个话题开始聊吧
+              <!-- 空会话首屏：问候 + 输入框 + 建议问题居中（对齐主流 AI 对话产品） -->
+              <div v-if="isEmptyChat" class="chat-hero">
+                <div class="chat-hero__greeting">
+                  <span class="chat-hero__dot" aria-hidden="true" />
+                  <h2>{{ greeting }}</h2>
+                </div>
+                <div class="composer composer--hero">
+                  <textarea
+                    v-model="draft"
+                    class="composer-input"
+                    name="message"
+                    rows="2"
+                    placeholder="问我任何与论坛相关的问题…"
+                    autocomplete="off"
+                    :disabled="!sessionReady"
+                    aria-label="向小秋提问"
+                    @keydown="onComposerKeydown"
+                    @input="autoResizeComposer"
+                  />
+                  <div class="composer-actions">
+                    <button
+                      type="button"
+                      class="send-btn"
+                      aria-label="发送"
+                      title="发送"
+                      :disabled="!sessionReady || isStreaming || !draft.trim()"
+                      @click="sendMessage"
+                    >
+                      <Icon icon="tabler:arrow-up" width="18" height="18" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <p class="composer-hint">
+                  Enter 发送 · Shift+Enter 换行 · 帖子链接在新标签页打开
                 </p>
+                <div v-if="showSuggestions" class="chat-hero__sugs" aria-label="你可以试试">
+                  <button
+                    v-for="s in suggestions"
+                    :key="s.text"
+                    type="button"
+                    class="sug-card"
+                    @click="onSuggestion(s)"
+                  >
+                    {{ s.text }}
+                  </button>
+                </div>
               </div>
               <SmartXiaoQiuTimeline
+                v-if="!isEmptyChat"
                 :items="timeline"
                 :ratings="ratings"
                 @draft-update="onDraftUpdate"
@@ -550,7 +605,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           {{ bootstrapError || globalError }}
         </div>
 
-        <div v-if="showSuggestions" class="sug-row lite-scrollbar" aria-label="你可以试试">
+        <div v-if="showSuggestions && !isEmptyChat" class="sug-row lite-scrollbar" aria-label="你可以试试">
           <button
             v-for="s in suggestions"
             :key="s.text"
@@ -562,7 +617,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           </button>
         </div>
 
-        <footer class="composer-shell">
+        <footer v-if="!isEmptyChat" class="composer-shell">
           <div class="composer">
             <textarea
               ref="composerInput"
@@ -615,6 +670,13 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 
 <style scoped>
 .smart-page {
+  /* 小秋域绿色主题：页面级覆盖主色，出域即恢复全站蓝 */
+  --accent: #2fbf9f;
+  --accent-hover: #26a888;
+  --accent-soft: rgba(47, 191, 159, 0.12);
+  /* 背景立绘白纱：空会话/会话中都以内容为先 */
+  --chat-veil: rgba(255, 255, 255, 0.86);
+
   /* 气泡/步骤卡统一最大宽度（仅布局尺寸，取色全部走全站 token） */
   --xq-bubble-max: min(100%, 520px);
 
@@ -1109,36 +1171,89 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 }
 
 /* 空会话欢迎屏（对齐主流 AI 对话产品的首屏问候） */
-.chat-welcome {
+/* 空会话首屏：问候语 + 输入框 + 建议问题居中 */
+.chat-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 9vh 16px 24px;
-  text-align: center;
+  justify-content: center;
+  min-height: min(560px, 62vh);
+  padding: 6vh 16px 32px;
 }
 
-.chat-welcome__avatar {
-  width: 72px;
-  height: 72px;
-  border-radius: var(--radius-full);
+.chat-hero__greeting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--color-text);
+  }
+}
+
+.chat-hero__dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #5ad6c0, #2fbf9f);
+  box-shadow: 0 2px 10px rgba(47, 191, 159, 0.35);
+}
+
+.composer--hero {
+  width: min(720px, 100%);
+  margin: 22px 0 0;
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--color-border));
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+
+  .composer-input {
+    min-height: 44px;
+    font-size: 15px;
+  }
+}
+
+.chat-hero .composer-hint {
+  margin-top: 10px;
+}
+
+.chat-hero__sugs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: min(720px, 100%);
+  margin-top: 30px;
+}
+
+/* 建议问题卡：白底描边，hover 泛主题绿 */
+.sug-card {
+  padding: 10px 16px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border);
   background: var(--color-card);
-  object-fit: cover;
-}
-
-.chat-welcome__title {
-  margin: 6px 0 0;
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--color-text);
-}
-
-.chat-welcome__desc {
-  margin: 0;
-  max-width: 320px;
-  font-size: 14px;
-  line-height: 1.6;
   color: var(--color-text-secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+
+/* 暗色：立绘纱罩换深色，绿主题微调亮度 */
+:global(body.dark-mode) .smart-page {
+  --chat-veil: rgba(17, 17, 17, 0.88);
+  --accent: #3fd0af;
+  --accent-hover: #5adbbe;
 }
 </style>
