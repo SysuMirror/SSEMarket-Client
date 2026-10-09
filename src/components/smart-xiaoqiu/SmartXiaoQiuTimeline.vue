@@ -6,20 +6,23 @@ import type {
   TimelineStep,
   TimelineUser,
 } from '@/composables/useOpsAgentStream'
-import { computed, ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import MarkdownContainer from '@/components/MarkdownContainer.vue'
+import { computed, ref } from 'vue'
 import PostDraftCard from './PostDraftCard.vue'
+import StreamMarkdown from './StreamMarkdown.vue'
 
 const props = defineProps<{
   items: TimelineItem[]
   /** runId → 用户已提交的评分（1 赞 / -1 踩），用于回显按钮态 */
   ratings?: Record<string, 1 | -1>
+  /** 是否正在流式生成（纯展示用：驱动"思考中"占位气泡） */
+  streaming?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'draft-update', item: TimelinePostDraft): void
   (e: 'feedback', runId: string, rating: 1 | -1): void
+  (e: 'rendered'): void
 }>()
 
 const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.png`
@@ -38,6 +41,16 @@ function markdownForAssistant(raw: string) {
 
 function stripStepLabel(label: string) {
   return label.replace(/^【|】$/g, '')
+}
+
+/** 展示层时间清洗：上游截断可能残留"9:46:"这类尾随冒号，规整为 H:MM */
+function displayTime(raw: string) {
+  if (!raw)
+    return ''
+  const seg = raw.trim().split(':').filter(s => s !== '')
+  if (seg.length < 2)
+    return seg.join(':')
+  return `${seg[0]}:${seg[1]}`
 }
 
 const turns = computed(() => {
@@ -69,6 +82,23 @@ const turns = computed(() => {
 
   return out
 })
+
+const lastTurnId = computed(() => {
+  const list = turns.value
+  return list.length > 0 ? list[list.length - 1].id : ''
+})
+
+/** 首帧到达前的空窗：流式已开始，但末回合还没有任何步骤卡/回复内容 → 显示"思考中"占位 */
+const showThinking = computed(() => {
+  if (!props.streaming)
+    return false
+  const last = turns.value[turns.value.length - 1]
+  return !last || (!last.assistant && last.steps.length === 0)
+})
+
+function showThinkingTail(turn: TimelineTurn) {
+  return showThinking.value && turn.id === lastTurnId.value && !turn.assistant
+}
 
 const openStep = ref<Record<string, boolean>>({})
 
@@ -102,16 +132,20 @@ function canRate(a: TimelineAssistant | undefined): boolean {
       :key="turn.id"
       class="turn"
     >
+      <!-- 用户消息：时间收进气泡内右下角，气泡贴合内容 -->
       <div v-if="turn.user" class="user-row">
         <div class="user-bubble">
           <p class="user-text">
             {{ turn.user.text }}
           </p>
+          <time v-if="turn.user.time" class="user-time">{{ displayTime(turn.user.time) }}</time>
         </div>
-        <time class="meta-time">{{ turn.user.time }}</time>
       </div>
 
-      <div v-if="turn.steps.length || turn.assistant" class="agent-row">
+      <div
+        v-if="turn.steps.length || turn.assistant || showThinkingTail(turn)"
+        class="agent-row"
+      >
         <div class="agent-avatar" aria-hidden="true">
           <img :src="xiaoQiuAvatarUrl" alt="" width="36" height="36">
         </div>
@@ -155,18 +189,30 @@ function canRate(a: TimelineAssistant | undefined): boolean {
               v-show="stepExpanded(step.id, step.collapsed)"
               class="step-body"
             >
-              <MarkdownContainer
+              <StreamMarkdown
                 v-if="step.text"
-                variant="chat"
-                :markdown-content="markdownForAssistant(step.text)"
-                open-links-in-new-tab
+                :text="markdownForAssistant(step.text)"
+                :status="step.status"
+                @rendered="emit('rendered')"
               />
               <span v-else class="placeholder">正在整理信息…</span>
             </div>
           </div>
 
+          <!-- 首个 token 到达前的"思考中"占位：与回复气泡同款外观，到达后无缝切换 -->
           <div
-            v-if="turn.assistant"
+            v-if="showThinkingTail(turn)"
+            class="assistant-bubble thinking streaming"
+            role="status"
+            aria-label="小秋正在思考"
+          >
+            <div class="typing">
+              <span /><span /><span />
+            </div>
+          </div>
+
+          <div
+            v-else-if="turn.assistant"
             class="assistant-bubble"
             :class="{
               streaming: turn.assistant.status === 'streaming',
@@ -177,38 +223,43 @@ function canRate(a: TimelineAssistant | undefined): boolean {
             <div v-if="isThinking(turn.assistant.text, turn.assistant.status)" class="typing">
               <span /><span /><span />
             </div>
-            <MarkdownContainer
+            <StreamMarkdown
               v-else-if="turn.assistant.text"
-              variant="chat"
-              :markdown-content="markdownForAssistant(turn.assistant.text)"
-              open-links-in-new-tab
+              :text="markdownForAssistant(turn.assistant.text)"
+              :status="turn.assistant.status"
+              @rendered="emit('rendered')"
             />
-            <time v-if="turn.assistant.time" class="bubble-time">{{ turn.assistant.time }}</time>
-          </div>
-
-          <div v-if="canRate(turn.assistant)" class="rate-row">
-            <button
-              type="button"
-              class="rate-btn"
-              :class="{ on: props.ratings?.[turn.assistant!.runId!] === 1 }"
-              :aria-pressed="props.ratings?.[turn.assistant!.runId!] === 1"
-              :aria-label="props.ratings?.[turn.assistant!.runId!] === 1 ? '已标记有帮助' : '标记为有帮助'"
-              title="有帮助"
-              @click="emit('feedback', turn.assistant!.runId!, 1)"
+            <!-- 气泡内页脚：时间在左、赞踩收进右下，紧凑排列；流式中不渲染避免抖动 -->
+            <div
+              v-if="turn.assistant.status !== 'streaming' && (turn.assistant.time || canRate(turn.assistant))"
+              class="bubble-foot"
             >
-              <Icon icon="tabler:thumb-up" width="14" height="14" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="rate-btn"
-              :class="{ on: props.ratings?.[turn.assistant!.runId!] === -1 }"
-              :aria-pressed="props.ratings?.[turn.assistant!.runId!] === -1"
-              :aria-label="props.ratings?.[turn.assistant!.runId!] === -1 ? '已标记需要改进' : '标记为需要改进'"
-              title="需要改进"
-              @click="emit('feedback', turn.assistant!.runId!, -1)"
-            >
-              <Icon class="rate-btn__flip" icon="tabler:thumb-down" width="14" height="14" aria-hidden="true" />
-            </button>
+              <time v-if="turn.assistant.time" class="bubble-time">{{ displayTime(turn.assistant.time) }}</time>
+              <div v-if="canRate(turn.assistant)" class="rate-row">
+                <button
+                  type="button"
+                  class="rate-btn"
+                  :class="{ on: props.ratings?.[turn.assistant!.runId!] === 1 }"
+                  :aria-pressed="props.ratings?.[turn.assistant!.runId!] === 1"
+                  :aria-label="props.ratings?.[turn.assistant!.runId!] === 1 ? '已标记有帮助' : '标记为有帮助'"
+                  title="有帮助"
+                  @click="emit('feedback', turn.assistant!.runId!, 1)"
+                >
+                  <Icon icon="tabler:thumb-up" width="14" height="14" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="rate-btn"
+                  :class="{ on: props.ratings?.[turn.assistant!.runId!] === -1 }"
+                  :aria-pressed="props.ratings?.[turn.assistant!.runId!] === -1"
+                  :aria-label="props.ratings?.[turn.assistant!.runId!] === -1 ? '已标记需要改进' : '标记为需要改进'"
+                  title="需要改进"
+                  @click="emit('feedback', turn.assistant!.runId!, -1)"
+                >
+                  <Icon class="rate-btn__flip" icon="tabler:thumb-down" width="14" height="14" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
 
           <PostDraftCard
@@ -227,31 +278,34 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 .timeline {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
   padding: 4px 0 12px;
 }
 
 .turn {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
-/* —— 用户消息：主色浅底气泡，与 AI 白卡气泡区分 —— */
+/* —— 用户消息：主题色 soft 底气泡，右对齐，时间收进气泡内 —— */
 .user-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  margin-left: auto;
-  max-width: var(--xq-bubble-max);
+  justify-content: flex-end;
   width: 100%;
+  max-width: var(--xq-col);
+  margin-left: auto;
 }
 
 .user-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
   width: fit-content;
-  max-width: 100%;
-  padding: 12px 16px;
+  min-width: 64px;
+  max-width: min(100%, 85%);
+  padding: 10px 14px;
   border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
   background: var(--accent-soft);
   color: var(--color-text);
@@ -259,6 +313,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 
 .user-text {
   margin: 0;
+  width: 100%;
   font-size: 15px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -266,15 +321,11 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   overflow-wrap: anywhere;
 }
 
-.meta-time,
-.bubble-time {
+.user-time {
   font-size: 11px;
+  line-height: 1;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.meta-time {
-  padding-right: 4px;
 }
 
 /* —— 助手区域：头像 + 内容列对齐 —— */
@@ -466,9 +517,10 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   min-width: 72px;
 }
 
+/* 正文排印：15px / 1.65，行内代码与链接走 token */
 .assistant-bubble :deep(.markdown-body) {
   font-size: 15px;
-  line-height: 1.62;
+  line-height: 1.65;
   color: var(--color-text);
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -485,6 +537,27 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   color: var(--accent);
   font-weight: 500;
   overflow-wrap: anywhere;
+  text-underline-offset: 2px;
+}
+
+.assistant-bubble :deep(.markdown-body a:hover) {
+  text-decoration: underline;
+}
+
+/* 行内代码：标签灰底小胶囊，与 pre 内代码区分 */
+.assistant-bubble :deep(.markdown-body code) {
+  padding: 0.15em 0.4em;
+  border-radius: var(--radius-sm);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  font-size: 0.86em;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+.assistant-bubble :deep(.markdown-body pre code) {
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
 }
 
 .assistant-bubble :deep(.markdown-body pre) {
@@ -493,40 +566,71 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   border-radius: var(--radius-md);
 }
 
-.bubble-time {
-  display: block;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-hr);
+/* 流式光标：跟随最后一段文本的呼吸竖线 */
+.assistant-bubble.streaming :deep(.markdown-body > p:last-child)::after,
+.assistant-bubble.streaming :deep(.markdown-body > li:last-child)::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: caret-blink 0.9s ease-in-out infinite;
 }
 
-/* —— 消息反馈 —— */
+@keyframes caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* —— 气泡内页脚：时间居左，反馈按钮收进右下 —— */
+.bubble-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.bubble-time {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .rate-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-left: 2px;
+  gap: 2px;
+  margin-left: auto;
 }
 
 .rate-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: none;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
-  opacity: 0.72;
+  opacity: 0.6;
   transition:
     color 0.12s ease,
     background 0.12s ease,
     opacity 0.12s ease;
 }
 
-.rate-row:hover .rate-btn {
+.rate-row:hover .rate-btn,
+.rate-btn:focus-visible {
   opacity: 1;
 }
 
@@ -605,6 +709,13 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
+}
+
+@media (max-width: 480px) {
+  /* 窄屏：用户气泡放宽到 92%，长句不挤成细条 */
+  .user-bubble {
+    max-width: 92%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

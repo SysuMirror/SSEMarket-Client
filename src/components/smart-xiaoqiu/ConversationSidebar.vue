@@ -194,7 +194,7 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   border-radius: var(--radius-sm);
 }
 
-/* 主操作：主色主按钮 */
+/* 主操作：主色主按钮（对齐侧栏"发布"钮的胶囊语言） */
 .new-chat-btn {
   display: inline-flex;
   align-items: center;
@@ -202,12 +202,12 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   gap: 7px;
   flex-shrink: 0;
   width: 100%;
-  padding: 10px 12px;
+  padding: 11px 14px;
   border-radius: var(--radius-full);
   border: none;
   background: var(--accent);
   color: var(--color-button);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -252,17 +252,19 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   gap: 2px;
 }
 
-/* 胶囊列表行 */
+/* 胶囊列表行（对齐全站侧栏导航语言：胶囊行 + hover 浅灰底） */
 .conv-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 9px 12px;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: var(--radius-full);
   color: var(--color-text);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .conv-item:hover {
@@ -274,20 +276,26 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   outline-offset: -2px;
 }
 
-/* 激活态：主色浅底 */
-.conv-item.active {
-  background: var(--accent-soft);
+/* 激活态：中性胶囊底 + 加重标题（与侧栏导航激活语言一致，克制用色） */
+.conv-item.active,
+.conv-item.active:hover {
+  background: var(--color-tag-bg);
 }
 
 .conv-item.active .conv-title {
-  color: var(--accent);
+  color: var(--color-text);
   font-weight: 600;
+}
+
+.conv-item.active .conv-time {
+  color: var(--color-text-secondary);
 }
 
 .conv-title {
   flex: 1;
   min-width: 0;
   font-size: 13px;
+  line-height: 1.45;
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
@@ -337,7 +345,9 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .conv-btn:hover {
@@ -376,7 +386,9 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   color: var(--color-text);
   font: inherit;
   font-size: 13px;
-  transition: box-shadow 0.15s ease, background 0.15s ease;
+  transition:
+    box-shadow 0.15s ease,
+    background 0.15s ease;
 }
 
 .rename-input:focus {

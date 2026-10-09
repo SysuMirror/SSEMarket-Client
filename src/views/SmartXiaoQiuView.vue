@@ -13,10 +13,10 @@ import {
   renameConversation,
 } from '@/api/opsagent/conversation'
 import { OpsAgentRequestError, shouldRebootstrapAfterTaskError } from '@/api/opsagent/errors'
-import { submitMessageFeedback, fetchSuggestions } from '@/api/opsagent/suggestions'
+import { fetchSuggestions, submitMessageFeedback } from '@/api/opsagent/suggestions'
 import { showMsg } from '@/components/MessageBox'
-import ConversationSidebar from '@/components/smart-xiaoqiu/ConversationSidebar.vue'
 import BanBanner from '@/components/smart-xiaoqiu/BanBanner.vue'
+import ConversationSidebar from '@/components/smart-xiaoqiu/ConversationSidebar.vue'
 import MemoryDrawer from '@/components/smart-xiaoqiu/MemoryDrawer.vue'
 import RpsGame from '@/components/smart-xiaoqiu/RpsGame.vue'
 import SmartXiaoQiuTimeline from '@/components/smart-xiaoqiu/SmartXiaoQiuTimeline.vue'
@@ -97,6 +97,11 @@ function onChatScroll() {
   showJumpToBottom.value = distance > 400
 }
 
+/** 流式文本节流帧写完 DOM 后补一次跟随滚动（用户上翻时 stickToBottom 已自然断开） */
+function onStreamRendered() {
+  scrollToBottom()
+}
+
 function jumpToBottom() {
   const el = historyDiv.value
   if (!el)
@@ -128,8 +133,9 @@ function fallbackAssistantText() {
   return '服务暂时不可用，请稍后重试。若多次失败，可检查网络或稍后再打开本页。'
 }
 
+/** 消息时间：24 小时制 H:MM。旧实现 toLocaleTimeString().slice(0,5) 在 en-US 下会截出"9:46:"尾随冒号 */
 function formatTimeShort(d: Date) {
-  return d.toLocaleTimeString().slice(0, 5)
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 function newId(prefix: string) {
@@ -374,7 +380,7 @@ async function sendMessage() {
         kind: 'assistant',
         id: `err-${Date.now()}`,
         text: fallbackAssistantText(),
-        time: new Date().toLocaleTimeString().slice(0, 5),
+        time: formatTimeShort(new Date()),
         status: 'done',
       },
     ]
@@ -584,8 +590,10 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 v-if="!isEmptyChat"
                 :items="timeline"
                 :ratings="ratings"
+                :streaming="isStreaming"
                 @draft-update="onDraftUpdate"
                 @feedback="onFeedback"
+                @rendered="onStreamRendered"
               />
             </div>
           </main>
@@ -651,7 +659,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 :disabled="!sessionReady || isStreaming || !draft.trim()"
                 @click="sendMessage"
               >
-                <Icon icon="tabler:arrow-right" width="18" height="18" aria-hidden="true" />
+                <Icon icon="tabler:arrow-up" width="18" height="18" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -677,8 +685,11 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   /* 背景立绘白纱：空会话/会话中都以内容为先 */
   --chat-veil: rgba(255, 255, 255, 0.86);
 
+  /* 对话窄列（基准 ~720px）：滚动区 / 输入区 / 建议行共用同一列宽 */
+  --xq-col: min(100%, 720px);
+
   /* 气泡/步骤卡统一最大宽度（仅布局尺寸，取色全部走全站 token） */
-  --xq-bubble-max: min(100%, 520px);
+  --xq-bubble-max: min(100%, 640px);
 
   box-sizing: border-box;
   display: flex;
@@ -765,7 +776,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 .side-mobile-mask {
   position: fixed;
   inset: 0;
-  z-index: 2600;   /* 高于站点 MobileHeader(2100)/BottomNavbar(2000) */
+  z-index: 2600; /* 高于站点 MobileHeader(2100)/BottomNavbar(2000) */
   display: flex;
   background: rgba(0, 0, 0, 0.45);
 }
@@ -902,7 +913,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  padding: 16px 12px 8px;
+  padding: 16px 12px 16px;
   background-size: cover;
   background-position: center 22%;
   background-repeat: no-repeat;
@@ -910,7 +921,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 }
 
 .chat-inner {
-  max-width: 680px;
+  max-width: var(--xq-col);
   margin: 0 auto;
 }
 
@@ -962,7 +973,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
-  max-width: 712px;
+  max-width: var(--xq-col);
   width: 100%;
   margin: 0 auto;
   padding: 8px 16px 4px;
@@ -1004,17 +1015,14 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   background: var(--accent-soft);
 }
 
-/* 输入区 */
+/* 输入区：悬浮胶囊（无底栏、无分割线），圆形发送钮 */
 .composer-shell {
   flex-shrink: 0;
-  padding: 10px 16px 14px;
-  background: var(--color-nav-bg);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--color-border);
+  padding: 8px 16px 14px;
 }
 
 .composer {
-  max-width: 680px;
+  max-width: var(--xq-col);
   margin: 0 auto;
   display: flex;
   align-items: flex-end;
@@ -1022,24 +1030,26 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   padding: 8px 8px 8px 16px;
   border-radius: var(--radius-xl);
   background: var(--color-card);
-  border: 1px solid var(--color-border);
+  /* 常态即 1.5px 描边：focus 只换色不加宽，避免布局抖动 */
+  border: 1.5px solid var(--color-border);
   box-shadow: var(--color-card-shadow);
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
+/* focus：主色实感描边 + soft 外环 */
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--accent);
   box-shadow:
-    0 0 0 3px var(--accent-soft),
+    0 0 0 4px var(--accent-soft),
     var(--color-card-shadow);
 }
 
 .composer-input {
   flex: 1;
   min-width: 0;
-  min-height: 24px;
+  min-height: 44px;
   max-height: 120px;
   resize: none;
   border: none;
@@ -1049,7 +1059,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   font: inherit;
   font-size: 15px;
   line-height: 1.5;
-  padding: 6px 0;
+  padding: 10px 0;
 }
 
 .composer-input::placeholder {
@@ -1112,7 +1122,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 }
 
 .composer-hint {
-  max-width: 680px;
+  max-width: var(--xq-col);
   margin: 8px auto 0;
   font-size: 11px;
   color: var(--color-text-muted);
@@ -1198,20 +1208,14 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #5ad6c0, #2fbf9f);
-  box-shadow: 0 2px 10px rgba(47, 191, 159, 0.35);
+  background: var(--accent);
+  box-shadow: 0 2px 10px var(--accent-soft);
 }
 
+/* hero 输入框与底部 composer 同一款胶囊：仅宽度撑满窄列 */
 .composer--hero {
-  width: min(720px, 100%);
+  width: min(var(--xq-col), 100%);
   margin: 22px 0 0;
-  border-color: color-mix(in srgb, var(--accent) 24%, var(--color-border));
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
-
-  .composer-input {
-    min-height: 44px;
-    font-size: 15px;
-  }
 }
 
 .chat-hero .composer-hint {
@@ -1223,7 +1227,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  width: min(720px, 100%);
+  width: min(var(--xq-col), 100%);
   margin-top: 30px;
 }
 

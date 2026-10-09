@@ -15,10 +15,10 @@
   --xq-text-muted: var(--color-text-muted);
   --xq-border: var(--color-border);
   --xq-shadow: var(--color-card-shadow);
-  --xq-bubble-max: min(100%, 520px);
+  --xq-bubble-max: min(100%, 640px);
 }
 
 /* 暗色无需覆盖：别名指向的 token 已随主题切换；保留选择器仅作占位 */
 body.dark-mode .xq-teleport {
-  --xq-bubble-max: min(100%, 520px);
+  --xq-bubble-max: min(100%, 640px);
 }
