@@ -7,7 +7,9 @@ import {
   computed,
   nextTick,
   onActivated,
+  onBeforeUnmount,
   onMounted,
+  onUnmounted,
   reactive,
   ref,
   watch,
@@ -18,7 +20,7 @@ import { usePostView } from '@/composables/usePostView'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
-import { getWindowScrollY, setWindowScrollY } from '@/utils/windowScroll'
+import { getAppMainScrollContainer, getWindowScrollY, setWindowScrollY } from '@/utils/windowScroll'
 
 defineOptions({
   name: 'HomeView',
@@ -128,6 +130,12 @@ onActivated(async () => {
   }
 })
 
+onMounted(bindHomeScroll)
+onActivated(bindHomeScroll)
+onBeforeUnmount(() => {
+  homeScrollEl?.removeEventListener('scroll', onHomeScroll)
+})
+
 onBeforeRouteLeave(() => {
   scrollTop.value = getWindowScrollY()
   const data = storePosts()
@@ -136,6 +144,42 @@ onBeforeRouteLeave(() => {
   cacheTotalNum.value = data.cacheTotalNum
   Object.assign(cacheCondition, data.cacheConditions)
 })
+
+// —— 右下角悬浮按钮：滚动回顶部 / 刷新最新内容 ——
+const showBackTop = ref(false)
+const refreshing = ref(false)
+let homeScrollEl: HTMLElement | null = null
+
+function onHomeScroll() {
+  showBackTop.value = getWindowScrollY() > 400
+}
+
+function scrollToTop() {
+  setWindowScrollY(0)
+}
+
+/** 刷新最新内容：重新拉取主页 feed 并回到顶部 */
+async function refreshFeed() {
+  if (refreshing.value)
+    return
+  refreshing.value = true
+  try {
+    await initialize('主页')
+    syncSortUiFromOrderBy(cacheCondition.orderBy || 'time_desc')
+    await initNewPostsCache()
+    setWindowScrollY(0)
+  }
+  finally {
+    refreshing.value = false
+  }
+}
+
+function bindHomeScroll() {
+  homeScrollEl?.removeEventListener('scroll', onHomeScroll)
+  homeScrollEl = getAppMainScrollContainer()
+  homeScrollEl?.addEventListener('scroll', onHomeScroll, { passive: true })
+  onHomeScroll()
+}
 
 watch(() => route.query.refresh, async (newRefresh) => {
   if (newRefresh && hasCache.value) {
@@ -183,6 +227,28 @@ watch(() => route.query.refresh, async (newRefresh) => {
       @bottom="update"
       @pin-change="refreshPinned(userInfo.phone)"
     />
+
+    <!-- 右下角悬浮按钮：刷新 / 回顶部 -->
+    <div class="home-fabs">
+      <button
+        v-show="showBackTop"
+        type="button"
+        class="home-fab"
+        aria-label="回到顶部"
+        @click="scrollToTop"
+      >
+        <Icon icon="tabler:arrow-up" width="20" height="20" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="home-fab"
+        :class="{ 'home-fab--spinning': refreshing }"
+        aria-label="刷新最新内容"
+        @click="refreshFeed"
+      >
+        <Icon icon="tabler:refresh" width="20" height="20" aria-hidden="true" />
+      </button>
+    </div>
   </div>
 </template>
 
@@ -246,5 +312,60 @@ watch(() => route.query.refresh, async (newRefresh) => {
 
 .home-page__sort-dir {
   opacity: 0.7;
+}
+
+/* 右下角悬浮按钮：刷新 / 回顶部 */
+.home-fabs {
+  position: fixed;
+  right: 24px;
+  bottom: calc(var(--music-bar-h, 0px) + 28px);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--color-card-hover-shadow);
+  color: var(--color-text-secondary);
+  transition:
+    transform 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    color: var(--accent);
+    transform: translateY(-2px);
+  }
+}
+
+.home-fab--spinning svg {
+  animation: home-fab-spin 0.8s linear infinite;
+}
+
+@keyframes home-fab-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .home-fabs {
+    right: 16px;
+    bottom: calc(var(--layout-bottom-nav-h, 52px) + 16px);
+  }
+
+  .home-fab {
+    width: 40px;
+    height: 40px;
+  }
 }
 </style>

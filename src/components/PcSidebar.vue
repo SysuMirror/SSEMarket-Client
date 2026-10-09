@@ -35,12 +35,12 @@ const isLoggedIn = computed(() => userInfo.userID > 0)
 /* —— 主列表：高频核心入口（末尾为「我」） —— */
 const items = computed<SidebarItem[]>(() => [
   { to: '/', label: '发现', icon: 'tabler:home', exact: true },
+  { to: '/smart-xiaoqiu', label: '小秋', icon: 'tabler:sparkles', mark: 'AI' },
   { to: '/partitions', label: '分区广场', icon: 'tabler:layout-grid' },
   { to: '/course', label: '课程专区', icon: 'tabler:book' },
   { to: '/rating', label: '打分', icon: 'tabler:star' },
   { to: '/shop', label: '商城', icon: 'tabler:shopping-bag' },
   { to: '/music', label: '音乐', icon: 'tabler:music' },
-  { to: '/smart-xiaoqiu', label: '小秋', icon: 'tabler:sparkles', mark: 'AI' },
   { to: '/workbench', label: '工作台', icon: 'tabler:apps' },
   isLoggedIn.value
     ? { to: `/user/${userInfo.userID}`, label: '我', icon: 'tabler:user', avatar: true }
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
 }
 
 .pc-sidebar__foot {
-  margin-top: 16px;
+  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
