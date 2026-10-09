@@ -11,6 +11,7 @@ import { pinPost, unpinPost } from '@/api/browse/getPost'
 import { showMsg } from '@/components/MessageBox'
 import { applyPostMutation, usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
+import { captureDetailCover, textCoverColorFor } from '@/composables/useDetailCover'
 import { debounceAsync } from '@/utils/debounced'
 import { isPostOwner } from '@/utils/postOwner'
 
@@ -68,8 +69,29 @@ const detailRoute = computed(() => ({
 }))
 
 /** 纯文字帖的浅彩引号封面：按 PostID 稳定轮换色板，暗色由 CSS 压暗混色 */
-const TEXT_COVER_COLORS = ['#fde3ea', '#e3f1e0', '#fdf2d7', '#dfeefb', '#f0e7fa', '#fdeadd']
-const textCoverColor = computed(() => TEXT_COVER_COLORS[Math.abs(post.PostID) % TEXT_COVER_COLORS.length])
+const textCoverColor = computed(() => textCoverColorFor(post.PostID))
+
+/** 点击瞬间捕获封面视口矩形，供详情弹层做展开动效（FLIP） */
+function onCardClick(e: MouseEvent) {
+  if (!isPC.value || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+    return
+  const link = e.currentTarget as HTMLElement
+  const coverEl = link.querySelector<HTMLElement>('[data-note-cover]')
+  if (!coverEl)
+    return
+  const rect = coverEl.getBoundingClientRect()
+  if (rect.width < 8 || rect.height < 8)
+    return
+  captureDetailCover({
+    src: coverImage.value,
+    pastel: coverImage.value ? undefined : textCoverColor.value,
+    x: rect.left,
+    y: rect.top,
+    width: rect.width,
+    height: rect.height,
+    radius: 12,
+  })
+}
 
 /** 热门评论纯文本预览:去掉 markdown 图片语法,只保留文字 */
 const hotCommentExcerpt = computed(() => {
@@ -271,8 +293,8 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
     class="note-card"
     :class="{ 'note-card--pinned': post.IsPinned }"
   >
-    <RouterLink class="note-card__link" :to="detailRoute">
-      <div v-if="coverImage" class="note-card__cover">
+    <RouterLink class="note-card__link" :to="detailRoute" @click="onCardClick">
+      <div v-if="coverImage" data-note-cover class="note-card__cover">
         <img
           :src="coverImage"
           loading="lazy"
@@ -285,7 +307,7 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
           {{ coverCount }}
         </span>
       </div>
-      <div v-else class="note-card__text-cover" :style="{ '--text-cover-bg': textCoverColor }">
+      <div v-else data-note-cover class="note-card__text-cover" :style="{ '--text-cover-bg': textCoverColor }">
         <Icon icon="tabler:quote-filled" width="30" height="30" class="note-card__text-cover-quote" aria-hidden="true" />
         <p class="note-card__text-cover-title">
           {{ post.Title || '' }}
