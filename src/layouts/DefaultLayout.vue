@@ -318,8 +318,8 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   }
 
   .content {
-    padding-top: 0;
-    padding-bottom: 16px;
+    /* 移动端两侧留白：信息流/广场等常规页统一 12px（满高页有自己的 padding:0 覆盖） */
+    padding: 0 12px 16px;
   }
 
   /* iOS Safari 不把 flex 列滚动容器的 padding-bottom 计入可滚动范围，
