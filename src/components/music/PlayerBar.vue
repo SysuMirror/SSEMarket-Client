@@ -230,7 +230,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <!-- 桌面：全宽播放栏（侧边栏展开时通过 body.pwa-sidebar-open 让位） -->
+  <!-- 桌面：全宽播放栏（侧边栏展开时通过 body.site-sidebar-open 让位） -->
   <Transition name="playerbar" :duration="350">
     <div
       v-if="barVisible"
@@ -409,11 +409,7 @@ onMounted(() => {
 </template>
 
 <style lang="scss">
-/* 非 scoped：桌面侧边栏展开时播放栏让位（PWA 侧栏 280px / 常规侧栏 240px，收起时移出视口） */
-body.pwa-sidebar-open .player-bar {
-  left: 280px;
-}
-
+/* 非 scoped：桌面侧边栏展开时播放栏让位（常规侧栏 240px） */
 body.site-sidebar-open .player-bar {
   left: 240px;
 }

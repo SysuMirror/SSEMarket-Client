@@ -12,7 +12,6 @@ import { ssoBindStart, ssoStatus, ssoUnbind } from '@/api/sso/sso'
 import ApiTokenPanel from '@/components/ApiTokenPanel.vue'
 import { showMsg } from '@/components/MessageBox'
 import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsToggle } from '@/components/settings'
-import { usePWA } from '@/composables/usePWA'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
@@ -20,7 +19,6 @@ import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/le
 const router = useRouter()
 const isPC = inject('isPC', ref(false)) as Ref<boolean>
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
-const { pwaExperienceEnabled } = usePWA()
 
 const allInfo = ref<AllInfo>({
   avatarURL: '',
@@ -235,11 +233,6 @@ async function togglePush() {
     console.error(e)
     showMsg('失败了')
   }
-}
-
-function togglePWAExperience() {
-  pwaExperienceEnabled.value = !pwaExperienceEnabled.value
-  showMsg(`电脑端样式新体验已${pwaExperienceEnabled.value ? '启用' : '关闭'}`)
 }
 
 async function sendPasswordCode() {
@@ -603,13 +596,6 @@ onMounted(() => {
         title="禁用邮箱推送"
         hint="开启后将不再接收系统邮件"
         @update:model-value="togglePush"
-      />
-      <SettingsToggle
-        v-if="isPC"
-        :model-value="pwaExperienceEnabled"
-        title="电脑端样式新体验"
-        hint="实验性 PWA 布局"
-        @update:model-value="togglePWAExperience"
       />
     </SettingsGroup>
 

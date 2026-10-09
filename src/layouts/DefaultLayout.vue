@@ -13,7 +13,6 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 
 import { useChat } from '@/composables/useChat'
-import { usePWA } from '@/composables/usePWA'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useNoticeStore } from '@/store/noticeStore'
 import { showSnackbar } from '@/utils/snackbar'
@@ -27,9 +26,6 @@ const PcTopBar = defineAsyncComponent(
 const PcSidebar = defineAsyncComponent(
   () => import('@/components/PcSidebar.vue'),
 )
-const PwaPcHeader = defineAsyncComponent(
-  () => import('@/components/PwaPcHeader.vue'),
-)
 
 const PartitionList = defineAsyncComponent(() => import('@/components/PartitionList.vue'))
 const MobileHeader = defineAsyncComponent(() => import('@/components/MobileHeader.vue'))
@@ -40,7 +36,6 @@ const { noticeNum, refreshNoticeNum } = useNoticeStore()
 const { startPolling, stopPolling, newPostsNotification, hideNotification } = useNewPostsStore()
 
 const { connect, disconnect, chatNum } = useChat()
-const { desktopExperienceEnabled } = usePWA()
 
 const windowWidth = ref(window.innerWidth)
 const isPC = computed(() => {
@@ -48,24 +43,9 @@ const isPC = computed(() => {
 })
 provide('isPC', isPC)
 
-const isDesktopExperience = computed(() => isPC.value && desktopExperienceEnabled.value)
-
-// PWA/电脑端菜单状态管理
-const pwaMenuOpen = ref(true)
-
-// 同步到 body：全局固定定位层（播放栏等）据此避让侧边栏（PWA 280px / 常规 240px）
+// 同步到 body：全局固定定位层（播放栏等）据此避让左侧边栏（240px）
 watchEffect(() => {
-  document.body.classList.toggle('pwa-sidebar-open', isDesktopExperience.value && pwaMenuOpen.value)
-  document.body.classList.toggle('site-sidebar-open', isPC.value && !desktopExperienceEnabled.value)
-})
-
-// 计算是否应该折叠菜单
-const isMenuCollapsed = computed(() => {
-  if (!isDesktopExperience.value) {
-    return false
-  }
-  // 菜单关闭时返回true（折叠状态）
-  return !pwaMenuOpen.value
+  document.body.classList.toggle('site-sidebar-open', isPC.value)
 })
 
 // 新增：输入框焦点状态
@@ -158,22 +138,20 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   <div
     class="root w-full"
     :class="{
-      'pwa-mode': isDesktopExperience,
-      'has-sidebar': isPC && !isDesktopExperience,
+      'has-sidebar': isPC,
       'root--layout-fill': layoutFill,
       'root--input-focused': isAnyInputFocused && !isPC,
     }"
   >
     <header class="site-header-stack">
       <template v-if="isPC">
-        <PwaPcHeader v-if="isDesktopExperience" v-model:menu-open="pwaMenuOpen" :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
-        <PcTopBar v-else :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
+        <PcTopBar :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
       </template>
       <template v-else>
         <MobileHeader />
       </template>
     </header>
-    <template v-if="isPC && !isDesktopExperience">
+    <template v-if="isPC">
       <PcSidebar :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
     </template>
     <template v-if="!isPC">
@@ -189,11 +167,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
     >
       <div
         class="content"
-        :class="{
-          'menu-collapsed': isMenuCollapsed,
-          'content--layout-fill': layoutFill,
-        }"
-        :data-menu-collapsed="isMenuCollapsed"
+        :class="{ 'content--layout-fill': layoutFill }"
       >
         <template v-if="!isPC && isHomePage">
           <PartitionList />
@@ -373,14 +347,9 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   }
 }
 
-/* PWA 桌面：侧栏 + 主内容分区 */
-.root.pwa-mode {
-  position: relative;
-}
-
 /* 常规 PC：左侧边栏 240px，主内容让位 */
 @media screen and (min-width: 769px) {
-  .root.has-sidebar .content:not(.menu-collapsed) {
+  .root.has-sidebar .content {
     margin-left: 240px;
     width: calc(100% - 240px);
   }
@@ -388,26 +357,6 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
 
 @media screen and (max-width: 768px) {
   .root.has-sidebar .content {
-    margin-left: 0;
-    width: 100%;
-  }
-}
-
-@media screen and (min-width: 769px) {
-  .root.pwa-mode .content:not(.menu-collapsed) {
-    margin-left: 280px;
-    width: calc(100% - 280px);
-  }
-
-  .root.pwa-mode .content.menu-collapsed {
-    margin-left: 0;
-    width: 100%;
-  }
-}
-
-@media screen and (max-width: 768px) {
-  .root.pwa-mode .content:not(.menu-collapsed),
-  .root.pwa-mode .content.menu-collapsed {
     margin-left: 0;
     width: 100%;
   }
