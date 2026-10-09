@@ -109,7 +109,9 @@ watch(() => route.query.category, async () => {
 </script>
 
 <template>
-  <div class="rating-zone rating-page">
+  <!-- 根元素双写 rating-page 类：布局层 .content:not(.content--layout-fill) > *
+       会把子页压回 max-width:100%，配合样式里 div.rating-page.rating-page 的更高特异性压回 720px -->
+  <div class="rating-zone rating-page rating-page">
     <header class="rating-page__top">
       <div class="rating-page__brand">
         <Icon icon="tabler:flame" width="20" height="20" aria-hidden="true" />
@@ -137,16 +139,16 @@ watch(() => route.query.category, async () => {
       </div>
     </header>
 
+    <!-- 通栏搜索胶囊：标签灰底、聚焦主色描边环；搜索图标并入右端作提交钮（对齐顶栏搜索写法） -->
     <div class="rating-page__search">
-      <Icon icon="tabler:search" width="16" height="16" class="rating-page__search-ico" aria-hidden="true" />
       <input
         v-model="searchKeyword"
         type="search"
         placeholder="搜索主题或分区名（如「其他」）"
         @keyup.enter="onSearch"
       >
-      <button type="button" class="rating-page__search-go" @click="onSearch">
-        搜
+      <button type="button" class="rating-page__search-go" aria-label="搜索" @click="onSearch">
+        <Icon icon="tabler:search" width="18" height="18" aria-hidden="true" />
       </button>
     </div>
 
@@ -201,7 +203,10 @@ watch(() => route.query.category, async () => {
 </template>
 
 <style scoped lang="scss">
-.rating-page {
+/* 双写类名 + 元素前缀提高特异性（编译后 0,3,1）：布局层 .content:not(.content--layout-fill) > *
+   为 (0,3,0)，且布局与视图的样式注入顺序随异步 chunk 加载快慢波动，
+   同特异性按顺序决胜不可靠，这里必须严格更高才能确保 720px 列宽生效 */
+div.rating-page.rating-page {
   width: 100%;
   max-width: 720px;
   min-width: 0;
@@ -264,7 +269,9 @@ watch(() => route.query.category, async () => {
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
     background: var(--color-hover);
@@ -293,17 +300,19 @@ watch(() => route.query.category, async () => {
   }
 }
 
-/* 胶囊搜索框：标签灰底、无边框，聚焦主色描边 */
+/* 胶囊搜索框：通栏标签灰底、无边框，聚焦主色描边环（对齐顶栏搜索） */
 .rating-page__search {
   display: flex;
   align-items: center;
   gap: 6px;
   height: 38px;
   margin-bottom: 10px;
-  padding: 0 4px 0 12px;
+  padding: 0 4px 0 14px;
   border-radius: var(--radius-full);
   background: var(--color-tag-bg);
-  transition: box-shadow 0.15s ease, background 0.15s ease;
+  transition:
+    box-shadow 0.15s ease,
+    background 0.15s ease;
 
   &:focus-within {
     background: var(--color-card);
@@ -329,27 +338,28 @@ watch(() => route.query.category, async () => {
   }
 }
 
-.rating-page__search-ico {
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-}
-
+/* 搜索提交：右端透明圆形图标钮，hover 浅灰底（同顶栏搜索提交钮） */
 .rating-page__search-go {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
   height: 30px;
-  padding: 0 14px;
   margin-right: 2px;
+  padding: 0;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--color-button, #fff);
-  font-size: 12px;
-  font-weight: 700;
+  background: transparent;
+  color: var(--color-text-muted);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    background: var(--accent-hover);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 }
 
@@ -395,7 +405,9 @@ watch(() => route.query.category, async () => {
   color: var(--color-text-secondary);
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
     background: var(--color-hover);
@@ -436,6 +448,27 @@ watch(() => route.query.category, async () => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+
+  /* 评分徽章降重：软底 + 主色字，覆盖打分域全局的主色实心映射，缩小到 40px 内 */
+  --hp-score-bg: var(--accent-soft);
+  --hp-score-fg: var(--accent);
+
+  :deep(.hp-rating-card__score) {
+    min-width: 40px;
+    height: 40px;
+    padding: 0 7px;
+  }
+
+  :deep(.hp-rating-card__score-num) {
+    font-size: 15px;
+  }
+
+  /* 整行卡消缝：去掉点赞列左侧分割线与全局按钮自带的胶囊圆弧，
+     避免点赞列被读成贴在卡外的独立小药丸 */
+  :deep(.hp-rating-card__like) {
+    border-left: none;
+    border-radius: 0;
+  }
 }
 
 .rating-feed__empty {
@@ -464,7 +497,9 @@ watch(() => route.query.category, async () => {
   font-weight: 500;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover:not(:disabled) {
     background: var(--color-hover);

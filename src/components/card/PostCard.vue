@@ -443,6 +443,9 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   font-weight: 600;
   line-height: 1.35;
   color: var(--color-text);
+  /* 防溢出：长英文/URL 在列表卡标题内断行，不撑破容器 */
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .extension-slot {
@@ -565,6 +568,8 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  /* 老版 WebKit 在 -webkit-box 截断容器里 anywhere 不生效，补 break-word 兜底 */
+  word-break: break-word;
 }
 
 .note-card__hot {
@@ -598,9 +603,6 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   background: var(--text-cover-bg, var(--color-tag-bg));
 }
 
-:global(body.dark-mode) .note-card__text-cover {
-  background: color-mix(in srgb, var(--text-cover-bg, #ffffff) 22%, #262626);
-}
 
 .note-card__text-cover-quote {
   position: absolute;
@@ -609,12 +611,10 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   color: rgba(0, 0, 0, 0.22);
 }
 
-:global(body.dark-mode) .note-card__text-cover-quote {
-  color: rgba(255, 255, 255, 0.3);
-}
 
 .note-card__text-cover-title {
   margin: 0;
+  max-width: 100%;
   font-size: 17px;
   line-height: 1.55;
   font-weight: 600;
@@ -624,6 +624,9 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  /* 老版 WebKit 在 -webkit-box 截断容器里 anywhere 不生效，补 break-word 兜底，
+     防长英文/URL 在浅彩文字卡内横向撑破裁切 */
+  word-break: break-word;
 }
 
 .note-card__text-cover-mark {
@@ -636,9 +639,6 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   background: rgba(0, 0, 0, 0.22);
 }
 
-:global(body.dark-mode) .note-card__text-cover-mark {
-  background: rgba(255, 255, 255, 0.3);
-}
 
 /* 置顶帖：封面/文字卡加主色描边锚点 */
 .note-card--pinned {
@@ -770,5 +770,21 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   .note-card__actions {
     opacity: 1;
   }
+}
+</style>
+
+<style lang="scss">
+/* 非 scoped：scoped 内 :global(body.dark-mode) 后代选择器会被编译器丢弃，
+   暗色下浅彩文字卡压暗必须走独立全局块 */
+body.dark-mode .note-card__text-cover {
+  background: color-mix(in srgb, var(--text-cover-bg, #ffffff) 22%, #262626);
+}
+
+body.dark-mode .note-card__text-cover-quote {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+body.dark-mode .note-card__text-cover-mark {
+  background: rgba(255, 255, 255, 0.3);
 }
 </style>
