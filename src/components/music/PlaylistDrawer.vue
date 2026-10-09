@@ -195,6 +195,7 @@ function close() {
 
     .title {
       font-size: 14px;
+      font-weight: 600;
       color: var(--color-text);
       white-space: nowrap;
       overflow: hidden;

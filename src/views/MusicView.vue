@@ -126,18 +126,19 @@ const emptyHint = computed(() =>
             <Icon icon="tabler:search" width="16" height="16" aria-hidden="true" />
           </button>
         </form>
+        <!-- 播放全部：主色实心胶囊；上传音乐：幽灵描边胶囊，两者同高 40px -->
         <button
           type="button"
-          class="btn music-view__btn music-view__btn--secondary"
+          class="btn music-view__btn music-view__btn--primary"
           :disabled="songs.length === 0"
           @click="playEverything"
         >
-          <Icon icon="tabler:player-play-filled" width="16" height="16" aria-hidden="true" />
+          <Icon icon="tabler:player-play" width="16" height="16" aria-hidden="true" />
           播放全部
         </button>
         <button
           type="button"
-          class="btn music-view__btn"
+          class="btn music-view__btn music-view__btn--ghost"
           @click="uploadVisible = true"
         >
           <Icon icon="tabler:cloud-upload" width="16" height="16" aria-hidden="true" />
@@ -187,13 +188,29 @@ const emptyHint = computed(() =>
             </div>
           </div>
 
-          <img
-            class="cover"
-            :src="musicCoverOrDefault(music)"
-            alt="封面"
-            loading="lazy"
-            @error="music.hasCover = false"
-          >
+          <!-- 封面：行 hover 时蒙半透明黑 + 白色圆形播放钮，点击即播该曲 -->
+          <div class="cover-wrap">
+            <img
+              class="cover"
+              :src="musicCoverOrDefault(music)"
+              alt="封面"
+              loading="lazy"
+              @error="music.hasCover = false"
+            >
+            <button
+              type="button"
+              class="cover-play"
+              title="播放"
+              @click.stop="playSong(music)"
+            >
+              <span
+                class="cover-play__badge"
+                aria-hidden="true"
+              >
+                <Icon icon="tabler:player-play" width="15" height="15" />
+              </span>
+            </button>
+          </div>
 
           <div class="info">
             <div class="title">
@@ -210,7 +227,12 @@ const emptyHint = computed(() =>
             {{ formatDuration(music.durationSec) }}
           </div>
           <div class="plays">
-            <Icon icon="tabler:player-play-filled" />
+            <Icon
+              icon="tabler:player-play-filled"
+              width="12"
+              height="12"
+              aria-hidden="true"
+            />
             {{ music.playCount }}
           </div>
           <div class="uploader">
@@ -266,7 +288,8 @@ const emptyHint = computed(() =>
 <style lang="scss" scoped>
 .music-view {
   width: 100%;
-  max-width: 840px;
+  /* 歌单容器定宽居中：歌曲少时不再左右拉伸，留白自然 */
+  max-width: 900px;
   margin: 0 auto;
   padding: 0 2px 32px;
   box-sizing: border-box;
@@ -311,12 +334,12 @@ const emptyHint = computed(() =>
   flex-wrap: wrap;
 }
 
-/* 搜索框：胶囊底 + 无边框，focus 主色描边（参照顶栏搜索） */
+/* 搜索框：对齐顶栏搜索写法——胶囊底、无边框，focus 主色描边环 */
 .music-view__search {
   display: flex;
   align-items: center;
-  height: 36px;
-  padding: 0 4px 0 14px;
+  height: 40px;
+  padding: 0 5px 0 16px;
   background: var(--color-tag-bg);
   border-radius: var(--radius-full);
   transition:
@@ -329,11 +352,11 @@ const emptyHint = computed(() =>
   }
 
   input {
-    width: 180px;
+    width: 200px;
     border: none;
     outline: none;
     background: transparent;
-    font-size: 13px;
+    font-size: 14px;
     font-family: inherit;
     color: var(--color-text);
 
@@ -346,8 +369,8 @@ const emptyHint = computed(() =>
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border-radius: var(--radius-full);
     background: transparent;
@@ -360,26 +383,31 @@ const emptyHint = computed(() =>
   }
 }
 
+/* 工具条按钮：播放全部（主色实心）/ 上传音乐（幽灵描边），统一 40px 高胶囊 */
 .music-view__btn {
-  padding: 8px 16px;
-  font-size: 13px;
-  background: var(--accent);
-  color: var(--color-button);
+  height: 40px;
+  padding: 0 18px;
+  gap: 6px;
+  font-size: 14px;
 
-  &:hover:not(:disabled) {
-    background: var(--accent-hover);
+  &--primary {
+    background: var(--accent);
     color: var(--color-button);
+
+    &:hover:not(:disabled) {
+      background: var(--accent-hover);
+      color: var(--color-button);
+    }
   }
 
-  &--secondary {
-    background: var(--color-card);
+  &--ghost {
+    background: transparent;
+    border: 1px solid var(--color-border-strong);
     color: var(--color-text);
-    border: 1px solid var(--color-border);
 
     &:hover:not(:disabled) {
       background: var(--color-hover);
       color: var(--color-text);
-      border-color: var(--color-border);
     }
   }
 
@@ -408,34 +436,46 @@ const emptyHint = computed(() =>
   }
 }
 
-/* ===== 歌曲列表：通用内容卡 ===== */
+/* ===== 歌曲列表：无边框行列表，行 hover 圆角底色，靠内容本身呈现 ===== */
 .song-list {
   display: flex;
   flex-direction: column;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
 .song-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: background 0.15s ease;
 
   &:hover {
     background: var(--color-hover);
 
+    /* 行 hover：歌名点色 + 封面浮出播放钮 + 删除钮浮现 */
+    .info .title {
+      color: var(--accent);
+    }
+
+    .cover-play {
+      opacity: 1;
+      visibility: visible;
+    }
+
     .delete {
       opacity: 0.6;
     }
   }
 
-  &.current .info .title {
-    color: var(--accent);
+  /* 当前播放行：浅主色底 + 音柱 + 歌名点色，一眼可辨 */
+  &.current {
+    background: var(--accent-soft);
+
+    .info .title {
+      color: var(--accent);
+    }
   }
 
   .index {
@@ -450,13 +490,62 @@ const emptyHint = computed(() =>
     }
   }
 
-  .cover {
-    width: 48px;
-    height: 48px;
-    border-radius: var(--radius-md);
-    object-fit: cover;
+  /* 封面 44px：hover 蒙半透明黑 + 白色圆形播放钮 */
+  .cover-wrap {
+    position: relative;
+    width: 44px;
+    height: 44px;
     flex-shrink: 0;
+    border-radius: 8px;
+  }
+
+  .cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    object-fit: cover;
     background: var(--color-skeleton);
+  }
+
+  .cover-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    visibility: hidden;
+    cursor: pointer;
+    transition:
+      opacity 0.15s ease,
+      visibility 0.15s ease,
+      background 0.15s ease,
+      transform 0.1s ease;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.52);
+    }
+
+    &:active {
+      transform: scale(0.94);
+    }
+
+    /* 白色圆形播放钮（半透明白，深浅主题通用） */
+    .cover-play__badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.92);
+      color: rgba(0, 0, 0, 0.75);
+    }
   }
 
   .info {
@@ -470,6 +559,7 @@ const emptyHint = computed(() =>
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      transition: color 0.15s ease;
     }
 
     .artist {
@@ -482,11 +572,12 @@ const emptyHint = computed(() =>
     }
   }
 
+  /* 时长 / 播放数 / 上传者：12px 弱化灰，数字等宽排列 */
   .duration,
   .plays,
   .uploader {
     font-size: 12px;
-    color: var(--color-text-secondary);
+    color: var(--color-text-muted);
     flex-shrink: 0;
   }
 
@@ -502,6 +593,7 @@ const emptyHint = computed(() =>
     align-items: center;
     justify-content: flex-end;
     gap: 3px;
+    font-variant-numeric: tabular-nums;
   }
 
   .uploader {
@@ -544,9 +636,11 @@ const emptyHint = computed(() =>
   }
 }
 
-/* 相邻行用极淡分割线 */
-.song-row + .song-row {
-  border-top: 1px solid var(--color-hr);
+/* 触屏设备无 hover：删除钮常显弱化态，保证可达 */
+@media screen and (hover: none) {
+  .song-row .delete {
+    opacity: 0.6;
+  }
 }
 
 /* 当前曲目跳动条 */
@@ -593,25 +687,25 @@ const emptyHint = computed(() =>
   }
 }
 
-/* ===== 分页 ===== */
+/* ===== 分页：与歌单底部留 24px，幽灵描边胶囊与工具条同语言 ===== */
 .pagination {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  padding-top: 18px;
+  margin-top: 24px;
 
   .page-btn {
-    padding: 7px 16px;
+    height: 36px;
+    padding: 0 18px;
     font-size: 13px;
-    background: var(--color-card);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
+    background: transparent;
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-text-secondary);
 
     &:hover:not(:disabled) {
       background: var(--color-hover);
       color: var(--color-text);
-      border-color: var(--color-border);
     }
 
     &:disabled {
@@ -627,25 +721,28 @@ const emptyHint = computed(() =>
   }
 }
 
-/* 移动端精简列 */
+/* 移动端精简列：隐藏播放数/上传者，收紧间距 */
 @media screen and (max-width: 768px) {
   .song-row {
     gap: 12px;
-    padding: 10px 12px;
+    padding: 10px 8px;
 
     .uploader,
     .plays {
       display: none;
     }
 
-    .cover {
-      width: 44px;
-      height: 44px;
-    }
+    /* 封面 44px 已与 PC 统一，无需缩放 */
   }
 
-  .music-view__search input {
-    width: 120px;
+  .music-view__search {
+    flex: 1;
+    min-width: 0;
+
+    input {
+      width: 100%;
+      min-width: 0;
+    }
   }
 }
 </style>

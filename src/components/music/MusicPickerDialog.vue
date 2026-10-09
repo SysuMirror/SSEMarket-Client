@@ -237,7 +237,8 @@ async function onFileChosen(event: Event) {
   transition: background 0.15s ease;
 
   &:hover {
-    background: var(--accent-soft);
+    /* 行 hover 用中性底色，与歌单页行 hover 同语言；主色留给「插入」提示 */
+    background: var(--color-hover);
 
     .mpicker__insert {
       opacity: 1;
