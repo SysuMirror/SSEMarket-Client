@@ -613,15 +613,39 @@ onMounted(() => {
 </template>
 
 <style scoped lang="scss">
-.options-page {
+/* 双写类名提高特异性：布局层 .content > * 会给子页 max-width:100%，
+   同特异性时按注入顺序可能反超，这里确保表单类容器按规范收窄到 840px 居中 */
+.options-page.options-page {
   width: 100%;
-  max-width: 720px;
+  max-width: 840px;
   margin: 0 auto;
   padding: 0 14px 2rem;
   box-sizing: border-box;
   min-height: 100%;
   color: var(--color-text);
   background: var(--color-bg);
+}
+
+/* 资料卡内部件做纯几何覆盖（不动取色与事件语义）：
+   借 .settings-hero 祖先抬高一层特异性，保证压过组件自身样式 */
+.options-page :deep(.settings-hero .settings-hero__progress) {
+  max-width: 300px; /* 经验条限定在信息块内，不通栏拉满 */
+}
+
+.options-page :deep(.settings-hero .settings-hero__card) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 「编辑资料」由通栏大按钮收为正常尺寸胶囊，底部右对齐 */
+.options-page :deep(.settings-hero .settings-hero__edit-btn) {
+  align-self: flex-end;
+  width: auto;
+  min-width: 96px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  margin-top: 12px;
 }
 
 /* 锚点：点「编辑资料」后滚动定位用（不可见） */

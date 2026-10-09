@@ -51,21 +51,27 @@ async function submitFeedback() {
         </button>
       </div>
     </div>
+    <!-- 卡下弱化提示：说明去向，不引入新功能 -->
+    <p class="feedback-page__footnote">
+      反馈会直接送达维护团队，感谢您的每一条建议
+    </p>
   </div>
 </template>
 
 <style scoped lang="scss">
-.feedback-page {
+/* 双写类名提高特异性：布局层 .content > * 会给子页 max-width:100%，
+   同特异性时按注入顺序可能反超，这里确保表单类容器按规范收窄到 720px 居中 */
+.feedback-page.feedback-page {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 4px 2px 24px;
+  padding: 4px 14px 24px;
   box-sizing: border-box;
   color: var(--color-text);
 }
 
 .feedback-page__head {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .feedback-page__title {
@@ -87,6 +93,14 @@ async function submitFeedback() {
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+
+/* 卡下弱化提示：12px 弱灰，仅作说明 */
+.feedback-page__footnote {
+  margin: 12px 2px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-muted);
 }
 
 /* 输入框：浅灰底无边框，聚焦亮起主色描边 */
