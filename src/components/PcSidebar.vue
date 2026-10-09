@@ -2,7 +2,6 @@
 import { Icon } from '@iconify/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import ModeButton from '@/components/ModeButton.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useUserStore } from '@/store/userStore'
 
@@ -47,7 +46,7 @@ const items = computed<SidebarItem[]>(() => [
     : { to: '/auth/login', label: '登录', icon: 'tabler:user' },
 ])
 
-/* —— 「更多」面板：低频入口收纳（路由项 + 深色模式行） —— */
+/* —— 「更多」面板：低频入口收纳（路由项 + 关于我们外链）；深色模式切换保留在顶栏 —— */
 const moreItems: SidebarItem[] = [
   { to: '/messages', label: '消息', icon: 'tabler:message', badge: true },
   { to: '/save', label: '收藏', icon: 'tabler:bookmark' },
@@ -187,12 +186,18 @@ onBeforeUnmount(() => {
                 {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
               </span>
             </RouterLink>
-            <div class="pc-sidebar__item pc-sidebar__mode-row">
+            <a
+              href="https://ssemarket.cn/2026/08/20/%E8%BD%AF%E5%B7%A5%E9%9B%86%E5%B8%82%E5%B9%B3%E5%8F%B0%E7%9F%A9%E9%98%B5/"
+              target="_blank"
+              rel="noopener"
+              class="pc-sidebar__item"
+              @click="closeMore"
+            >
               <span class="pc-sidebar__icon">
-                <ModeButton />
+                <Icon icon="tabler:info-circle" width="22" height="22" aria-hidden="true" />
               </span>
-              <span class="pc-sidebar__label">深色模式</span>
-            </div>
+              <span class="pc-sidebar__label">关于我们</span>
+            </a>
           </div>
         </Transition>
       </div>
@@ -398,17 +403,6 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.pc-sidebar__mode-row {
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-
-  &:hover {
-    background: var(--color-hover);
-  }
 }
 
-.pc-sidebar__mode-row .pc-sidebar__icon :deep(svg) {
-  width: 22px;
-  height: 22px;
-}
 </style>
