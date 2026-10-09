@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Post } from '@/types/post'
+import type { Ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import { computed } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
 
@@ -59,12 +60,16 @@ const previewImages = computed<string[]>(() => {
 const coverImage = computed(() => previewImages.value[0] || '')
 const coverCount = computed(() => previewImages.value.length)
 
-/** 摘要文本：去掉 markdown 图片语法，只保留纯文本 */
-const excerptText = computed(() => {
-  const raw = post.Content || ''
-  const cleaned = raw.replace(/!\[[^\]]*?\]\([^)]*?\)/g, '').trim()
-  return cleaned.slice(0, 100) || 'loading'
-})
+/** PC 端点卡片带 overlay=1，详情以弹层展示；移动端普通跳转 */
+const isPC = inject<Ref<boolean>>('isPC', ref(false))
+const detailRoute = computed(() => ({
+  path: `/postdetail/${post.PostID}`,
+  query: isPC.value ? { overlay: '1' } : undefined,
+}))
+
+/** 纯文字帖的浅彩引号封面：按 PostID 稳定轮换色板，暗色由 CSS 压暗混色 */
+const TEXT_COVER_COLORS = ['#fde3ea', '#e3f1e0', '#fdf2d7', '#dfeefb', '#f0e7fa', '#fdeadd']
+const textCoverColor = computed(() => TEXT_COVER_COLORS[Math.abs(post.PostID) % TEXT_COVER_COLORS.length])
 
 /** 热门评论纯文本预览:去掉 markdown 图片语法,只保留文字 */
 const hotCommentExcerpt = computed(() => {
@@ -264,9 +269,9 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   <article
     v-else
     class="note-card"
-    :class="{ 'note-card--plain': !coverImage, 'note-card--pinned': post.IsPinned }"
+    :class="{ 'note-card--pinned': post.IsPinned }"
   >
-    <RouterLink class="note-card__link" :to="`/postdetail/${post.PostID}`">
+    <RouterLink class="note-card__link" :to="detailRoute">
       <div v-if="coverImage" class="note-card__cover">
         <img
           :src="coverImage"
@@ -280,6 +285,13 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
           {{ coverCount }}
         </span>
       </div>
+      <div v-else class="note-card__text-cover" :style="{ '--text-cover-bg': textCoverColor }">
+        <Icon icon="tabler:quote-filled" width="30" height="30" class="note-card__text-cover-quote" aria-hidden="true" />
+        <p class="note-card__text-cover-title">
+          {{ post.Title || '' }}
+        </p>
+        <span class="note-card__text-cover-mark" aria-hidden="true" />
+      </div>
       <div class="note-card__body">
         <div v-if="post.IsPinned || post.IsPrivate || isNew" class="note-card__chips">
           <span v-if="post.IsPinned" class="note-card__chip note-card__chip--pin">
@@ -289,12 +301,9 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
           <span v-if="isNew" class="note-card__chip note-card__chip--new">NEW</span>
           <span v-if="post.IsPrivate" class="note-card__chip">仅自己可见</span>
         </div>
-        <h3 class="note-card__title">
+        <h3 v-if="coverImage" class="note-card__title">
           {{ post.Title || '' }}
         </h3>
-        <p v-if="!coverImage" class="note-card__excerpt">
-          {{ excerptText }}
-        </p>
         <p v-if="post.HotComment && hotCommentExcerpt" class="note-card__hot">
           <Icon icon="tabler:message-circle" width="13" height="13" aria-hidden="true" />
           <span class="note-card__hot-text">{{ post.HotComment.userName || '匿名用户' }}：{{ hotCommentExcerpt }}</span>
@@ -450,12 +459,23 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.4s ease;
+}
+
+/* 悬停：封面加暗遮罩（与主流瀑布流社区一致），无位移无缩放 */
+.note-card__cover::after,
+.note-card__text-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0);
+  transition: background 0.15s ease;
+  pointer-events: none;
 }
 
 @media (hover: hover) {
-  .note-card:hover .note-card__cover-img {
-    transform: scale(1.04);
+  .note-card:hover .note-card__cover::after,
+  .note-card:hover .note-card__text-cover::after {
+    background: rgba(0, 0, 0, 0.08);
   }
 }
 
@@ -525,18 +545,6 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   overflow-wrap: anywhere;
 }
 
-.note-card__excerpt {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
 .note-card__hot {
   display: flex;
   align-items: center;
@@ -554,21 +562,66 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   white-space: nowrap;
 }
 
-/* 无封面帖：浅底描边文字卡 */
-.note-card--plain {
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  padding: 12px 12px 8px;
+/* 纯文字帖：浅彩引号封面（按 PostID 轮换色板，暗色下压暗混色） */
+.note-card__text-cover {
+  position: relative;
+  box-sizing: border-box;
+  aspect-ratio: 3 / 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px 18px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--text-cover-bg, var(--color-tag-bg));
+}
 
-  .note-card__body {
-    padding: 0;
-  }
+:global(body.dark-mode) .note-card__text-cover {
+  background: color-mix(in srgb, var(--text-cover-bg, #ffffff) 22%, #262626);
+}
+
+.note-card__text-cover-quote {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  color: rgba(0, 0, 0, 0.22);
+}
+
+:global(body.dark-mode) .note-card__text-cover-quote {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.note-card__text-cover-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  font-weight: 600;
+  color: var(--color-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.note-card__text-cover-mark {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+:global(body.dark-mode) .note-card__text-cover-mark {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 /* 置顶帖：封面/文字卡加主色描边锚点 */
 .note-card--pinned {
   .note-card__cover,
-  &.note-card--plain {
+  .note-card__text-cover {
     box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
@@ -636,6 +689,25 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   &--muted {
     text-decoration: none;
   }
+}
+
+/* 点亮瞬间的小弹跳 */
+@keyframes note-like-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.35);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.note-card__stat--liked svg {
+  animation: note-like-pop 0.3s ease;
 }
 
 /* 窄列（移动端双列）：隐藏投票入口与评论数，保留作者名与点赞数。
