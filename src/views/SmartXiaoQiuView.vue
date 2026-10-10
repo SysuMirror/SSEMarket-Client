@@ -1055,9 +1055,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 /* focus：主色实感描边 + soft 外环 */
 .composer:focus-within {
   border-color: var(--accent);
-  box-shadow:
-    0 0 0 4px var(--accent-soft),
-    var(--color-card-shadow);
+  box-shadow: var(--color-card-shadow);
 }
 
 .composer-input {
@@ -1080,10 +1078,11 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   color: var(--color-text-muted);
 }
 
-/* 容器已承担整体 focus 态，输入框自身不再套内层描边 */
-.composer-input:focus-visible,
-.composer--hero .composer-input:focus-visible {
-  outline: none;
+/* 容器已承担整体 focus 态，输入框自身任何 focus 形态都不再套内层描边 */
+.composer .composer-input:focus,
+.composer .composer-input:focus-visible,
+.composer .composer-input:focus-within {
+  outline: none !important;
 }
 
 .composer-input:disabled {
