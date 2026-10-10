@@ -61,7 +61,7 @@ const isMobile = computed(() => !isPC.value)
  * 以被点卡片矩形为起点，transform 位移+缩放归位（0.4s ease），单一动效源，视觉连贯。
  * 直链/刷新打开无快照则仅靠面板淡入。封面快照只取矩形，封面内容由媒体框自行渲染。
  */
-const overlayPanelRef = ref<HTMLElement | null>(null)
+const overlayStageRef = ref<HTMLElement | null>(null)
 const overlayMaskRef = ref<HTMLElement | null>(null)
 
 /** 入场起点（被点卡片视口矩形），关闭时反向缩回同一位置 */
@@ -77,25 +77,28 @@ function panelBaseRect(panel: HTMLElement): DOMRect {
 }
 
 async function runOverlayIntro() {
-  const panel = overlayPanelRef.value
-  if (!panel || !isOverlay.value)
+  const stage = overlayStageRef.value
+  if (!stage || !isOverlay.value)
     return
   const snap = consumeDetailCover()
   overlayStartRect = snap ? { x: snap.x, y: snap.y, width: snap.width, height: snap.height } : null
   if (!overlayStartRect)
     return
   await nextTick()
-  const base = panelBaseRect(panel)
-  // 等比缩放（内容不变形）：scale 由卡片高/媒体框高决定，起始布局宽反推使视觉宽恰好等于卡片宽
+  const base = panelBaseRect(stage)
+  // 舞台锚定视口居中（绝对定位由脚本放置，宽度动画不引起位置漂移）
+  stage.style.left = `${Math.max(8, Math.round((window.innerWidth - base.width) / 2))}px`
+  stage.style.top = `${Math.max(8, Math.round((window.innerHeight - base.height) / 2))}px`
+  // 等比缩放（内容不变形）：scale 由卡片高/舞台高决定，起始布局宽反推使视觉宽恰好等于卡片宽。
+  // 起始宽度小于内容布局宽时右栏被舞台裁掉，随宽度展开自然「自左向右展开」
   const s = overlayStartRect.height / base.height
   const startW = overlayStartRect.width / s
   const dx = overlayStartRect.x - base.left
   const dy = overlayStartRect.y - base.top
-  const startTransform = `translate(${dx}px, ${dy}px) scale(${s})`
   // WAAP 程序化动画：不依赖 transition 属性时序，规避样式合并竞态
-  panel.animate(
+  stage.animate(
     [
-      { transform: startTransform, width: `${startW}px` },
+      { transform: `translate(${dx}px, ${dy}px) scale(${s})`, width: `${startW}px` },
       { transform: 'none', width: `${base.width}px` },
     ],
     { duration: 400, easing: 'ease' },
@@ -109,16 +112,18 @@ async function runOverlayIntro() {
   )
 }
 
-/** 关闭的路由收尾：优先历史返回，无上级则回首页；兜底只在「导航完全没发生」时
-    强制定向——任何一次导航完成（含关闭后立即新开的弹窗）都取消兜底 */
+/**
+ * 关闭的路由收尾：优先历史返回，无上级则回首页；兜底只在「导航完全没发生」时
+ *  强制定向——任何一次导航完成（含关闭后立即新开的弹窗）都取消兜底
+ */
 function doCloseNavigation() {
-  const stopGuard = router.afterEach(() => {
-    clearTimeout(timer)
-    stopGuard()
+  let navigated = false
+  const offGuard = router.afterEach(() => {
+    navigated = true
   })
-  const timer = window.setTimeout(() => {
-    stopGuard()
-    if (route.name === 'Postdetail')
+  window.setTimeout(() => {
+    offGuard()
+    if (!navigated && route.name === 'Postdetail')
       router.replace({ path: '/' })
   }, 500)
   const state = window.history.state as { back?: string } | null
@@ -129,31 +134,33 @@ function doCloseNavigation() {
 }
 
 function closeOverlay() {
-  const panel = overlayPanelRef.value
-  if (!panel || !isOverlay.value || !overlayStartRect) {
+  const stage = overlayStageRef.value
+  if (!stage || !isOverlay.value || !overlayStartRect) {
     doCloseNavigation()
     return
   }
-  const base = panelBaseRect(panel)
+  const base = panelBaseRect(stage)
   const s = overlayStartRect.height / base.height
   const startW = overlayStartRect.width / s
   const dx = overlayStartRect.x - base.left
   const dy = overlayStartRect.y - base.top
   const endTransform = `translate(${dx}px, ${dy}px) scale(${s})`
   const mask = overlayMaskRef.value
-  const anim = panel.animate(
+  // 收场（对齐参考站实测）：舞台宽度收缩把右栏裁掉（「右边向左缩掉」），
+  // 同时整体等比缩回来源卡片对位；遮罩同步淡出
+  const anim = stage.animate(
     [
       { transform: 'none', width: `${base.width}px` },
       { transform: endTransform, width: `${startW}px` },
     ],
-    { duration: 400, easing: 'ease', fill: 'forwards' },
+    { duration: 420, easing: 'ease', fill: 'forwards' },
   )
   mask?.animate(
     [
       { backgroundColor: 'rgba(0, 0, 0, 0.22)' },
       { backgroundColor: 'transparent' },
     ],
-    { duration: 400, easing: 'ease', fill: 'forwards' },
+    { duration: 420, easing: 'ease' },
   )
   let done = false
   const finish = () => {
@@ -163,7 +170,7 @@ function closeOverlay() {
     doCloseNavigation()
   }
   anim.finished.then(finish).catch(() => {})
-  window.setTimeout(finish, 460)
+  window.setTimeout(finish, 480)
 }
 
 function onOverlayKeydown(e: KeyboardEvent) {
@@ -534,14 +541,14 @@ onBeforeUnmount(() => {
       >
         <Icon icon="tabler:x" width="20" height="20" aria-hidden="true" />
       </button>
-      <div
-        ref="overlayPanelRef"
-        class="post-detail-page"
-        :class="{ 'post-detail-page--overlay': isOverlay, 'post-detail-page--mobile': isMobile }"
-        @click="clickHandler"
-        @comment-handle="commentHandler"
-      >
-        <template v-if="isOverlay">
+      <!-- PC 弹层舞台：等比缩放 + 宽度裁剪动画。右栏随舞台宽度收展被裁掉/露出，
+           形成「打开时右边自左向右展开、关闭时先收掉右边再让图缩回卡片」 -->
+      <div v-if="isOverlay" ref="overlayStageRef" class="post-detail-stage" @click.self="closeOverlay()">
+        <div
+          class="post-detail-page post-detail-page--overlay"
+          @click="clickHandler"
+          @comment-handle="commentHandler"
+        >
           <!-- 弹层：容器即媒体框，做容器生长式入场（等比缩放 + 宽度展开，从来源卡片矩形归位）；
                右侧信息栏绝对定位外挂在媒体框右缘，随容器缩放自然形成「自左向右展开」 -->
           <div
@@ -679,157 +686,157 @@ onBeforeUnmount(() => {
               </div>
             </footer>
           </aside>
-        </template>
-        <template v-else>
-          <!-- 移动端沉浸页：本页自备顶部条 / 内容区 / 底部操作条（安全区自行让位） -->
-          <header class="pd-m-topbar">
-            <button
-              type="button"
-              class="pd-m-topbar__back"
-              aria-label="返回"
-              @click="closeOverlay"
-            >
-              <Icon icon="tabler:chevron-left" width="22" height="22" aria-hidden="true" />
-            </button>
-            <div class="pd-m-topbar__author">
-              <UserAvatar
-                v-if="post"
-                :src="post.UserAvatar"
-                :user-id="profileOwnerId"
-                :user-identity="post.UserIdentity"
-                :user-name="post.UserName"
-                :user-score="!post.IsAnonymous ? post.UserScore : 0"
-              />
-            </div>
-            <button
-              v-if="post"
-              type="button"
-              class="pd-m-topbar__save"
-              :class="{ 'pd-m-topbar__save--on': post.IsSaved }"
-              :aria-pressed="!!post.IsSaved"
-              @click="saveFromTopbar()"
-            >
-              <Icon
-                :icon="post.IsSaved ? 'tabler:bookmark-filled' : 'tabler:bookmark'"
-                width="15"
-                height="15"
-                aria-hidden="true"
-              />
-              {{ post.IsSaved ? '已收藏' : '收藏' }}
-            </button>
-          </header>
-
-          <div v-if="post" class="pd-m-body">
-            <div class="pd-m-titlewrap">
-              <span v-if="post.IsPrivate" class="pd-m-private-badge">仅自己可见</span>
-              <h1 class="pd-m-title">
-                {{ post.Title || '' }}
-              </h1>
-            </div>
-            <MarkdownContainer
-              :markdown-content="post.Content || 'loading'"
-              open-links-in-new-tab
-              :extra-mention-users="extraMentionUsers"
-            />
-            <OldImages v-if="post.Photos" :photos="post.Photos" />
-            <div class="pd-m-time">
-              {{ postTimeText }}
-            </div>
-            <!-- 码住/投票胶囊行 -->
-            <section class="pd-m-section">
-              <div class="pd-m-quick">
-                <PostWatchButton
-                  :post-i-d="post.PostID"
-                  :watched="!!post.IsWatched"
-                  variant="prominent"
-                  @watched-change="(w) => { if (post) post.IsWatched = w }"
-                />
-                <VoteLink :post-i-d="post.PostID" variant="prominent" />
-              </div>
-            </section>
-            <section v-if="lottery" class="lottery-detail-wrap">
-              <LotteryDetailBox
-                :post-i-d="post.PostID"
-                :lottery="lottery"
-                @refresh="loadLottery"
-              />
-            </section>
-            <AiPostDetailCard
-              v-if="aiAssistData"
-              :data="aiAssistData"
-              :post-id="post.PostID"
-            />
-            <button
-              v-if="digestBtnVisible"
-              class="digest-pref-entry"
-              type="button"
-              @click="showDigestPrefModal = true"
-            >
-              调整日报倾向
-            </button>
-            <!-- 评论区：共 N 条评论 + 排序切换 + 楼层列表 -->
-            <section class="comment-panel pd-m-comments">
-              <header class="comment-panel__header">
-                <h2 class="comment-panel__title">
-                  共 {{ post.Comment }} 条评论
-                </h2>
-                <CommentSortSwitch v-model="commentTimeOrder" />
-              </header>
-              <CommentCard
-                v-for="c in sortedComments"
-                :key="c.PcommentID"
-                :comment="c"
-                :post-id="post.PostID"
-                :commentable="true"
-                :is-dense="false"
-              />
-            </section>
-          </div>
-
-          <!-- 底部固定区：评论编辑器（展开在操作条上方）+ 操作条；键盘弹起整体抬升 -->
-          <div
-            v-if="post"
-            class="pd-m-bottom"
-            :style="{ '--pd-kb-inset': `${keyboardInset}px` }"
-          >
-            <div v-if="overlayCompose" class="pd-m-compose">
-              <MarkdownEditor
-                v-model="overlayComment"
-                compact
-                placeholder="写下你的评论…（@昵称+空格 可通知对方）"
-                :submit-busy="overlaySubmitting"
-                @send="submitOverlayComment"
-              />
-            </div>
-            <footer class="pd-m-actionbar">
-              <button
-                type="button"
-                class="pd-m-actionbar__pill"
-                @click="overlayCompose = !overlayCompose"
-              >
-                <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
-                说点什么…
-              </button>
-              <div class="pd-m-actionbar__stats">
-                <BasicInfo
-                  time=""
-                  hide-time
-                  layout="inline"
-                  :comment="post.Comment"
-                  :is-like="post.IsLiked"
-                  :like="post.Like"
-                  @like-change="likeFromBar"
-                />
-              </div>
-            </footer>
-          </div>
-        </template>
-        <DigestPrefModal
-          v-if="showDigestPrefModal"
-          :data="digestPrefData"
-          @close="onPrefModalClose"
-        />
+        </div>
       </div>
+      <div v-if="!isOverlay" class="post-detail-page post-detail-page--mobile" @click="clickHandler" @comment-handle="commentHandler">
+        <!-- 移动端沉浸页：本页自备顶部条 / 内容区 / 底部操作条（安全区自行让位） -->
+        <header class="pd-m-topbar">
+          <button
+            type="button"
+            class="pd-m-topbar__back"
+            aria-label="返回"
+            @click="closeOverlay"
+          >
+            <Icon icon="tabler:chevron-left" width="22" height="22" aria-hidden="true" />
+          </button>
+          <div class="pd-m-topbar__author">
+            <UserAvatar
+              v-if="post"
+              :src="post.UserAvatar"
+              :user-id="profileOwnerId"
+              :user-identity="post.UserIdentity"
+              :user-name="post.UserName"
+              :user-score="!post.IsAnonymous ? post.UserScore : 0"
+            />
+          </div>
+          <button
+            v-if="post"
+            type="button"
+            class="pd-m-topbar__save"
+            :class="{ 'pd-m-topbar__save--on': post.IsSaved }"
+            :aria-pressed="!!post.IsSaved"
+            @click="saveFromTopbar()"
+          >
+            <Icon
+              :icon="post.IsSaved ? 'tabler:bookmark-filled' : 'tabler:bookmark'"
+              width="15"
+              height="15"
+              aria-hidden="true"
+            />
+            {{ post.IsSaved ? '已收藏' : '收藏' }}
+          </button>
+        </header>
+
+        <div v-if="post" class="pd-m-body">
+          <div class="pd-m-titlewrap">
+            <span v-if="post.IsPrivate" class="pd-m-private-badge">仅自己可见</span>
+            <h1 class="pd-m-title">
+              {{ post.Title || '' }}
+            </h1>
+          </div>
+          <MarkdownContainer
+            :markdown-content="post.Content || 'loading'"
+            open-links-in-new-tab
+            :extra-mention-users="extraMentionUsers"
+          />
+          <OldImages v-if="post.Photos" :photos="post.Photos" />
+          <div class="pd-m-time">
+            {{ postTimeText }}
+          </div>
+          <!-- 码住/投票胶囊行 -->
+          <section class="pd-m-section">
+            <div class="pd-m-quick">
+              <PostWatchButton
+                :post-i-d="post.PostID"
+                :watched="!!post.IsWatched"
+                variant="prominent"
+                @watched-change="(w) => { if (post) post.IsWatched = w }"
+              />
+              <VoteLink :post-i-d="post.PostID" variant="prominent" />
+            </div>
+          </section>
+          <section v-if="lottery" class="lottery-detail-wrap">
+            <LotteryDetailBox
+              :post-i-d="post.PostID"
+              :lottery="lottery"
+              @refresh="loadLottery"
+            />
+          </section>
+          <AiPostDetailCard
+            v-if="aiAssistData"
+            :data="aiAssistData"
+            :post-id="post.PostID"
+          />
+          <button
+            v-if="digestBtnVisible"
+            class="digest-pref-entry"
+            type="button"
+            @click="showDigestPrefModal = true"
+          >
+            调整日报倾向
+          </button>
+          <!-- 评论区：共 N 条评论 + 排序切换 + 楼层列表 -->
+          <section class="comment-panel pd-m-comments">
+            <header class="comment-panel__header">
+              <h2 class="comment-panel__title">
+                共 {{ post.Comment }} 条评论
+              </h2>
+              <CommentSortSwitch v-model="commentTimeOrder" />
+            </header>
+            <CommentCard
+              v-for="c in sortedComments"
+              :key="c.PcommentID"
+              :comment="c"
+              :post-id="post.PostID"
+              :commentable="true"
+              :is-dense="false"
+            />
+          </section>
+        </div>
+
+        <!-- 底部固定区：评论编辑器（展开在操作条上方）+ 操作条；键盘弹起整体抬升 -->
+        <div
+          v-if="post"
+          class="pd-m-bottom"
+          :style="{ '--pd-kb-inset': `${keyboardInset}px` }"
+        >
+          <div v-if="overlayCompose" class="pd-m-compose">
+            <MarkdownEditor
+              v-model="overlayComment"
+              compact
+              placeholder="写下你的评论…（@昵称+空格 可通知对方）"
+              :submit-busy="overlaySubmitting"
+              @send="submitOverlayComment"
+            />
+          </div>
+          <footer class="pd-m-actionbar">
+            <button
+              type="button"
+              class="pd-m-actionbar__pill"
+              @click="overlayCompose = !overlayCompose"
+            >
+              <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
+              说点什么…
+            </button>
+            <div class="pd-m-actionbar__stats">
+              <BasicInfo
+                time=""
+                hide-time
+                layout="inline"
+                :comment="post.Comment"
+                :is-like="post.IsLiked"
+                :like="post.Like"
+                @like-change="likeFromBar"
+              />
+            </div>
+          </footer>
+        </div>
+      </div>
+      <DigestPrefModal
+        v-if="showDigestPrefModal"
+        :data="digestPrefData"
+        @close="onPrefModalClose"
+      />
     </div>
   </Teleport>
 </template>
@@ -884,39 +891,46 @@ onBeforeUnmount(() => {
   }
 }
 
+/* 弹层舞台：等比缩放 + 宽度动画的载体。内容（媒体框 + 右栏）布局恒定，
+   舞台宽度收缩时右栏被 overflow 裁掉——「右边向左缩掉」；随后舞台整体
+   缩回来源卡片。left/top 与动画宽度由脚本按视口与来源卡片计算 */
+.post-detail-stage {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
+  background: var(--color-tag-bg);
+}
+
 /* 双类名提高权重：基础 .post-detail-page 规则在后方，需覆盖其列方向与宽度。
-   容器即媒体框（3:4 定宽），入场主动效是容器生长（脚本按来源卡片矩形做
-   等比缩放 + 宽度展开归位）；淡入只兜底直链打开（无来源矩形）的场景。
-   右栏绝对定位外挂在右缘：整体（媒体框+右栏）视觉居中需把容器恒定左移
-   半个右栏宽，用独立 translate 属性承载，不干扰 FLIP 的 transform 动画 */
+   内容布局恒定：媒体框 3:4 + 右栏定宽，宽度超出舞台的部分被裁剪 */
 .post-detail-page.post-detail-page--overlay {
   --overlay-aside-w: min(420px, 34vw);
-  animation: overlay-fade 0.2s ease;
-  position: relative;
-  display: block;
-  width: auto;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: max-content;
   max-width: none;
   height: min(86vh, 900px);
-  aspect-ratio: 3 / 4;
-  margin: auto;
+  margin: 0;
   padding: 0;
-  translate: calc(var(--overlay-aside-w) / -2) 0;
   overflow: visible;
-  background: var(--color-tag-bg);
-  /* 右栏贴接侧保持直角，外轮廓圆角由右栏右侧收圆 */
-  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
-  box-shadow: var(--shadow-float);
+  background: transparent;
+  box-shadow: none;
 }
 
 .overlay-media-frame {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 3 / 4;
   display: flex;
   flex-direction: column;
   justify-content: center;
   box-sizing: border-box;
   overflow: hidden;
-  border-radius: inherit;
+  border-radius: 0;
 }
 
 /* 媒体图堆叠：active 张淡入显示，其余透明待命（换图零白屏）；
@@ -1033,21 +1047,15 @@ onBeforeUnmount(() => {
   background: rgba(0, 0, 0, 0.22);
 }
 
-/* 弹层右栏：绝对定位外挂在媒体框右缘（随容器缩放自然形成「自左向右展开」），
+/* 弹层右栏：流内定宽列（舞台宽度收缩时被裁掉，形成向左收起），
    信息流 + 评论一体滚动，底部数据条钉住 */
 .post-detail-overlay__aside {
-  position: absolute;
-  left: 100%;
-  top: 0;
-  bottom: 0;
   flex: none;
   display: flex;
   flex-direction: column;
   width: var(--overlay-aside-w);
   min-width: 0;
   background: var(--color-card);
-  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
-  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
