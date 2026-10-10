@@ -85,7 +85,6 @@ const greeting = computed(() => {
 })
 
 const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.png`
-const xiaoQiuChatBgUrl = `${import.meta.env.BASE_URL}xiaoqiu-chat-bg.webp`
 
 function scrollToBottom(force = false) {
   if (!force && !stickToBottom.value)
@@ -673,7 +672,6 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           <main
             ref="historyDiv"
             class="lite-scrollbar chat-scroll"
-            :style="{ backgroundImage: `linear-gradient(var(--chat-veil), var(--chat-veil)), url(${xiaoQiuChatBgUrl})` }"
             @scroll.passive="onChatScroll"
           >
             <div class="chat-inner">
@@ -821,8 +819,6 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   --accent: #2fbf9f;
   --accent-hover: #26a888;
   --accent-soft: rgba(47, 191, 159, 0.12);
-  /* 背景立绘白纱：空会话/会话中都以内容为先 */
-  --chat-veil: rgba(255, 255, 255, 0.86);
 
   /* 对话窄列（基准 ~720px）：滚动区 / 输入区 / 建议行共用同一列宽 */
   --xq-col: min(100%, 720px);
@@ -1053,9 +1049,10 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 16px 12px 16px;
-  background-size: cover;
-  background-position: center 22%;
-  background-repeat: no-repeat;
+  /* 顶部一团极淡的域色光晕，向下渐隐到页面底色：干净且有品牌感，暗色同源 */
+  background:
+    radial-gradient(900px 420px at 50% -8%, rgba(47, 191, 159, 0.08), transparent 65%),
+    var(--color-bg);
   scrollbar-gutter: stable;
 }
 
@@ -1464,9 +1461,8 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   }
 }
 
-/* 暗色：立绘纱罩换深色，绿主题微调亮度 */
+/* 暗色：绿主题微调亮度（对话区光晕为半透明主题色，明暗自动适配） */
 :global(body.dark-mode) .smart-page {
-  --chat-veil: rgba(17, 17, 17, 0.88);
   --accent: #3fd0af;
   --accent-hover: #5adbbe;
 }
