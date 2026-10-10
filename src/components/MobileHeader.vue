@@ -14,7 +14,7 @@ const { searchPlaceholder, showRollingPlaceholder } = useHeaderSearch(pill as un
 <template>
   <div class="site-header">
     <!-- 品牌：logo + 站名，点击回首页 -->
-    <RouterLink to="/" class="site-header__brand" aria-label="软工集市首页">
+    <RouterLink to="/" class="site-header__brand" aria-label="SSE MARKET 首页">
       <img src="/favicon-32x32.png" alt="" class="site-header__logo" aria-hidden="true">
     </RouterLink>
 

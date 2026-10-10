@@ -16,9 +16,9 @@ const {
 
 <template>
   <div class="top-bar">
-    <RouterLink to="/" class="top-bar__brand" aria-label="软工集市首页">
+    <RouterLink to="/" class="top-bar__brand" aria-label="SSE MARKET 首页">
       <img src="/favicon-32x32.png" alt="" class="top-bar__logo" aria-hidden="true">
-      <span class="top-bar__brand-name">软工集市</span>
+      <span class="top-bar__brand-name">SSE MARKET</span>
     </RouterLink>
 
     <form class="top-bar__search" @submit.prevent="search">
@@ -106,7 +106,7 @@ const {
 .top-bar__brand-name {
   font-size: 17px;
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 1px;
   color: var(--accent);
 }
 

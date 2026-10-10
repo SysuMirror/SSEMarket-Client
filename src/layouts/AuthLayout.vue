@@ -40,7 +40,7 @@ onUnmounted(() => {
     <div class="auth-shell__inner">
       <header class="auth-shell__brand">
         <img src="/favicon-32x32.png" alt="" class="auth-shell__logo" aria-hidden="true">
-        <span class="auth-shell__name">软工集市</span>
+        <span class="auth-shell__name">SSE MARKET</span>
       </header>
       <router-view />
     </div>
@@ -107,7 +107,7 @@ onUnmounted(() => {
 .auth-shell__name {
   font-size: 21px;
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 1px;
   color: var(--accent);
 }
 </style>

@@ -219,7 +219,7 @@ onMounted(async () => {
         <span class="connect-card__link-line">
           <Icon icon="tabler:plug-connected" width="18" height="18" aria-hidden="true" />
         </span>
-        <img src="/apple-touch-icon.png" alt="软工集市" class="connect-card__app-icon">
+        <img src="/apple-touch-icon.png" alt="SSE MARKET" class="connect-card__app-icon">
       </div>
 
       <h1 class="connect-card__title">
