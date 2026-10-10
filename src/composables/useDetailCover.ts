@@ -10,6 +10,8 @@ export interface DetailCoverSnapshot {
   src: string
   /** 纯文字帖的浅彩底色 */
   pastel?: string
+  /** 纯文字帖的标题（幽灵渲染引号+标题，落定后与真实内容无缝） */
+  title?: string
   x: number
   y: number
   width: number

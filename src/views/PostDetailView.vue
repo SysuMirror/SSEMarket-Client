@@ -115,6 +115,7 @@ async function likeFromBar() {
 const coverGhost = ref<DetailCoverSnapshot | null>(null)
 const coverGhostStyle = ref<Record<string, string>>({})
 const coverGhostMoving = ref(false)
+const coverGhostFading = ref(false)
 const coverRevealed = ref(false)
 const lastSnapshot = useDetailCoverSnapshot()
 
@@ -187,9 +188,13 @@ async function runCoverIntro() {
       borderRadius: '12px',
     }
     window.setTimeout(() => {
-      coverGhost.value = null
       coverRevealed.value = true
-    }, 340)
+      coverGhostFading.value = true
+      window.setTimeout(() => {
+        coverGhost.value = null
+        coverGhostFading.value = false
+      }, 220)
+    }, 360)
   }
   else {
     coverGhost.value = null
@@ -389,10 +394,18 @@ onBeforeUnmount(() => {
       <div
         v-if="coverGhost"
         class="cover-ghost"
-        :class="{ 'cover-ghost--moving': coverGhostMoving }"
-        :style="{ ...coverGhostStyle, background: coverGhost.pastel ?? 'var(--color-skeleton)' }"
+        :class="{
+          'cover-ghost--moving': coverGhostMoving,
+          'cover-ghost--fading': coverGhostFading,
+          'cover-ghost--pastel': !coverGhost.src,
+        }"
+        :style="{ ...coverGhostStyle, background: coverGhost.pastel ?? 'var(--color-tag-bg)' }"
       >
         <img v-if="coverGhost.src" :src="coverGhost.src" class="cover-ghost__img" alt="">
+        <template v-else>
+          <Icon icon="tabler:quote-filled" width="40" height="40" class="overlay-media-quote" aria-hidden="true" />
+          <h3 class="overlay-media-title">{{ coverGhost.title }}</h3>
+        </template>
       </div>
       <div
         class="post-detail-page"
@@ -629,6 +642,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   opacity: 0;
   transform: translateZ(0);
+  transition: opacity 0.18s ease;
 }
 
 .post-detail-overlay__cover--ready {
@@ -675,6 +689,24 @@ onBeforeUnmount(() => {
   z-index: 2700;
   overflow: hidden;
   pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.cover-ghost--fading {
+  opacity: 0;
+}
+
+/* 幽灵的文字帖形态：引号 + 标题居中，与媒体区渲染一致 */
+.cover-ghost--pastel .overlay-media-quote {
+  opacity: 0.3;
+}
+
+.cover-ghost--pastel .overlay-media-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.7;
+  font-weight: 600;
+  text-align: center;
 }
 
 .cover-ghost--moving {
@@ -705,11 +737,15 @@ onBeforeUnmount(() => {
 }
 
 .overlay-media-frame {
-  width: 100%;
-  height: 100%;
+  position: relative;
+  height: min(100%, 86vh);
+  aspect-ratio: 3 / 4;
+  max-width: 100%;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
   opacity: 0;
   transform: translateZ(0);
 }
@@ -718,36 +754,51 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
+/* 与首页卡片封面同款 cover 裁切：FLIP 落定零跳变（看全图走详情内图片灯箱） */
 .overlay-media-img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
 }
 
+/* 文字帖排版：与卡片 note-card__text-cover 同款（引号左上/标题左对齐/短横线右下） */
 .overlay-media-frame--pastel {
-  flex-direction: column;
-  gap: 16px;
-  padding: 48px;
+  padding: 44px 40px;
+  align-items: flex-start;
+  gap: 14px;
   color: var(--color-text);
 }
 
 .overlay-media-quote {
+  position: absolute;
+  top: 24px;
+  left: 24px;
   opacity: 0.3;
 }
 
 .overlay-media-title {
   margin: 0;
   max-width: 100%;
-  font-size: 26px;
-  line-height: 1.7;
+  font-size: 17px;
+  line-height: 1.6;
   font-weight: 600;
-  text-align: center;
+  text-align: left;
   display: -webkit-box;
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 8;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+.overlay-media-mark {
+  position: absolute;
+  right: 28px;
+  bottom: 20px;
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.22);
 }
 
 /* 弹层右栏：信息流 + 评论一体滚动，底部数据条钉住 */

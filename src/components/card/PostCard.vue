@@ -67,6 +67,7 @@ function onCardClick(e: MouseEvent) {
   captureDetailCover({
     src: coverImage.value,
     pastel: coverImage.value ? undefined : textCoverColor.value,
+    title: post.Title,
     x: rect.left,
     y: rect.top,
     width: rect.width,
