@@ -15,6 +15,8 @@ import AppDatetimePicker from '@/components/AppDatetimePicker.vue'
 import { showMsg } from '@/components/MessageBox'
 import PostList from '@/components/PostList.vue'
 import { usePostView } from '@/composables/usePostView'
+import { useSearchHistory } from '@/composables/useSearchHistory'
+import { fetchHotQueries, type HotQuery } from '@/api/ragSearch'
 import { usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
 
@@ -36,12 +38,29 @@ const smartError = ref('')
 const initialized = ref(false)
 const _initFilterOpen = true
 
+// —— 搜索历史 / 大家都在搜（未搜索时的空态内容） ——
+const { items: historyItems, addSearchHistory, removeSearchHistory, clearSearchHistory } = useSearchHistory()
+const hotQueries = ref<HotQuery[]>([])
+
+function searchWord(word: string) {
+  const w = word.trim()
+  if (!w)
+    return
+  searchInput.value = w
+  keyword.value = w
+  if (isSmartMode.value)
+    void runSmartSearch()
+  else
+    void runSearch()
+}
+
 async function runSearch() {
   isSmartMode.value = false
   smartError.value = ''
   filtering.value = true
   hasMore.value = true
   refreshPosts()
+  addSearchHistory(keyword.value)
   search(keyword.value, route.query?.partition as typeof Partitions[number] | undefined)
   setSearchTimeRange(timeFrom.value, timeTo.value)
   await update()
@@ -52,6 +71,7 @@ async function runSearch() {
 async function runSmartSearch() {
   if (!keyword.value)
     return
+  addSearchHistory(keyword.value)
   isSmartMode.value = true
   smartLoading.value = true
   smartError.value = ''
@@ -103,8 +123,9 @@ function loadMore() {
 
 async function initializeFromRoute() {
   const query = route.query
+  // 无关键词直进：静默返回，由「搜索历史 / 大家都在搜」空态接手
   if (!('sinfo' in query))
-    return showMsg('未知的搜索')
+    return
   const sinfo = query.sinfo as string
   keyword.value = sinfo
   searchInput.value = sinfo
@@ -133,6 +154,9 @@ async function initializeFromRoute() {
 onMounted(async () => {
   await initializeFromRoute()
   initialized.value = true
+  fetchHotQueries(8)
+    .then(list => hotQueries.value = list.slice(0, 8))
+    .catch(() => {})
 })
 
 watch(
@@ -202,8 +226,8 @@ watch(
         </div>
       </div>
 
-      <!-- 筛选行：关键词 + 时间筛选 -->
-      <div class="search-page__filterrow">
+      <!-- 筛选行：关键词 + 时间筛选（未搜索时隐藏，显示历史/热搜空态） -->
+      <div v-show="keyword" class="search-page__filterrow">
         <p v-if="keyword && !isSmartMode" class="search-page__keyword">
           关键词：<span>{{ keyword }}</span>
         </p>
@@ -251,22 +275,76 @@ watch(
       </div>
     </header>
 
+    <!-- 未搜索：历史 + 大家都在搜 -->
+    <div v-if="!keyword" class="search-page__explore">
+      <div v-if="historyItems.length" class="search-page__block">
+        <div class="search-page__block-head">
+          <span class="search-page__block-title">搜索历史</span>
+          <button type="button" class="search-page__block-clear" @click="clearSearchHistory">
+            <Icon icon="tabler:trash" width="14" height="14" aria-hidden="true" />
+            清空
+          </button>
+        </div>
+        <div class="search-page__chips">
+          <button
+            v-for="word in historyItems"
+            :key="word"
+            type="button"
+            class="search-page__word-chip"
+            @click="searchWord(word)"
+          >
+            <Icon icon="tabler:history" width="14" height="14" aria-hidden="true" />
+            {{ word }}
+            <span
+              class="search-page__word-remove"
+              role="button"
+              aria-label="删除该条历史"
+              @click.stop="removeSearchHistory(word)"
+            >
+              <Icon icon="tabler:x" width="12" height="12" aria-hidden="true" />
+            </span>
+          </button>
+        </div>
+      </div>
 
+      <div v-if="hotQueries.length" class="search-page__block">
+        <div class="search-page__block-head">
+          <span class="search-page__block-title">大家都在搜</span>
+        </div>
+        <div class="search-page__chips">
+          <button
+            v-for="(hot, i) in hotQueries"
+            :key="hot.query"
+            type="button"
+            class="search-page__word-chip"
+            @click="searchWord(hot.query)"
+          >
+            <span class="search-page__word-rank" :class="{ 'search-page__word-rank--hot': i < 3 }">{{ i + 1 }}</span>
+            {{ hot.query }}
+          </button>
+        </div>
+      </div>
 
-    <p v-if="smartLoading" class="search-page__status">
-      智能检索中...
-    </p>
-    <p v-if="smartError" class="search-page__error">
-      {{ smartError }}
-    </p>
+      <div v-if="!historyItems.length && !hotQueries.length" class="search-page__explore-empty">
+        输入关键词开始搜索
+      </div>
+    </div>
 
-    <PostList
-      :posts="posts"
-      :is-dense="isDense"
-      :is-loading="isLoading || filtering || smartLoading"
-      :has-more="hasMore"
-      @bottom="loadMore"
-    />
+    <template v-else>
+      <div v-show="smartLoading" class="search-page__status">
+        智能检索中…
+      </div>
+      <p v-if="smartError" class="search-page__error">
+        {{ smartError }}
+      </p>
+      <PostList
+        :posts="posts"
+        :is-dense="isDense"
+        :is-loading="isLoading || filtering || smartLoading"
+        :has-more="hasMore"
+        @bottom="loadMore"
+      />
+    </template>
   </div>
 </template>
 
@@ -281,9 +359,14 @@ watch(
 }
 
 .search-page__head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   width: 100%;
   max-width: 720px;
   margin: 0 auto 16px;
+  padding: 12px 0 10px;
+  background: var(--color-card);
 }
 
 /* 大搜索胶囊 + 模式切换 */
@@ -485,6 +568,105 @@ watch(
   &:disabled {
     opacity: 0.5;
   }
+}
+
+/* 未搜索空态：搜索历史 + 大家都在搜 */
+.search-page__explore {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.search-page__block {
+  margin-bottom: 22px;
+}
+
+.search-page__block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.search-page__block-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.search-page__block-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.search-page__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search-page__word-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+
+.search-page__word-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-error);
+  }
+}
+
+.search-page__word-rank {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+
+  &--hot {
+    color: var(--color-like);
+  }
+}
+
+.search-page__explore-empty {
+  padding: 48px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-muted);
 }
 
 .search-page__status {
