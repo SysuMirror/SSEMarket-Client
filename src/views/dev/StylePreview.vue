@@ -7,6 +7,7 @@ import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
 import PcSidebar from '@/components/PcSidebar.vue'
 import PcTopBar from '@/components/PcTopBar.vue'
 import PostList from '@/components/PostList.vue'
+import { setColorMode } from '@/composables/useColorMode'
 
 // 预览页标记：屏蔽全局提示浮层（未登录时 App 层会话恢复会触发 401 提示，污染预览）
 onMounted(() => document.body.classList.add('dev-preview'))
@@ -123,11 +124,10 @@ const posts = computed<Post[]>(() => specs.map((s, i) => {
   } satisfies Post
 }))
 
-const dark = ref(false)
+const dark = ref(document.body.classList.contains('dark-mode'))
 function toggleDark() {
   dark.value = !dark.value
-  document.body.classList.toggle('dark-mode', dark.value)
-  localStorage.setItem('mode', dark.value ? 'dark-mode' : 'light-mode')
+  setColorMode(dark.value ? 'dark' : 'light')
 }
 </script>
 

@@ -3,6 +3,7 @@ import { Icon } from '@iconify/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UserAvatar from '@/components/UserAvatar.vue'
+import { colorMode, setColorMode, type ColorMode } from '@/composables/useColorMode'
 import { useUserStore } from '@/store/userStore'
 
 defineProps<{
@@ -46,13 +47,20 @@ const items = computed<SidebarItem[]>(() => [
     : { to: '/auth/login', label: '登录', icon: 'tabler:user' },
 ])
 
-/* —— 「更多」面板：低频入口收纳（路由项 + 关于我们外链）；深色模式切换保留在顶栏 —— */
+/* —— 「更多」面板：低频入口收纳（路由项 + 关于我们外链） —— */
 const moreItems: SidebarItem[] = [
   { to: '/messages', label: '消息', icon: 'tabler:message', badge: true },
   { to: '/save', label: '收藏', icon: 'tabler:bookmark' },
   { to: '/history', label: '历史', icon: 'tabler:history' },
   { to: '/feedback', label: '反馈', icon: 'tabler:flag' },
   { to: '/options', label: '设置', icon: 'tabler:settings' },
+]
+
+/* —— 显示模式三段切换（浅色 / 深色 / 跟随系统），状态由 useColorMode 单例托管 —— */
+const colorModeOptions: { value: ColorMode, label: string }[] = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'auto', label: '跟随系统' },
 ]
 
 function isActive(to: string, exact?: boolean) {
@@ -186,6 +194,24 @@ onBeforeUnmount(() => {
                 {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
               </span>
             </RouterLink>
+            <!-- 显示模式：三段切换，独立于路由项的一行设置（侧栏较窄，选项用纯文字 pill） -->
+            <div class="pc-sidebar__item pc-sidebar__mode-row">
+              <span class="pc-sidebar__label">显示模式</span>
+              <div class="pc-mode-seg" role="radiogroup" aria-label="显示模式">
+                <button
+                  v-for="opt in colorModeOptions"
+                  :key="opt.value"
+                  type="button"
+                  class="pc-mode-seg__opt"
+                  :class="{ 'pc-mode-seg__opt--active': colorMode === opt.value }"
+                  role="radio"
+                  :aria-checked="colorMode === opt.value"
+                  @click="setColorMode(opt.value)"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </div>
             <a
               href="https://ssemarket.cn/2026/08/20/%E8%BD%AF%E5%B7%A5%E9%9B%86%E5%B8%82%E5%B9%B3%E5%8F%B0%E7%9F%A9%E9%98%B5/"
               target="_blank"
@@ -362,14 +388,14 @@ onBeforeUnmount(() => {
 }
 
 /* 向上展开的收纳面板：与侧栏左右边缘对齐（负 margin 抵消侧栏内边距），
-   token 取色，暗色自动适配 */
+   token 取色，暗色自动适配；宽度加放以便容纳显示模式行 */
 .pc-sidebar__panel {
   position: absolute;
   left: -12px;
   bottom: calc(100% + 8px);
   z-index: 30;
   box-sizing: border-box;
-  width: calc(100% + 24px);
+  width: calc(100% + 56px);
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -379,6 +405,58 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-float);
   transform-origin: bottom left;
+}
+
+/* 显示模式行：行体不可点（与可点行区分），交互集中在右侧分段控件 */
+.pc-sidebar__mode-row {
+  cursor: default;
+
+  .pc-sidebar__label {
+    font-size: 14px;
+  }
+
+  &:hover {
+    background: transparent;
+  }
+}
+
+/* 分段控件：浅灰轨道，选中项白底浮起（暗色跟随 token 自动适配） */
+.pc-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-hover);
+  flex-shrink: 0;
+}
+
+.pc-mode-seg__opt {
+  appearance: none;
+  border: none;
+  padding: 3px 6px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &--active {
+    background: var(--color-card);
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  }
 }
 
 /* 面板出入场：轻量上浮 + 淡入 */
