@@ -1,36 +1,39 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
+import type { AssistPostData } from '@/api/assist'
+
+import type { DigestPrefData } from '@/api/digestPref'
 import type { LotteryDetail } from '@/api/lottery/lottery'
 import type { Comment } from '@/types/comment'
-
 import type { Post } from '@/types/post'
-import type { AssistPostData } from '@/api/assist'
-import type { DigestPrefData } from '@/api/digestPref'
-import type { Ref } from 'vue'
-import { fetchAssistPost } from '@/api/assist'
-import { getDigestPref } from '@/api/digestPref'
-import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
-import { textCoverColorFor } from '@/composables/useDetailCover'
-import { extractPostImages } from '@/utils/postImages'
-
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { fetchAssistPost } from '@/api/assist'
 import { getCommentsByPostID } from '@/api/browse/getComment'
 import { getPostByID } from '@/api/browse/getPost'
+import { getDigestPref } from '@/api/digestPref'
+
 import { sendComment } from '@/api/editPostAndComment/editComment'
 import { getLotteryDetail } from '@/api/lottery/lottery'
-import { likePost } from '@/api/SaveAndLike/SaveAndLike'
+import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import BasicInfo from '@/components/BasicInfo.vue'
 import DetailCard from '@/components/card/DetailCard.vue'
-import PostWatchButton from '@/components/PostWatchButton.vue'
-import VoteLink from '@/components/VoteLink.vue'
 import CommentSortSwitch from '@/components/CommentSortSwitch.vue'
 import { showImg } from '@/components/ImageShower'
 import LotteryDetailBox from '@/components/LotteryDetailBox.vue'
+import MarkdownContainer from '@/components/MarkdownContainer.vue'
 import { showMsg } from '@/components/MessageBox'
+import PostWatchButton from '@/components/PostWatchButton.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
+import VoteLink from '@/components/VoteLink.vue'
+import { textCoverColorFor } from '@/composables/useDetailCover'
 import { isDigestPrefEnabled } from '@/config/digestPref'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
+import { debounceAsync } from '@/utils/debounced'
+import { extractPostImages } from '@/utils/postImages'
 import { strHandler } from '@/utils/strHandler'
 import { setTitle } from '@/utils/title'
 
@@ -39,6 +42,7 @@ const { removeNewPostId } = useNewPostsStore()
 
 const CommentCard = defineAsyncComponent(() => import('@/components/card/CommentCard.vue'))
 const MarkdownEditor = defineAsyncComponent(() => import('@/components/MarkdownEditor.vue'))
+const OldImages = defineAsyncComponent(() => import('@/components/OldImages.vue'))
 const AiPostDetailCard = defineAsyncComponent(() => import('@/components/ai-post-assist/AiPostDetailCard.vue'))
 const DigestPrefModal = defineAsyncComponent(() => import('@/components/DigestPrefModal.vue'))
 
@@ -49,6 +53,8 @@ const { userInfo } = useUserStore()
 // PC 端帖子详情一律以弹层展示（分享直链同样生效）；移动端保持普通页面
 const isPC = inject<Ref<boolean>>('isPC', ref(false))
 const isOverlay = computed(() => isPC.value)
+/** 移动端 = 非弹层分支：沉浸式详情页，顶部条/底部操作条由本页自备 */
+const isMobile = computed(() => !isPC.value)
 
 function closeOverlay() {
   const state = window.history.state as { back?: string } | null
@@ -117,6 +123,77 @@ async function likeFromBar() {
     return
   }
   infoChange('like')
+}
+
+/* ===== 移动端沉浸页：顶部条 / 底部操作条（评论提交复用弹层 overlay* 链路） ===== */
+
+/** 作者用户 ID：头像链去个人主页 + 正文 @ 提及预解析（与 DetailCard 同规则） */
+const profileOwnerId = computed(() => {
+  const p = post.value
+  if (!p)
+    return 0
+  const n = Number(p.UserID ?? (p as { userID?: number }).userID ?? (p as { user_id?: number }).user_id)
+  return Number.isFinite(n) && n > 0 ? n : 0
+})
+
+/** 正文 @ 昵称预解析列表（作者本人） */
+const extraMentionUsers = computed(() => {
+  const p = post.value
+  const list: Array<{ name: string, userID: number }> = []
+  const name = (p?.UserName || '').trim()
+  const id = profileOwnerId.value
+  if (name && id > 0)
+    list.push({ name, userID: id })
+  return list
+})
+
+/** 元信息发布时间（正文之后 12px 灰字） */
+const postTimeText = computed(() => {
+  const p = post.value
+  if (!p?.PostTime)
+    return ''
+  return new Date(p.PostTime).toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+})
+
+/** 顶部条「收藏」：走 savePost 接口，成功后经既有 infoChange('save') 同步状态（防抖防连点） */
+const saveFromTopbar = debounceAsync(async () => {
+  const p = post.value
+  if (!p)
+    return
+  try {
+    const { ok, msg, isSaved } = await savePost(p.PostID, userInfo.phone)
+    if (!ok) {
+      showMsg(msg || '失败了:-(', 'error')
+      return
+    }
+    infoChange('save', isSaved ?? !p.IsSaved)
+  }
+  catch (e) {
+    console.error(e)
+    showMsg('失败了:-(', 'error')
+  }
+})
+
+/** 移动端键盘高度：键盘弹起时 visualViewport 收缩，底部操作条整体抬升（与 ChatView 同思路） */
+const keyboardInset = ref(0)
+
+function syncKeyboardInset() {
+  if (!isMobile.value) {
+    keyboardInset.value = 0
+    return
+  }
+  const vv = window.visualViewport
+  if (!vv) {
+    keyboardInset.value = 0
+    return
+  }
+  keyboardInset.value = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
 }
 
 /** 弹层媒体区封面：与瀑布流卡片同源提取（首图） */
@@ -273,6 +350,8 @@ function infoChange(type: 'like' | 'save' | 'delete' | 'comment' | 'privacy', pa
 
 onMounted(async () => {
   window.addEventListener('keydown', onOverlayKeydown)
+  window.visualViewport?.addEventListener('resize', syncKeyboardInset)
+  window.visualViewport?.addEventListener('scroll', syncKeyboardInset)
   try {
     const ID = Number(route.params.id)
     const curPost = await getPostByID(ID, userInfo.phone)
@@ -293,6 +372,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onOverlayKeydown)
+  window.visualViewport?.removeEventListener('resize', syncKeyboardInset)
+  window.visualViewport?.removeEventListener('scroll', syncKeyboardInset)
 })
 </script>
 
@@ -310,7 +391,7 @@ onBeforeUnmount(() => {
       </button>
       <div
         class="post-detail-page"
-        :class="{ 'post-detail-page--overlay': isOverlay }"
+        :class="{ 'post-detail-page--overlay': isOverlay, 'post-detail-page--mobile': isMobile }"
         @click="clickHandler"
         @comment-handle="commentHandler"
       >
@@ -424,49 +505,148 @@ onBeforeUnmount(() => {
           </aside>
         </template>
         <template v-else>
-          <DetailCard
-            v-if="post"
-            :post="post"
-            @info-change="infoChange"
-            @watch-change="(w) => { if (post) post.IsWatched = w }"
-          />
-          <section v-if="post && lottery" class="lottery-detail-wrap">
-            <LotteryDetailBox
-              :post-i-d="post.PostID"
-              :lottery="lottery"
-              @refresh="loadLottery"
+          <!-- 移动端沉浸页：本页自备顶部条 / 内容区 / 底部操作条（安全区自行让位） -->
+          <header class="pd-m-topbar">
+            <button
+              type="button"
+              class="pd-m-topbar__back"
+              aria-label="返回"
+              @click="closeOverlay"
+            >
+              <Icon icon="tabler:chevron-left" width="22" height="22" aria-hidden="true" />
+            </button>
+            <div class="pd-m-topbar__author">
+              <UserAvatar
+                v-if="post"
+                :src="post.UserAvatar"
+                :user-id="profileOwnerId"
+                :user-identity="post.UserIdentity"
+                :user-name="post.UserName"
+                :user-score="0"
+              />
+            </div>
+            <button
+              v-if="post"
+              type="button"
+              class="pd-m-topbar__save"
+              :class="{ 'pd-m-topbar__save--on': post.IsSaved }"
+              :aria-pressed="!!post.IsSaved"
+              @click="saveFromTopbar()"
+            >
+              <Icon
+                :icon="post.IsSaved ? 'tabler:bookmark-filled' : 'tabler:bookmark'"
+                width="15"
+                height="15"
+                aria-hidden="true"
+              />
+              {{ post.IsSaved ? '已收藏' : '收藏' }}
+            </button>
+          </header>
+
+          <div v-if="post" class="pd-m-body">
+            <div class="pd-m-titlewrap">
+              <span v-if="post.IsPrivate" class="pd-m-private-badge">仅自己可见</span>
+              <h1 class="pd-m-title">
+                {{ post.Title || '' }}
+              </h1>
+            </div>
+            <MarkdownContainer
+              :markdown-content="post.Content || 'loading'"
+              open-links-in-new-tab
+              :extra-mention-users="extraMentionUsers"
             />
-          </section>
-          <AiPostDetailCard
-            v-if="post && aiAssistData"
-            :data="aiAssistData"
-            :post-id="post.PostID"
-          />
-          <button
-            v-if="digestBtnVisible"
-            class="digest-pref-entry"
-            type="button"
-            @click="showDigestPrefModal = true"
-          >
-            调整日报倾向
-          </button>
-          <section v-if="post" class="comment-panel">
-            <header class="comment-panel__header">
-              <h2 class="comment-panel__title">
-                评论
-                <span class="comment-panel__count">{{ post.Comment }}</span>
-              </h2>
-              <CommentSortSwitch v-model="commentTimeOrder" />
-            </header>
-            <CommentCard
-              v-for="c in sortedComments"
-              :key="c.PcommentID"
-              :comment="c"
+            <OldImages v-if="post.Photos" :photos="post.Photos" />
+            <div class="pd-m-time">
+              {{ postTimeText }}
+            </div>
+            <!-- 码住/投票胶囊行 -->
+            <section class="pd-m-section">
+              <div class="pd-m-quick">
+                <PostWatchButton
+                  :post-i-d="post.PostID"
+                  :watched="!!post.IsWatched"
+                  variant="prominent"
+                  @watched-change="(w) => { if (post) post.IsWatched = w }"
+                />
+                <VoteLink :post-i-d="post.PostID" variant="prominent" />
+              </div>
+            </section>
+            <section v-if="lottery" class="lottery-detail-wrap">
+              <LotteryDetailBox
+                :post-i-d="post.PostID"
+                :lottery="lottery"
+                @refresh="loadLottery"
+              />
+            </section>
+            <AiPostDetailCard
+              v-if="aiAssistData"
+              :data="aiAssistData"
               :post-id="post.PostID"
-              :commentable="true"
-              :is-dense="false"
             />
-          </section>
+            <button
+              v-if="digestBtnVisible"
+              class="digest-pref-entry"
+              type="button"
+              @click="showDigestPrefModal = true"
+            >
+              调整日报倾向
+            </button>
+            <!-- 评论区：共 N 条评论 + 排序切换 + 楼层列表 -->
+            <section class="comment-panel pd-m-comments">
+              <header class="comment-panel__header">
+                <h2 class="comment-panel__title">
+                  共 {{ post.Comment }} 条评论
+                </h2>
+                <CommentSortSwitch v-model="commentTimeOrder" />
+              </header>
+              <CommentCard
+                v-for="c in sortedComments"
+                :key="c.PcommentID"
+                :comment="c"
+                :post-id="post.PostID"
+                :commentable="true"
+                :is-dense="false"
+              />
+            </section>
+          </div>
+
+          <!-- 底部固定区：评论编辑器（展开在操作条上方）+ 操作条；键盘弹起整体抬升 -->
+          <div
+            v-if="post"
+            class="pd-m-bottom"
+            :style="{ '--pd-kb-inset': `${keyboardInset}px` }"
+          >
+            <div v-if="overlayCompose" class="pd-m-compose">
+              <MarkdownEditor
+                v-model="overlayComment"
+                compact
+                placeholder="写下你的评论…（@昵称+空格 可通知对方）"
+                :submit-busy="overlaySubmitting"
+                @send="submitOverlayComment"
+              />
+            </div>
+            <footer class="pd-m-actionbar">
+              <button
+                type="button"
+                class="pd-m-actionbar__pill"
+                @click="overlayCompose = !overlayCompose"
+              >
+                <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
+                说点什么…
+              </button>
+              <div class="pd-m-actionbar__stats">
+                <BasicInfo
+                  time=""
+                  hide-time
+                  layout="inline"
+                  :comment="post.Comment"
+                  :is-like="post.IsLiked"
+                  :like="post.Like"
+                  @like-change="likeFromBar"
+                />
+              </div>
+            </footer>
+          </div>
         </template>
         <DigestPrefModal
           v-if="showDigestPrefModal"
@@ -604,7 +784,6 @@ onBeforeUnmount(() => {
 .cover-ghost--fading {
   opacity: 0;
 }
-
 
 .cover-ghost--moving {
   transition:
@@ -776,7 +955,9 @@ onBeforeUnmount(() => {
   font-size: 14px;
   text-align: left;
   white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
     background: var(--color-hover);
@@ -837,16 +1018,6 @@ onBeforeUnmount(() => {
   padding: 12px 2px 48px;
   color: var(--color-text);
   background: var(--color-card);
-}
-
-/* 普通页面（含移动端）：去卡片化，白底铺满、正文直出（对齐移动端笔记页） */
-.post-detail-page:not(.post-detail-page--overlay) :deep(.detail-card) {
-  margin: 0;
-  padding: 8px 4px;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
 }
 
 /* 抽奖盒跟随主列满宽，与帖子卡片同宽对齐 */
@@ -915,6 +1086,276 @@ onBeforeUnmount(() => {
     border-color: var(--accent);
     color: var(--accent);
     background: var(--accent-soft);
+  }
+}
+
+/* ===== 移动端沉浸详情页（meta.immersive）：顶部条 / 内容区 / 底部操作条 =====
+   置于基础 .post-detail-page 规则之后，同特异性靠源顺序覆盖其 padding/max-width */
+
+/* 根容器：去掉基础留白，沉浸页通铺白底；高度撑满滚动区避免短内容露底 */
+.post-detail-page--mobile {
+  min-height: 100%;
+  padding: 0;
+}
+
+/* 顶部条：固定吸顶（同时盖住壳层隐藏顶栏留下的空条），
+   高度 = 壳层顶栏变量 + 顶部安全区，白底 + 底部发丝分割线 */
+.pd-m-topbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: calc(var(--layout-header-h, 44px) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 8px 0;
+  background: var(--color-card);
+  border-bottom: 1px solid var(--color-hr);
+}
+
+/* 圆形返回钮：有历史则 back，否则回首页（复用 closeOverlay 兜底） */
+.pd-m-topbar__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+  }
+}
+
+/* 作者：32px 圆头像 + 昵称 15px/600（点头像去主页由 UserAvatar 自带） */
+.pd-m-topbar__author {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+
+  :deep(.user) {
+    --userImage: 32px;
+    width: auto;
+    height: 32px;
+    min-height: 32px;
+  }
+
+  :deep(.user__cluster) {
+    align-items: center;
+    min-height: 32px;
+  }
+
+  :deep(.user-meta) {
+    margin-left: 8px;
+    justify-content: center;
+  }
+
+  :deep(.user-name) {
+    font-size: 15px;
+    font-weight: 600;
+  }
+}
+
+/* 收藏钮：图标 + 文字，激活态主色软底（走 savePost/infoChange 链路） */
+.pd-m-topbar__save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 4px;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  &--on,
+  &--on:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+/* 内容区：负外边距破出 .content 的 12px 侧留白通铺，内文统一 16px；
+   底部 padding 预留固定操作条高度，防最后楼层被盖；列方向 flex 让
+   日报倾向等 align-self 子项与根容器行为一致 */
+.pd-m-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: calc(100% + 24px);
+  max-width: none;
+  margin: 0 -12px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 标题：22px/800 重字重 */
+.pd-m-titlewrap {
+  margin: 2px 0 10px;
+}
+
+.pd-m-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* 私密徽标：主色系小胶囊 */
+.pd-m-private-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 元信息：发布时间 12px 灰字 */
+.pd-m-time {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* 分区：通栏发丝分割线，内边距与正文 16px 对齐 */
+.pd-m-section {
+  margin: 14px -16px 0;
+  padding: 12px 16px 2px;
+  border-top: 1px solid var(--color-hr);
+}
+
+/* 码住/投票胶囊行 */
+.pd-m-quick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 评论区：通栏分割线 + 「共 N 条评论」标题行 */
+.comment-panel.pd-m-comments {
+  margin: 14px -16px 0;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--color-hr);
+}
+
+.pd-m-comments .comment-panel__header {
+  margin: 0;
+}
+
+/* 底部固定区：评论编辑器 + 操作条；--pd-kb-inset 为键盘抬升量（视觉视口实测） */
+.pd-m-bottom {
+  position: fixed;
+  right: 0;
+  bottom: var(--pd-kb-inset, 0px);
+  left: 0;
+  z-index: 1300;
+  box-sizing: border-box;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--color-card);
+  border-top: 1px solid var(--color-hr);
+}
+
+/* 评论编辑器：展开时位于操作条正上方 */
+.pd-m-compose {
+  box-sizing: border-box;
+  padding: 10px 16px 0;
+  background: var(--color-card);
+}
+
+/* 操作条：左「说点什么…」pill + 右 点赞/评论数 */
+.pd-m-actionbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+}
+
+/* 「说点什么…」pill：点击展开评论编辑器 */
+.pd-m-actionbar__pill {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+
+/* 右侧统计：点赞（可点）+ 评论数 */
+.pd-m-actionbar__stats {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: 0;
+
+  :deep(.basic-info) {
+    width: auto;
+  }
+
+  :deep(.basic-info__stats) {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  :deep(.basic-info__stats-group) {
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  :deep(.basic-info__icon) {
+    width: 18px;
+    height: 18px;
+  }
+
+  :deep(.basic-info__stat) {
+    font-size: 13px;
   }
 }
 </style>
