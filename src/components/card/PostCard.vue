@@ -657,6 +657,11 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   flex-shrink: 0;
 }
 
+/* 信息流小头像（20px）不叠身份角标——占比过大且无法辨识，作者身份进详情页可见 */
+.note-card__footer :deep(.user-identity) {
+  display: none;
+}
+
 /* UserAvatar 根元素自带 --userImage 声明，须在同一元素上覆盖 */
 .note-card__avatar.user--compact {
   --userImage: 20px;
