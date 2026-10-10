@@ -331,7 +331,7 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
       />
       <span class="note-card__author" :title="postTimeText">{{ post.UserName }}</span>
       <span
-        v-if="post.UserScore >= 0"
+        v-if="post.UserScore >= 0 && !post.IsAnonymous"
         class="note-card__level"
         :class="`lv-tone-${levelToneHandler(post.UserScore)}`"
         :title="`作者等级（经验 ${post.UserScore}）`"
