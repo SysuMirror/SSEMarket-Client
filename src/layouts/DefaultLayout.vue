@@ -6,6 +6,7 @@ import {
   onUnmounted,
   provide,
   ref,
+  shallowRef,
   watch,
   watchEffect,
 } from 'vue'
@@ -13,7 +14,6 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 
 import { useChat } from '@/composables/useChat'
-import { HomeViewAsync } from '@/router/viewRegistry'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useNoticeStore } from '@/store/noticeStore'
 import { showSnackbar } from '@/utils/snackbar'
@@ -45,9 +45,26 @@ const isPC = computed(() => {
 })
 provide('isPC', isPC)
 
-/** PC 端帖子详情为覆盖式弹窗：router-view 保持渲染首页瀑布流作背景衬底，
+/** PC 端帖子详情为覆盖式弹窗：router-view 渲染来源页作背景衬底，
     详情弹窗由布局层覆盖挂载（对齐主流社区的容器生长过渡需要背景内容可见） */
 const isPcDetailOverlay = computed(() => isPC.value && route.name === 'Postdetail')
+
+/**
+ * 背景衬底只认「SPA 内真实来源页」：进入详情前记录上一个非详情路由及其组件，
+ * 直链/刷新进入详情时无来源记录，走干净弹窗（router-view 正常渲染详情）。
+ */
+const overlayBackground = shallowRef<{ component: unknown, path: string } | null>(null)
+
+watch(() => route.path, (_to, from) => {
+  // 记录最近一个「非详情路由」：从它点进详情时作为弹窗背景衬底
+  if (!from || from.startsWith('/postdetail'))
+    return
+  // children 路由取最深匹配（matched[0] 是 DefaultLayout 自身）
+  const resolved = router.resolve(from)
+  const comp = resolved.matched[resolved.matched.length - 1]?.components?.default
+  if (comp)
+    overlayBackground.value = { component: comp, path: from }
+}, { immediate: true })
 
 /** 移动端沉浸页（meta.immersive）：隐藏全局顶栏/底栏，由页面自带头部/操作条 */
 const isImmersive = computed(() => !isPC.value && route.meta.immersive === true)
@@ -184,11 +201,11 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
         </template>
         <router-view v-slot="{ Component }">
           <KeepAlive include="HomeView,PartitionView">
-            <component :is="isPcDetailOverlay ? HomeViewAsync : Component" :key="isPcDetailOverlay ? '/' : route.path" />
+            <component :is="overlayBackground?.component ?? Component" :key="overlayBackground?.path ?? route.path" />
           </KeepAlive>
         </router-view>
-        <!-- PC 详情弹窗：脱离路由渲染，覆盖在背景衬底之上 -->
-        <PostDetailPage v-if="isPcDetailOverlay" />
+        <!-- 详情弹窗（仅在有真实来源页衬底时由布局层挂载；直链走 router-view 正常渲染） -->
+        <PostDetailPage v-if="overlayBackground" />
       </div>
     </main>
   </div>
