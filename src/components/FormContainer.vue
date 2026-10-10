@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { CustomFormData } from '@/composables/FormExam'
 
+import { useSlots } from 'vue'
+
 import FormInput from '@/components/FormInput.vue'
 
 defineProps({
@@ -29,6 +31,12 @@ defineProps({
 })
 
 defineEmits(['submitForm'])
+
+/* 各字段可注入输入框右侧扩展区（如发码胶囊钮）：插槽名固定为 suffix-<字段id> */
+const slots = useSlots()
+function hasSuffixSlot(id: string) {
+  return Boolean(slots[`suffix-${id}`])
+}
 </script>
 
 <template>
@@ -50,7 +58,11 @@ defineEmits(['submitForm'])
         :label="item.label"
         :type="item.type || ''"
         :autocomplete="item.autocomplete || 'off'"
-      />
+      >
+        <template v-if="hasSuffixSlot(item.id)" #suffix>
+          <slot :name="`suffix-${item.id}`" />
+        </template>
+      </FormInput>
       <div class="auth-card__slot">
         <slot />
       </div>
@@ -66,7 +78,7 @@ defineEmits(['submitForm'])
 </template>
 
 <style scoped lang="scss">
-/* 通用内容卡：token 卡底 + 1px 边框 + 大圆角 + 大内边距，静置不加阴影 */
+/* 通用内容卡：token 卡底 + 1px 边框 + 大圆角 + 大内边距，轻阴影与页面底拉开层次 */
 .auth-card {
   width: 100%;
   box-sizing: border-box;
@@ -74,6 +86,12 @@ defineEmits(['submitForm'])
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   padding: 1.75rem 1.5rem 2rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+}
+
+/* 暗色下阴影加深，保证卡片层次可感知（装饰性半透明黑） */
+:global(body.dark-mode) .auth-card {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
 }
 
 @media (min-width: 640px) {

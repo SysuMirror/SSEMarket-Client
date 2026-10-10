@@ -1,7 +1,9 @@
 <!-- eslint-disable regexp/no-super-linear-backtracking -->
 <script lang="ts" setup>
 import type { CustomFormData } from '@/composables/FormExam'
+import { Icon } from '@iconify/vue'
 import { computed, ref, useTemplateRef } from 'vue'
+
 import { useRouter } from 'vue-router'
 
 import { getInfo } from '@/api/info/getInfo'
@@ -13,6 +15,7 @@ import FormContainer from '@/components/FormContainer.vue'
 import { showMsg } from '@/components/MessageBox.jsx'
 import { useFormExam } from '@/composables/FormExam'
 import { useUserStore } from '@/store/userStore'
+import { useResendCountdown } from '@/utils/FormExam'
 
 const router = useRouter()
 const { setToken, setRefreshToken, setUserInfo } = useUserStore()
@@ -69,6 +72,15 @@ const emailIsCorrect = computed(() => {
 
 const { correct } = useFormExam(registerForm)
 
+/* 发码倒计时：纯 UI 防抖，仅控制胶囊钮禁用与文案，发送逻辑原样 */
+const { remaining, isCounting, start: startCountdown } = useResendCountdown()
+
+const sendPillText = computed(() => {
+  if (isCounting.value)
+    return `${remaining.value}s 后重发`
+  return emailIsCorrect.value ? '发送验证码' : '先填写邮箱'
+})
+
 // const passwordIsCorrect = computed(() => {
 //   const password = registerForm.value[2].value
 //   const password2 = registerForm.value[3].value
@@ -85,6 +97,7 @@ async function sendCodeAction() {
     return
   }
   showMsg('验证码发送成功，请注意查收')
+  startCountdown()
 }
 
 async function registerAction() {
@@ -151,9 +164,24 @@ async function registerAction() {
     :disabled="!correct"
     @submit-form="registerAction"
   >
+    <!-- 发码胶囊钮：内嵌于验证码输入框右侧 -->
+    <template #suffix-v_code>
+      <button
+        type="button"
+        class="send-pill"
+        :disabled="!emailIsCorrect || isCounting"
+        @click.prevent="sendCodeAction"
+      >
+        {{ sendPillText }}
+      </button>
+    </template>
     <div class="reg-toolbar">
       <label class="auth-check">
+        <!-- 原生 input 承载勾选状态（提交时读取 checked），仅视觉隐藏 -->
         <input ref="rememberMe" type="checkbox" class="auth-check__input">
+        <span class="auth-check__box" aria-hidden="true">
+          <Icon class="auth-check__icon" icon="tabler:check" width="14" height="14" />
+        </span>
         <span class="auth-check__text">记住我</span>
         <span class="auth-check__hint">下次自动登录</span>
       </label>
@@ -161,14 +189,6 @@ async function registerAction() {
         已有账号
       </RouterLink>
     </div>
-    <button
-      type="button"
-      :disabled="!emailIsCorrect"
-      class="auth-btn-secondary"
-      @click.prevent="sendCodeAction"
-    >
-      {{ emailIsCorrect ? '发送验证码' : '请先填写有效邮箱' }}
-    </button>
   </FormContainer>
 </template>
 
@@ -181,8 +201,9 @@ async function registerAction() {
   margin-top: 0.25rem;
 }
 
-/* 记住我 */
+/* 记住我：自定义勾选框（原生 input 视觉隐藏但保留 checked 语义） */
 .auth-check {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -194,10 +215,51 @@ async function registerAction() {
 }
 
 .auth-check__input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--accent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
+}
+
+.auth-check__box {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-button);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+/* 勾选图标默认隐藏，选中后显现 */
+.auth-check__box :deep(svg) {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.auth-check__input:checked + .auth-check__box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.auth-check__input:checked + .auth-check__box :deep(svg) {
+  opacity: 1;
+}
+
+/* 键盘聚焦时给出可见焦点环 */
+.auth-check__input:focus-visible + .auth-check__box {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .auth-check__text {
@@ -207,7 +269,7 @@ async function registerAction() {
 .auth-check__hint {
   width: 100%;
   flex-basis: 100%;
-  margin-left: 1.5rem;
+  margin-left: 1.75rem;
   font-size: 13px;
   color: var(--color-text-muted);
   line-height: 1.35;
@@ -229,24 +291,26 @@ async function registerAction() {
   text-underline-offset: 0.2em;
 }
 
-/* 发送验证码：次要胶囊按钮 */
-.auth-btn-secondary {
-  margin-top: 0.875rem;
-  width: 100%;
-  height: 42px;
-  background: var(--color-button-bg-secondary);
-  color: var(--color-button-secondary);
-  font-size: 14px;
+/* 发送验证码：输入框内嵌右侧胶囊钮（主色柔光底 + 主色字），禁用降透明度 */
+.send-pill {
+  height: 30px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
   font-weight: 600;
 
   &:hover:not(:disabled) {
-    background: var(--color-hover);
-    color: var(--color-text);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
   }
 
   &:disabled {
-    background: var(--color-tag-bg);
-    color: var(--color-text-muted);
+    background: var(--accent-soft);
+    color: var(--accent);
+    opacity: 0.55;
   }
 }
 </style>

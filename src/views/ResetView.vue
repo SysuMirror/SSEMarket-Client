@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { CustomFormData } from '@/composables/FormExam'
-import { computed, ref } from 'vue'
+import { Icon } from '@iconify/vue'
 
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { updatePassword } from '@/api/LoginAndRegister/forgetPwd'
 import { sendCode } from '@/api/LoginAndRegister/utils'
 import FormContainer from '@/components/FormContainer.vue'
 import { showMsg } from '@/components/MessageBox'
 import { useFormExam } from '@/composables/FormExam'
+import { useResendCountdown } from '@/utils/FormExam'
 
 const router = useRouter()
 const form = ref<CustomFormData[]>([
@@ -51,6 +53,28 @@ const passwordCorrect = computed(() => {
 })
 const emailCorrect = computed(() => {
   return form.value[0].reg?.test(form.value[0].value)
+})
+
+/* 发码倒计时：纯 UI 防抖，仅控制胶囊钮禁用与文案，发送逻辑原样 */
+const { remaining, isCounting, start: startCountdown } = useResendCountdown()
+
+const sendPillText = computed(() => {
+  if (isCounting.value)
+    return `${remaining.value}s 后重发`
+  return emailCorrect.value ? '发送验证码' : '先填写邮箱'
+})
+
+/* 密码要求清单：纯展示，勾/叉态按与新密码校验同源的规则推导（长度≥8；四类字符至少含三类；两次一致） */
+const pwdRules = computed(() => {
+  const pwd = form.value[1].value
+  const pwd2 = form.value[2].value
+  const categoryRes = [/[A-Z]/, /[a-z]/, /\d/, /[^A-Z0-9]/i]
+  const metCategories = categoryRes.filter(re => re.test(pwd)).length
+  return [
+    { key: 'length', label: '长度 8 位及以上', met: pwd.length >= 8 },
+    { key: 'mix', label: '大写字母 / 小写字母 / 数字 / 特殊字符至少含三类', met: metCategories >= 3 },
+    { key: 'match', label: '两次输入一致', met: pwd.length > 0 && pwd === pwd2 },
+  ]
 })
 
 async function resetHandler() {
@@ -98,6 +122,7 @@ async function sendVerificationCode() {
     return
   }
   showMsg('验证码已发送')
+  startCountdown()
 }
 </script>
 
@@ -110,45 +135,76 @@ async function sendVerificationCode() {
     :disabled="!correct || !passwordCorrect"
     @submit-form="resetHandler"
   >
-    <p class="reset-hint" :class="passwordCorrect ? 'reset-hint--ok' : 'reset-hint--warn'">
-      {{
-        passwordCorrect
-          ? '密码格式与两次输入已符合要求'
-          : '密码需含大小写字母、数字与特殊字符，长度 8–12 位，且两次输入一致'
-      }}
-    </p>
+    <!-- 发码胶囊钮：内嵌于验证码输入框右侧 -->
+    <template #suffix-code>
+      <button
+        type="button"
+        class="send-pill"
+        :disabled="!emailCorrect || isCounting"
+        @click="sendVerificationCode"
+      >
+        {{ sendPillText }}
+      </button>
+    </template>
+    <ul class="pwd-rules">
+      <li
+        v-for="rule in pwdRules"
+        :key="rule.key"
+        class="pwd-rules__item"
+        :class="{ 'pwd-rules__item--met': rule.met }"
+      >
+        <Icon
+          class="pwd-rules__icon"
+          :icon="rule.met ? 'tabler:check' : 'tabler:x'"
+          width="14"
+          height="14"
+          aria-hidden="true"
+        />
+        <span>{{ rule.label }}</span>
+      </li>
+    </ul>
     <div class="reset-footer">
       <router-link class="auth-link" to="/auth/login">
         返回登录
       </router-link>
     </div>
-    <button
-      type="button"
-      :disabled="!emailCorrect"
-      class="auth-btn-secondary"
-      @click="sendVerificationCode"
-    >
-      {{ emailCorrect ? '发送验证码' : '请先填写有效邮箱' }}
-    </button>
   </FormContainer>
 </template>
 
 <style scoped lang="scss">
-/* 密码规则提示：达标转语义成功色 */
-.reset-hint {
+/* 密码要求清单：未满足灰叉，满足转语义成功色勾 */
+.pwd-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 0.875rem 0 0;
-  text-align: center;
+  padding: 0;
+  list-style: none;
+}
+
+.pwd-rules__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.45;
   color: var(--color-text-muted);
+  transition: color 0.15s ease;
 }
 
-.reset-hint--ok {
-  color: var(--color-success);
+.pwd-rules__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  transition: color 0.15s ease;
 }
 
-.reset-hint--warn {
+.pwd-rules__item--met {
   color: var(--color-text-secondary);
+
+  .pwd-rules__icon {
+    color: var(--color-success);
+  }
 }
 
 .reset-footer {
@@ -171,24 +227,26 @@ async function sendVerificationCode() {
   text-underline-offset: 0.2em;
 }
 
-/* 发送验证码：次要胶囊按钮 */
-.auth-btn-secondary {
-  margin-top: 0.875rem;
-  width: 100%;
-  height: 42px;
-  background: var(--color-button-bg-secondary);
-  color: var(--color-button-secondary);
-  font-size: 14px;
+/* 发送验证码：输入框内嵌右侧胶囊钮（主色柔光底 + 主色字），禁用降透明度 */
+.send-pill {
+  height: 30px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
   font-weight: 600;
 
   &:hover:not(:disabled) {
-    background: var(--color-hover);
-    color: var(--color-text);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
   }
 
   &:disabled {
-    background: var(--color-tag-bg);
-    color: var(--color-text-muted);
+    background: var(--accent-soft);
+    color: var(--accent);
+    opacity: 0.55;
   }
 }
 </style>

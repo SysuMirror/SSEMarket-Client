@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CustomFormData } from '@/composables/FormExam'
 
+import { Icon } from '@iconify/vue'
 import { ref } from 'vue'
 
 import { getInfo } from '@/api/info/getInfo'
@@ -78,7 +79,11 @@ function gotoSSOLogin() {
     @submit-form="loginHandler"
   >
     <label class="auth-row auth-check">
+      <!-- 原生 input 仍承载 v-model，仅视觉隐藏；勾选框为纯展示的自定义样式 -->
       <input v-model="rememberMe" type="checkbox" class="auth-check__input">
+      <span class="auth-check__box" aria-hidden="true">
+        <Icon class="auth-check__icon" icon="tabler:check" width="14" height="14" />
+      </span>
       <span class="auth-check__text">记住我</span>
     </label>
     <div class="auth-links">
@@ -95,7 +100,8 @@ function gotoSSOLogin() {
         <span>或</span>
       </div>
       <button type="button" class="auth-sso__btn" @click="gotoSSOLogin">
-        使用 UniSSO 登录
+        <Icon icon="tabler:key" width="20" height="20" aria-hidden="true" />
+        <span>使用 UniSSO 登录</span>
       </button>
     </div>
   </FormContainer>
@@ -106,8 +112,9 @@ function gotoSSOLogin() {
   margin-top: 0.25rem;
 }
 
-/* 记住我 */
+/* 记住我：自定义勾选框（原生 input 视觉隐藏但保留可聚焦与 v-model 语义） */
 .auth-check {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -118,10 +125,51 @@ function gotoSSOLogin() {
 }
 
 .auth-check__input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--accent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
+}
+
+.auth-check__box {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-button);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+/* 勾选图标默认隐藏，选中后显现 */
+.auth-check__box :deep(svg) {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.auth-check__input:checked + .auth-check__box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.auth-check__input:checked + .auth-check__box :deep(svg) {
+  opacity: 1;
+}
+
+/* 键盘聚焦时给出可见焦点环 */
+.auth-check__input:focus-visible + .auth-check__box {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .auth-check__text {
@@ -157,7 +205,7 @@ function gotoSSOLogin() {
   text-underline-offset: 0.2em;
 }
 
-/* SSO 分隔线 + 次要胶囊按钮 */
+/* SSO 分隔线 + 描边按钮（与主登录钮形成主次层级，hover 泛主色） */
 .auth-sso {
   margin-top: 0.25rem;
   display: flex;
@@ -187,14 +235,17 @@ function gotoSSOLogin() {
   width: 100%;
   height: 42px;
   margin-top: 0.875rem;
-  background: var(--color-tag-bg);
+  gap: 8px;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
   color: var(--color-text);
   font-size: 14px;
   font-weight: 500;
 
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-text);
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 }
 </style>
