@@ -734,7 +734,9 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                   </div>
                 </div>
                 <p class="composer-hint">
-                  Enter 发送 · Shift+Enter 换行 · 帖子链接在新标签页打开
+                  <span class="hint"><kbd>Enter</kbd> 发送</span>
+                  <span class="hint"><kbd>Shift</kbd><i>+</i><kbd>Enter</kbd> 换行</span>
+                  <span class="hint">帖子链接在新标签页打开</span>
                 </p>
                 <div v-if="showSuggestions" class="chat-hero__sugs" aria-label="你可以试试">
                   <button
@@ -827,7 +829,9 @@ function onDraftUpdate(updated: TimelinePostDraft) {
             </div>
           </div>
           <p class="composer-hint">
-            Enter 发送 · Shift+Enter 换行 · 帖子链接在新标签页打开
+            <span class="hint"><kbd>Enter</kbd> 发送</span>
+            <span class="hint"><kbd>Shift</kbd><i>+</i><kbd>Enter</kbd> 换行</span>
+            <span class="hint">帖子链接在新标签页打开</span>
           </p>
         </footer>
       </div>
@@ -1370,9 +1374,39 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 .composer-hint {
   max-width: var(--xq-col);
   margin: 8px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   font-size: 11px;
   color: var(--color-text-muted);
   text-align: center;
+}
+
+/* 快捷键提示：键帽 + 说明，分组间距替代分隔符 */
+.composer-hint .hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.composer-hint kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.composer-hint .hint i {
+  font-style: normal;
+  color: var(--color-text-muted);
 }
 
 @media (min-width: 769px) {
