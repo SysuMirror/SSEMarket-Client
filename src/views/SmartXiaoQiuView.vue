@@ -648,7 +648,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 正在思考与整理回复…
               </p>
               <p v-else-if="sessionReady" class="status">
-                论坛助手 · 检索帖子 · 整理要点
+                你的好搭档
               </p>
               <p v-else class="status pending">
                 正在连接…
