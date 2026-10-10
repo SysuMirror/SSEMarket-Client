@@ -56,7 +56,7 @@ export function beautifyParams(raw: string): string {
       const value = pair.slice(eq + 1).trim()
       return `${PARAM_LABELS[key] ?? key}：${value}`
     })
-    .join(' · ')
+    .join('、')
 }
 
 export interface AgentStepView {
@@ -97,7 +97,7 @@ export function beautifyAgentStep(raw: string): AgentStepView {
 
   return {
     label: `【${toolLabel}】`,
-    text: params.length ? params.join(' · ') : '正在执行…',
+    text: params.length ? params.join('、') : '正在执行…',
     known: true,
   }
 }
