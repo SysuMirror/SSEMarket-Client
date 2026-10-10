@@ -540,16 +540,31 @@ function onGlobalKeydown(e: KeyboardEvent) {
   }
 }
 
+/** 无深链进入：不建会话也不恢复最近会话，直接进入空闲空态（首条消息发出时才懒创建） */
+function enterIdleState() {
+  bootstrapError.value = ''
+  sessionId.value = ''
+  sessionReady.value = true
+  timeline.value = []
+  clearExpiredState()
+  void loadSuggestions()
+}
+
 onMounted(() => {
   const restored = sessionStorage.getItem(DRAFT_KEY)
   if (restored)
     draft.value = restored
   const deepLinkId = typeof route.query.c === 'string' ? route.query.c : ''
-  runBootstrap(deepLinkId || undefined).catch((e) => {
-    console.error(e)
-    bootstrapError.value = e instanceof Error ? e.message : '无法连接对话服务'
-    sessionReady.value = false
-  })
+  if (deepLinkId) {
+    runBootstrap(deepLinkId).catch((e) => {
+      console.error(e)
+      bootstrapError.value = e instanceof Error ? e.message : '无法连接对话服务'
+      sessionReady.value = false
+    })
+  }
+  else {
+    enterIdleState()
+  }
   // 已有数据时静默加载，避免首屏侧栏进入交互加载态
   void refreshConversations({ silent: conversations.value.length > 0 })
   window.addEventListener('keydown', onGlobalKeydown)
