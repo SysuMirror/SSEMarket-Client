@@ -14,6 +14,7 @@ import { searchRagPosts } from '@/api/ragSearch'
 import AppDatetimePicker from '@/components/AppDatetimePicker.vue'
 import { showMsg } from '@/components/MessageBox'
 import PostList from '@/components/PostList.vue'
+import SearchSuggestPanel from '@/components/search/SearchSuggestPanel.vue'
 import { usePostView } from '@/composables/usePostView'
 import { useSearchHistory } from '@/composables/useSearchHistory'
 import { fetchHotQueries, type HotQuery } from '@/api/ragSearch'
@@ -37,6 +38,9 @@ const smartLoading = ref(false)
 const smartError = ref('')
 const initialized = ref(false)
 const _initFilterOpen = true
+
+/** 搜索胶囊聚焦时的联想下拉（历史 + 热词直达） */
+const suggestOpen = ref(false)
 
 // —— 搜索历史 / 大家都在搜（未搜索时的空态内容） ——
 const { items: historyItems, addSearchHistory, removeSearchHistory, clearSearchHistory } = useSearchHistory()
@@ -200,11 +204,24 @@ watch(
             name="sinfo"
             placeholder="搜索帖子内容…"
             autocomplete="off"
+            @focus="suggestOpen = true"
+            @blur="suggestOpen = false"
+            @keydown.esc="suggestOpen = false"
             @keydown.enter="applyInput('normal')"
           >
           <button type="button" class="search-page__input-go" aria-label="搜索" @click="applyInput('normal')">
             <Icon icon="tabler:arrow-right" width="16" height="16" aria-hidden="true" />
           </button>
+
+          <SearchSuggestPanel
+            v-if="suggestOpen && (historyItems.length || hotQueries.length)"
+            class="search-page__suggest"
+            :history="historyItems"
+            :hot="hotQueries"
+            @pick="(w) => { suggestOpen = false; searchWord(w) }"
+            @remove="removeSearchHistory"
+            @clear-history="clearSearchHistory"
+          />
         </div>
         <div class="search-page__mode" role="group" aria-label="搜索模式">
           <button
@@ -338,6 +355,25 @@ watch(
       共 <b>{{ posts.length }}</b> 条与「{{ keyword }}」相关的结果
     </div>
 
+    <!-- 结果流顶部：大家都在搜（横滑热词，快速换词） -->
+    <div v-if="keyword && hotQueries.length" class="search-page__also">
+      <span class="search-page__also-label">
+        <Icon icon="tabler:flame" width="14" height="14" aria-hidden="true" />
+        大家都在搜
+      </span>
+      <div class="search-page__also-row">
+        <button
+          v-for="hot in hotQueries"
+          :key="hot.query"
+          type="button"
+          class="search-page__also-chip"
+          @click="searchWord(hot.query)"
+        >
+          {{ hot.query }}
+        </button>
+      </div>
+    </div>
+
     <PostList
       :posts="posts"
       :is-dense="isDense"
@@ -379,6 +415,7 @@ watch(
 .search-page__input-pill {
   flex: 1 1 auto;
   min-width: 0;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -391,6 +428,59 @@ watch(
   &:focus-within {
     background: var(--color-card);
     box-shadow: 0 0 0 1.5px var(--accent);
+  }
+}
+
+/* 联想下拉：贴胶囊左缘，宽度与胶囊一致 */
+.search-page__suggest {
+  left: 0;
+  right: 0;
+}
+
+/* 结果流顶部热词行 */
+.search-page__also {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.search-page__also-label {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+
+.search-page__also-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.search-page__also-chip {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-hover);
   }
 }
 

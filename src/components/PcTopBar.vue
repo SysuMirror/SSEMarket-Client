@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import { Icon } from '@iconify/vue'
-import { useTemplateRef } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
+import { useSearchHistory } from '@/composables/useSearchHistory'
+import SearchSuggestPanel from '@/components/search/SearchSuggestPanel.vue'
 
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
 const {
@@ -9,9 +11,37 @@ const {
   search,
   searchModeButtonText,
   searchPlaceholder,
+  searchPlaceholderCandidates,
   showRollingPlaceholder,
   toggleSearchMode,
 } = useHeaderSearch(sinfo)
+
+const { items: historyItems, removeSearchHistory, clearSearchHistory } = useSearchHistory()
+
+/** 聚焦/输入时展开联想面板（历史 + 热词直达）；面板自身阻止 mousedown 默认行为，点击面板项不会因失焦而先关闭 */
+const suggestOpen = ref(false)
+
+function openSuggest() {
+  suggestOpen.value = true
+}
+
+function closeSuggest() {
+  suggestOpen.value = false
+}
+
+function pickWord(word: string) {
+  if (sinfo.value) {
+    sinfo.value.value = word
+    onSearchInput({ target: sinfo.value } as unknown as Event)
+  }
+  closeSuggest()
+  search()
+}
+
+function searchFromPlaceholder() {
+  closeSuggest()
+  search()
+}
 </script>
 
 <template>
@@ -21,14 +51,18 @@ const {
       <span class="top-bar__brand-name">SSE MARKET</span>
     </RouterLink>
 
-    <form class="top-bar__search" @submit.prevent="search">
+    <form class="top-bar__search" @submit.prevent="searchFromPlaceholder">
       <label class="top-bar__search-wrap" for="sinfo">
         <input
           id="sinfo"
           ref="sinfo"
           name="sinfo"
           class="top-bar__search-input"
+          autocomplete="off"
           @input="onSearchInput"
+          @focus="openSuggest"
+          @blur="closeSuggest"
+          @keydown.esc="closeSuggest"
         >
         <button
           type="button"
@@ -45,6 +79,15 @@ const {
         <button type="submit" class="top-bar__search-submit" aria-label="搜索">
           <Icon icon="tabler:search" width="19" height="19" aria-hidden="true" />
         </button>
+
+        <SearchSuggestPanel
+          v-if="suggestOpen && (historyItems.length || searchPlaceholderCandidates.length)"
+          :history="historyItems"
+          :hot="searchPlaceholderCandidates.map(q => ({ query: q }))"
+          @pick="pickWord"
+          @remove="removeSearchHistory"
+          @clear-history="clearSearchHistory"
+        />
       </label>
     </form>
 

@@ -138,6 +138,7 @@ export function useHeaderSearch(inputRef: Readonly<Ref<HTMLInputElement | null>>
     showRollingPlaceholder,
     onSearchInput,
     searchPlaceholder,
+    searchPlaceholderCandidates: hotQueries,
     toggleSearchMode,
   }
 }
