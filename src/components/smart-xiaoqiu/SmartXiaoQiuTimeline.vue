@@ -23,6 +23,7 @@ const emit = defineEmits<{
   (e: 'draft-update', item: TimelinePostDraft): void
   (e: 'feedback', runId: string, rating: 1 | -1): void
   (e: 'rendered'): void
+  (e: 'retry', item: TimelineUser): void
 }>()
 
 const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.png`
@@ -116,6 +117,15 @@ function isThinking(text: string, status: TimelineAssistant['status']) {
   return status === 'streaming' && (text === '小秋在想一下…' || text.trim() === '')
 }
 
+function isFailedUser(u: TimelineUser) {
+  return u.status === 'failed'
+}
+
+/** 中断收尾：正文下方灰色小字轻标注回复可能不完整 */
+function isInterruptedStatus(status: TimelineAssistant['status']) {
+  return status === 'interrupted'
+}
+
 function onDraftUpdate(updated: TimelinePostDraft) {
   emit('draft-update', updated)
 }
@@ -132,13 +142,25 @@ function canRate(a: TimelineAssistant | undefined): boolean {
       :key="turn.id"
       class="turn"
     >
-      <!-- 用户消息：时间收进气泡内右下角，气泡贴合内容 -->
+      <!-- 用户消息：时间收进气泡内右下角，气泡贴合内容；发送失败时弱化并提供行内重试 -->
       <div v-if="turn.user" class="user-row">
-        <div class="user-bubble">
-          <p class="user-text">
-            {{ turn.user.text }}
-          </p>
-          <time v-if="turn.user.time" class="user-time">{{ displayTime(turn.user.time) }}</time>
+        <div class="user-stack">
+          <div class="user-bubble" :class="{ failed: isFailedUser(turn.user) }">
+            <p class="user-text">
+              {{ turn.user.text }}
+            </p>
+            <time v-if="turn.user.time" class="user-time">{{ displayTime(turn.user.time) }}</time>
+          </div>
+          <button
+            v-if="isFailedUser(turn.user)"
+            type="button"
+            class="user-retry"
+            aria-label="重新发送这条消息"
+            @click="emit('retry', turn.user)"
+          >
+            <Icon icon="tabler:refresh" width="12" height="12" aria-hidden="true" />
+            重试
+          </button>
         </div>
       </div>
 
@@ -229,6 +251,10 @@ function canRate(a: TimelineAssistant | undefined): boolean {
               :status="turn.assistant.status"
               @rendered="emit('rendered')"
             />
+            <!-- 中断收尾：正文下方灰色小字轻标注，不做强调 -->
+            <p v-if="isInterruptedStatus(turn.assistant.status)" class="interrupt-note">
+              回复可能不完整
+            </p>
             <!-- 气泡内页脚：时间在左、赞踩收进右下，紧凑排列；流式中不渲染避免抖动 -->
             <div
               v-if="turn.assistant.status !== 'streaming' && (turn.assistant.time || canRate(turn.assistant))"
@@ -297,6 +323,16 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   margin-left: auto;
 }
 
+/* 用户列：气泡 + 失败重试按钮右对齐纵排，宽度上限收在此层 */
+.user-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  width: fit-content;
+  max-width: min(100%, 85%);
+}
+
 .user-bubble {
   display: flex;
   flex-direction: column;
@@ -304,11 +340,43 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   gap: 3px;
   width: fit-content;
   min-width: 64px;
-  max-width: min(100%, 85%);
+  max-width: 100%;
   padding: 10px 14px;
   border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-xl);
   background: var(--accent-soft);
   color: var(--color-text);
+  transition: opacity 0.15s ease;
+}
+
+/* 发送失败：整泡弱化，重试按钮置于气泡外保持可点强度 */
+.user-bubble.failed {
+  opacity: 0.6;
+}
+
+.user-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.user-retry:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.user-retry svg {
+  width: 12px !important;
+  height: 12px !important;
 }
 
 .user-text {
@@ -649,6 +717,14 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   transform: rotate(180deg);
 }
 
+/* 中断收尾标注：跟随正文的小字灰注 */
+.interrupt-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
 /* 打字动画 */
 .typing {
   display: flex;
@@ -713,7 +789,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
 
 @media (max-width: 480px) {
   /* 窄屏：用户气泡放宽到 92%，长句不挤成细条 */
-  .user-bubble {
+  .user-stack {
     max-width: 92%;
   }
 }

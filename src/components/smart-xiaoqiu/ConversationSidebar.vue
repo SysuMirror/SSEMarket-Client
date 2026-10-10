@@ -101,7 +101,13 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
       <p class="list-title">
         历史对话
       </p>
-      <p v-if="props.conversations.length === 0" class="list-empty">
+      <!-- 首次加载且列表为空：骨架占位，避免空态文案顶替加载态 -->
+      <div v-if="props.conversations.length === 0 && props.loading" class="list-skeleton" aria-hidden="true">
+        <span class="skeleton-bar" />
+        <span class="skeleton-bar skeleton-bar--2" />
+        <span class="skeleton-bar skeleton-bar--3" />
+      </div>
+      <p v-else-if="props.conversations.length === 0" class="list-empty">
         还没有历史对话，发第一条消息开始吧
       </p>
       <div
@@ -244,6 +250,41 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   margin: 8px 8px;
   font-size: 12.5px;
   color: var(--color-text-muted);
+}
+
+/* 加载骨架：浅灰圆角占位条，高度与会话行接近，加载完成无缝替换 */
+.list-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 8px 2px;
+}
+
+.skeleton-bar {
+  display: block;
+  height: 38px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  animation: conv-skeleton 1.4s ease-in-out infinite;
+}
+
+.skeleton-bar--2 {
+  width: 84%;
+}
+
+.skeleton-bar--3 {
+  width: 68%;
+}
+
+@keyframes conv-skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
 }
 
 .conv-list {

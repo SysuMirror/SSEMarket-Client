@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BootstrapMessage, ConversationSummary } from '@/api/opsagent/conversation'
 import type { Suggestion } from '@/api/opsagent/suggestions'
-import type { TimelineItem, TimelinePostDraft } from '@/composables/useOpsAgentStream'
+import type { TimelineItem, TimelinePostDraft, TimelineUser } from '@/composables/useOpsAgentStream'
 import { Icon } from '@iconify/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -42,6 +42,14 @@ const rpsOpen = ref(false)
 const suggestions = ref<Suggestion[]>([])
 const ratings = ref<Record<string, 1 | -1>>({})
 
+// 410 会话失效：当前会话在服务端已不可用，需换新会话后才能再发送
+const sessionInvalid = ref(false)
+// 失效提示条被手动关闭后不再重复弹出，重试或换新会话时复位
+const expiredBarClosed = ref(false)
+const showExpiredBar = computed(() => sessionInvalid.value && !expiredBarClosed.value)
+// 失效时未送达的消息文本，供提示条上的重试复用
+const pendingRetryText = ref('')
+
 // 贴底跟随：用户上翻时不再强制拉底，提供"回到底部"
 const stickToBottom = ref(true)
 const showJumpToBottom = ref(false)
@@ -49,6 +57,7 @@ const showJumpToBottom = ref(false)
 const {
   timeline,
   globalError,
+  streamError,
   isStreaming,
   sendAgentMessage,
   pushUserMessage,
@@ -147,16 +156,16 @@ function newSessionId() {
 }
 
 function bootstrapMessagesToTimeline(messages: BootstrapMessage[]): TimelineItem[] {
-  const now = formatTimeShort(new Date())
   const out: TimelineItem[] = []
   for (const m of messages) {
     const role = m.role
+    // 历史消息拿不到原始时刻，time 留空（渲染处对空值不渲染时间元素），不再统一打当前时间造成失真
     if (role === 'user') {
       out.push({
         kind: 'user',
         id: newId('u'),
         text: m.content,
-        time: now,
+        time: '',
       })
     }
     else if (role === 'assistant') {
@@ -164,7 +173,7 @@ function bootstrapMessagesToTimeline(messages: BootstrapMessage[]): TimelineItem
         kind: 'assistant',
         id: newId('as'),
         text: m.content,
-        time: now,
+        time: '',
         status: 'done',
       })
     }
@@ -172,8 +181,11 @@ function bootstrapMessagesToTimeline(messages: BootstrapMessage[]): TimelineItem
   return out
 }
 
-async function refreshConversations() {
-  convLoading.value = true
+async function refreshConversations(opts?: { silent?: boolean }) {
+  // silent：后台静默同步（发送完成后、已有数据的首载），不进交互加载态，侧栏按钮不禁用不闪烁
+  const silent = opts?.silent ?? false
+  if (!silent)
+    convLoading.value = true
   try {
     conversations.value = await fetchConversations(50)
   }
@@ -181,7 +193,8 @@ async function refreshConversations() {
     console.error(e)
   }
   finally {
-    convLoading.value = false
+    if (!silent)
+      convLoading.value = false
   }
 }
 
@@ -216,6 +229,7 @@ async function runBootstrap(initialId?: string) {
       data = await fetchConversationBootstrap()
     }
     sessionId.value = data.session_id
+    clearExpiredState()
     const msgs = data.messages ?? []
     if (msgs.length > 0)
       timeline.value = bootstrapMessagesToTimeline(msgs)
@@ -232,6 +246,13 @@ async function runBootstrap(initialId?: string) {
   }
 }
 
+/** 会话切换/重建后统一复位失效标记与提示条 */
+function clearExpiredState() {
+  sessionInvalid.value = false
+  expiredBarClosed.value = false
+  pendingRetryText.value = ''
+}
+
 /** 懒创建：仅预热并切换到新会话（不 seed 欢迎语），供发送时兜底 */
 async function ensureFreshSession(): Promise<string> {
   const freshId = newSessionId()
@@ -239,6 +260,7 @@ async function ensureFreshSession(): Promise<string> {
   sessionId.value = freshId
   timeline.value = []
   ratings.value = {}
+  clearExpiredState()
   return freshId
 }
 
@@ -273,6 +295,7 @@ async function switchTo(id: string) {
   try {
     const data = await fetchConversationMessages(id)
     sessionId.value = data.session_id
+    clearExpiredState()
     ratings.value = {}
     const msgs = data.messages ?? []
     timeline.value = msgs.length > 0 ? bootstrapMessagesToTimeline(msgs) : []
@@ -340,10 +363,11 @@ function onSuggestion(s: Suggestion) {
   void sendMessage()
 }
 
+/** 发送完成后的会话列表同步：两次都静默，流式回复期间侧栏零抖动、零禁用 */
 function schedulePostSendRefresh() {
-  void refreshConversations()
+  void refreshConversations({ silent: true })
   setTimeout(() => {
-    void refreshConversations()
+    void refreshConversations({ silent: true })
   }, 8000)
 }
 
@@ -372,14 +396,29 @@ async function sendMessage() {
   catch (e) {
     console.error(e)
     if (e instanceof OpsAgentRequestError && e.httpStatus === 410) {
-      showMsg('该会话已结束，已为你开启新对话，请重新发送。')
-      await startNewChat()
+      // 会话失效不再清空时间线：未送达的消息标 failed 留在屏上，由提示条与行内重试接手
+      markLastUserFailed()
+      sessionInvalid.value = true
+      expiredBarClosed.value = false
+      pendingRetryText.value = content
+      scrollToBottom()
       return
     }
     if (e instanceof OpsAgentRequestError && shouldRebootstrapAfterTaskError(e.businessCode, e.message)) {
       try {
         await runBootstrap()
-        showMsg('会话已失效，已重新同步，请再次发送。')
+        // 重新同步后仍把未送达的消息标 failed 留在屏上，供行内重试，不再静默吞掉
+        timeline.value = [
+          ...timeline.value,
+          {
+            kind: 'user',
+            id: newId('u'),
+            text: content,
+            time: '',
+            status: 'failed',
+          },
+        ]
+        showMsg('会话已失效，已重新同步，可点击消息旁的重试再次发送。')
       }
       catch (inner) {
         console.error(inner)
@@ -395,7 +434,7 @@ async function sendMessage() {
         id: `err-${Date.now()}`,
         text: fallbackAssistantText(),
         time: formatTimeShort(new Date()),
-        status: 'done',
+        status: 'error',
       },
     ]
     scrollToBottom()
@@ -403,6 +442,72 @@ async function sendMessage() {
   finally {
     autoResizeComposer()
   }
+}
+
+/** 把最近一条用户消息标记为 failed：发送未送达时保留在屏上并提供行内重试 */
+function markLastUserFailed() {
+  const items = [...timeline.value]
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]
+    if (it.kind !== 'user')
+      continue
+    items[i] = { ...it, status: 'failed' }
+    timeline.value = items
+    return
+  }
+}
+
+/** 行内重试：同一文本走正常发送路径；原失败消息移除，以重试的新消息呈现 */
+async function onRetryUser(item: TimelineUser) {
+  if (isStreaming.value)
+    return
+  const text = item.text
+  if (sessionInvalid.value) {
+    // 失效会话不可复用：先懒创建新会话（会重建时间线），再重发原文
+    try {
+      await ensureFreshSession()
+    }
+    catch (e) {
+      console.error(e)
+      showMsg('新会话创建失败，请稍后重试。')
+      return
+    }
+  }
+  else {
+    timeline.value = timeline.value.filter(it => it.id !== item.id)
+  }
+  draft.value = text
+  await sendMessage()
+}
+
+/** 失效提示条上的重试：换新会话后重发未送达的原文 */
+async function retryExpiredMessage() {
+  const text = pendingRetryText.value
+  if (!text || isStreaming.value)
+    return
+  try {
+    await ensureFreshSession()
+  }
+  catch (e) {
+    console.error(e)
+    showMsg('新会话创建失败，请稍后重试。')
+    return
+  }
+  draft.value = text
+  await sendMessage()
+}
+
+function startNewChatAfterExpire() {
+  clearExpiredState()
+  void startNewChat()
+}
+
+function dismissExpiredBar() {
+  expiredBarClosed.value = true
+}
+
+function dismissStreamError() {
+  streamError.value = ''
 }
 
 // URL 深链：会话选择写入 ?c=<session_id>，刷新/分享可恢复
@@ -446,7 +551,8 @@ onMounted(() => {
     bootstrapError.value = e instanceof Error ? e.message : '无法连接对话服务'
     sessionReady.value = false
   })
-  void refreshConversations()
+  // 已有数据时静默加载，避免首屏侧栏进入交互加载态
+  void refreshConversations({ silent: conversations.value.length > 0 })
   window.addEventListener('keydown', onGlobalKeydown)
 })
 
@@ -546,6 +652,24 @@ function onDraftUpdate(updated: TimelinePostDraft) {
         </header>
 
         <div class="chat-wrap">
+          <!-- 连接级错误（超时/断流/已停止等）：可关闭轻提示，不追加第二条助手气泡 -->
+          <div v-if="streamError" class="alert-bar notice-bar" role="alert">
+            <span class="notice-bar__text">{{ streamError }}</span>
+            <button type="button" class="notice-bar__close" aria-label="关闭提示" @click="dismissStreamError">
+              <Icon icon="tabler:x" width="14" height="14" aria-hidden="true" />
+            </button>
+          </div>
+          <!-- 会话失效（410）：未送达消息可重试或换新对话 -->
+          <div v-if="showExpiredBar" class="alert-bar notice-bar" role="alert">
+            <span class="notice-bar__text">会话已失效，最近一条消息未送达</span>
+            <span class="notice-bar__actions">
+              <button type="button" class="notice-bar__action" @click="retryExpiredMessage">重试</button>
+              <button type="button" class="notice-bar__action" @click="startNewChatAfterExpire">开新对话</button>
+              <button type="button" class="notice-bar__close" aria-label="关闭提示" @click="dismissExpiredBar">
+                <Icon icon="tabler:x" width="14" height="14" aria-hidden="true" />
+              </button>
+            </span>
+          </div>
           <main
             ref="historyDiv"
             class="lite-scrollbar chat-scroll"
@@ -608,6 +732,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 @draft-update="onDraftUpdate"
                 @feedback="onFeedback"
                 @rendered="onStreamRendered"
+                @retry="onRetryUser"
               />
             </div>
           </main>
@@ -979,6 +1104,72 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   font-size: 13px;
   color: var(--color-error);
   background: var(--color-error-soft);
+}
+
+/* 对话区顶部轻提示条：连接级错误 / 会话失效，可关闭、带行内动作 */
+.notice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 16px 0;
+  padding: 8px 8px 8px 14px;
+}
+
+.notice-bar__text {
+  min-width: 0;
+}
+
+.notice-bar__actions {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notice-bar__action {
+  padding: 4px 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.notice-bar__action:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.notice-bar__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.65;
+  transition:
+    opacity 0.15s ease,
+    background 0.15s ease;
+}
+
+.notice-bar__close:hover {
+  opacity: 1;
+  background: var(--color-error-soft);
+}
+
+.notice-bar__close svg {
+  width: 14px !important;
+  height: 14px !important;
 }
 
 /* 开场建议：与全站 chips 同语言的胶囊 */

@@ -1,17 +1,30 @@
 import { ref, shallowRef } from 'vue'
 import { opsagentBaseURL } from '@/api/opsagent/baseUrl'
 import { OpsAgentRequestError, parseOpsAgentJsonError } from '@/api/opsagent/errors'
-import { beautifyAgentStep, beautifyParams, toolLabelOf } from '@/config/agentToolLabels'
 import { opsagentAuthHeaders } from '@/api/opsagent/headers'
 import { ensureAccessToken } from '@/api/req'
+import { beautifyAgentStep, beautifyParams, toolLabelOf } from '@/config/agentToolLabels'
 
-export type AssistantStatus = 'streaming' | 'done' | 'error'
+/**
+ * 助手气泡状态：
+ * - streaming 生成中
+ * - done 正常完成
+ * - error 预留（当前错误文案统一走 streamError，不再改写气泡）
+ * - interrupted 中断收尾（停止生成/连接超时/中途断流/服务端 error 帧），内容可能不完整
+ */
+export type AssistantStatus = 'streaming' | 'done' | 'error' | 'interrupted'
 
 export interface TimelineUser {
   kind: 'user'
   id: string
   text: string
   time: string
+  /**
+   * 发送链路状态（可选，历史/预置消息为 undefined）：
+   * 请求发出时 pending，响应 ok 置 confirmed，请求失败置 failed。
+   * 供视图层做失败重试与保留消息展示。
+   */
+  status?: 'pending' | 'confirmed' | 'failed'
 }
 
 export interface TimelineAssistant {
@@ -31,7 +44,8 @@ export interface TimelineStep {
   label: string
   text: string
   time: string
-  status: 'streaming' | 'done'
+  /** interrupted：流中断时未完成的步骤，内容不完整，不得当完成展示 */
+  status: 'streaming' | 'done' | 'interrupted'
   collapsed: boolean
 }
 
@@ -64,6 +78,21 @@ export interface TimelinePostDraft {
 }
 
 export type TimelineItem = TimelineUser | TimelineAssistant | TimelineStep | TimelineMeta | TimelinePostDraft
+
+/**
+ * 一次流式请求的结束原因（内部状态机用）：
+ * - completed 正常收尾（final 帧或服务端正常关流）
+ * - user_stop 用户主动停止生成
+ * - idle_timeout 看门狗判定超时无帧，主动断开
+ * - error_frame 服务端下发 error 事件
+ * - connection_lost 流已建立后读流异常（网络断开等）
+ */
+type StreamStopReason = 'completed' | 'user_stop' | 'idle_timeout' | 'error_frame' | 'connection_lost'
+
+/** 流空闲超时：超过该时长未收到任何帧（含 ping）即判定连接失活 */
+const STREAM_IDLE_TIMEOUT_MS = 30_000
+/** 看门狗轮询间隔 */
+const WATCHDOG_TICK_MS = 5_000
 
 const SPECIALIST_PREFIX_RE = /^【[^】]+】/
 
@@ -146,6 +175,8 @@ export interface SendAgentOptions {
 export function useOpsAgentStream() {
   const timeline = shallowRef<TimelineItem[]>([])
   const globalError = ref('')
+  /** 连接级错误文案（超时/断流/服务端 error 帧/停止生成），sendAgentMessage 开始时清空 */
+  const streamError = ref('')
   const isStreaming = ref(false)
   let abortController: AbortController | null = null
 
@@ -164,6 +195,18 @@ export function useOpsAgentStream() {
         return i
     }
     return -1
+  }
+
+  /** 回写最近一条用户消息的发送状态（pending/confirmed/failed），供视图层重试与保留消息展示 */
+  function markLastUserStatus(status: NonNullable<TimelineUser['status']>) {
+    const idx = lastUserIndex()
+    if (idx < 0)
+      return
+    const item = timeline.value[idx]
+    if (item.kind !== 'user')
+      return
+    item.status = status
+    bump()
   }
 
   function ensureAssistantTail(): TimelineAssistant {
@@ -206,12 +249,17 @@ export function useOpsAgentStream() {
     return step
   }
 
-  function finalizeActiveSteps() {
+  /**
+   * 收尾所有未完成的 step：
+   * - endStatus 'done' 正常完成
+   * - endStatus 'interrupted' 中断收尾，未完成步骤一律置 interrupted（不残留 streaming，也不伪装成 done）
+   */
+  function finalizeActiveSteps(endStatus: 'done' | 'interrupted' = 'done') {
     const start = lastUserIndex()
     timeline.value = timeline.value.map((item, i) => {
-      if (i <= start || item.kind !== 'step' || item.status === 'done')
+      if (i <= start || item.kind !== 'step' || item.status !== 'streaming')
         return item
-      return { ...item, status: 'done' as const, collapsed: true }
+      return { ...item, status: endStatus, collapsed: true }
     })
   }
 
@@ -311,14 +359,37 @@ export function useOpsAgentStream() {
   async function sendAgentMessage(opts: SendAgentOptions) {
     const { sessionId, task, onAfterUpdate } = opts
     globalError.value = ''
+    streamError.value = ''
     if (!(await ensureAccessToken())) {
       globalError.value = '请先登录后再发送消息'
       onAfterUpdate?.()
       return
     }
     isStreaming.value = true
-    abortController = new AbortController()
-    let aborted = false
+    const controller = new AbortController()
+    abortController = controller
+    let stopReason: StreamStopReason = 'completed'
+    // 经由函数读取以绕开 TS 流程收窄：watchdog 闭包内的赋值不参与控制流分析
+    function stopReasonIs(reason: StreamStopReason) {
+      return stopReason === reason
+    }
+    /** 是否已收到过任意 SSE 帧（含 ping）：区分首发失败与中途断流 */
+    let sawAnyFrame = false
+    /** 最近一次收到流数据的时刻，任意帧（含 ping）都会刷新 */
+    let lastEventAt = Date.now()
+
+    // 活性看门狗：服务端停发帧但不关流时 reader.read() 会永久挂起，
+    // 轮询检查空闲时长，超时主动 abort 让挂起的 read 立刻以 AbortError 失败
+    const watchdog = setInterval(() => {
+      if (stopReason !== 'completed')
+        return
+      if (Date.now() - lastEventAt <= STREAM_IDLE_TIMEOUT_MS)
+        return
+      stopReason = 'idle_timeout'
+      controller.abort()
+    }, WATCHDOG_TICK_MS)
+
+    markLastUserStatus('pending')
 
     const body: Record<string, unknown> = {
       session_id: sessionId,
@@ -336,18 +407,25 @@ export function useOpsAgentStream() {
             ...opsagentAuthHeaders(),
           },
           body: JSON.stringify(body),
-          signal: abortController.signal,
+          signal: controller.signal,
         })
       }
       catch (e) {
-        // 用户主动停止：静默收尾（保留已流出文本），不算错误
-        if (e instanceof DOMException && e.name === 'AbortError')
-          aborted = true
-        else
+        // 响应返回前的 abort：可能是用户停止，也可能是看门狗超时（stopReason 已置），都不是要抛给视图层的错误。
+        // 两种情况请求都未送达，用户消息置 failed 供视图层重试。
+        if (stopReasonIs('idle_timeout')) {
+          markLastUserStatus('failed')
+        }
+        else if (e instanceof DOMException && e.name === 'AbortError') {
+          stopReason = 'user_stop'
+          markLastUserStatus('failed')
+        }
+        else {
           throw e
+        }
       }
 
-      if (aborted || !res)
+      if (!res)
         return
 
       if (!res.ok || !res.body) {
@@ -356,12 +434,23 @@ export function useOpsAgentStream() {
         throw new OpsAgentRequestError(res.status, p.msg || `请求失败（${res.status}）`, p.code)
       }
 
+      markLastUserStatus('confirmed')
+      lastEventAt = Date.now()
+
       const reader = res.body.getReader()
       const decoder = new TextDecoder('utf-8')
       let buffer = ''
 
-      while (true) {
+      // 循环条件兼作 error 帧停止读流的出口：error_frame 置位后不再读取后续帧
+      while (stopReasonIs('completed')) {
+        // 双保险：read 挂起由看门狗 abort 兜底，这里是轮询间隙刚好醒来时的前置检查
+        if (Date.now() - lastEventAt > STREAM_IDLE_TIMEOUT_MS) {
+          stopReason = 'idle_timeout'
+          controller.abort()
+          break
+        }
         const { value, done } = await reader.read()
+        lastEventAt = Date.now()
         if (done)
           break
         buffer += decoder.decode(value, { stream: true })
@@ -371,6 +460,8 @@ export function useOpsAgentStream() {
           const parsed = parseSSEFrame(part)
           if (!parsed)
             continue
+          // 任意帧（含 ping）到达即视为流已建立，刷新活性时钟
+          sawAnyFrame = true
           const { eventName, payload } = parsed
 
           if (eventName === 'ping')
@@ -388,14 +479,10 @@ export function useOpsAgentStream() {
           }
 
           if (eventName === 'error') {
-            const msg = str(payload.message) || '对话服务异常'
-            globalError.value = msg
-            const assistant = ensureAssistantTail()
-            assistant.status = 'error'
-            assistant.text = assistant.text.trim() ? assistant.text : msg
-            bump()
-            onAfterUpdate?.()
-            continue
+            // 错误与内容解耦：不改写气泡文本与状态，已流出文本原样保留，文案进 streamError，随后停止读流按中断收尾
+            streamError.value = str(payload.message) || '对话服务异常'
+            stopReason = 'error_frame'
+            break
           }
 
           if (eventName === 'rag_context' || eventName === 'search_context') {
@@ -432,26 +519,51 @@ export function useOpsAgentStream() {
           }
         }
       }
-
     }
     catch (e) {
-      // 停止生成不是错误：静默收尾；其余异常复位状态后原样抛给调用方
-      if (e instanceof DOMException && e.name === 'AbortError') {
-        aborted = true
+      if (stopReason === 'idle_timeout') {
+        // 看门狗超时触发的 abort：挂起的 read 以 AbortError 到这里，保持超时语义按中断收尾
+      }
+      else if (e instanceof DOMException && e.name === 'AbortError') {
+        // 用户主动停止生成：不是错误，走中断收尾
+        stopReason = 'user_stop'
+      }
+      else if (sawAnyFrame) {
+        // 流已建立后的网络异常（中途断流）：不抛给视图层，气泡置 interrupted，半截内容原样保留
+        stopReason = 'connection_lost'
       }
       else {
+        // 首发失败（未收到任何帧）：维持原有抛错路径，由视图层展示发送失败并回写 failed 状态
+        markLastUserStatus('failed')
         throw e
       }
     }
     finally {
-      finalizeActiveSteps()
+      clearInterval(watchdog)
+      // 中断收尾：未完成 step 与 streaming 气泡按结束原因落状态，任何路径都不得残留 streaming
+      const interrupted = stopReason !== 'completed'
+      finalizeActiveSteps(interrupted ? 'interrupted' : 'done')
       const tail = timeline.value[timeline.value.length - 1]
       if (tail && tail.kind === 'assistant' && tail.status === 'streaming') {
-        if (!tail.text.trim())
-          tail.text = aborted ? '已停止生成。' : '当前没有生成有效回复，请稍后重试。'
-        tail.status = 'done'
+        if (interrupted) {
+          // 中断气泡保留已流出文本（含半截内容），不再注入占位文案，连接级错误信息统一走 streamError
+          tail.status = 'interrupted'
+        }
+        else {
+          if (!tail.text.trim())
+            tail.text = '当前没有生成有效回复，请稍后重试。'
+          tail.status = 'done'
+        }
         bump()
       }
+      // 连接级错误文案集中写入（选择：停止生成也写入 streamError，保证无提示位的旧视图至少有可见反馈；新视图可按需屏蔽）
+      if (stopReason === 'user_stop')
+        streamError.value = '已停止生成'
+      else if (stopReason === 'idle_timeout')
+        streamError.value = '连接超时，请检查网络后重试'
+      else if (stopReason === 'connection_lost')
+        streamError.value = '连接中断，回复可能不完整'
+      // error_frame 的文案已在事件处理时写入；completed 保持空
       isStreaming.value = false
       abortController = null
       onAfterUpdate?.()
@@ -471,6 +583,7 @@ export function useOpsAgentStream() {
   function resetTimeline() {
     timeline.value = []
     globalError.value = ''
+    streamError.value = ''
   }
 
   function seedWelcomeMessages() {
@@ -489,6 +602,7 @@ export function useOpsAgentStream() {
   return {
     timeline,
     globalError,
+    streamError,
     isStreaming,
     sendAgentMessage,
     pushUserMessage,
