@@ -12,6 +12,7 @@ import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMo
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { consumeDetailCover, textCoverColorFor, useDetailCoverSnapshot, type DetailCoverSnapshot } from '@/composables/useDetailCover'
+import { extractPostImages } from '@/utils/postImages'
 
 import { getCommentsByPostID } from '@/api/browse/getComment'
 import { getPostByID } from '@/api/browse/getPost'
@@ -120,7 +121,7 @@ const lastSnapshot = useDetailCoverSnapshot()
 const overlayCoverSrc = computed(() => {
   if (!post.value)
     return ''
-  return post.value.Photos ? post.value.Photos.split('|').filter(Boolean)[0] || '' : ''
+  return extractPostImages(post.value, 1)[0] ?? ''
 })
 
 const overlayCoverPastel = computed(() => {

@@ -12,6 +12,7 @@ import { showMsg } from '@/components/MessageBox'
 import { applyPostMutation, usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
 import { captureDetailCover, textCoverColorFor } from '@/composables/useDetailCover'
+import { extractPostImages } from '@/utils/postImages'
 import { debounceAsync } from '@/utils/debounced'
 import { isPostOwner } from '@/utils/postOwner'
 
@@ -38,24 +39,8 @@ const { userInfo } = useUserStore()
 // 非主页帖点置顶会被后端拒绝,不影响系统。
 const canPinPost = computed(() => isSelf.value)
 
-/** 提取帖子预览图：优先 Photos（| 分割），不足时从 Content 提取 markdown 图片 */
-const previewImages = computed<string[]>(() => {
-  const imgs: string[] = []
-  if (post.Photos) {
-    imgs.push(...post.Photos.split('|').filter(Boolean))
-  }
-  if (imgs.length < 9 && post.Content) {
-    // 匹配 ![alt](url)，支持跨行 URL
-    const mdImgRe = /!\[[^\]]*?\]\(\s*([^)]+?)\s*\)/gs
-    let m: RegExpExecArray | null
-    while (imgs.length < 9 && (m = mdImgRe.exec(post.Content)) !== null) {
-      const url = m[1].trim().replace(/\s+/g, '')
-      if (url && !imgs.includes(url))
-        imgs.push(url)
-    }
-  }
-  return imgs.slice(0, 9)
-})
+/** 提取帖子预览图：共享工具（与详情弹层媒体区同源，避免两处逻辑漂移） */
+const previewImages = computed<string[]>(() => extractPostImages(post, 9))
 
 /** 封面图：瀑布流卡片只展示首图，其余以数量角标提示 */
 const coverImage = computed(() => previewImages.value[0] || '')
