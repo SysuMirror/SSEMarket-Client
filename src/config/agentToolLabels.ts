@@ -7,6 +7,9 @@
 /** 工具名 → 中文动作（未收录的工具回落为「调用 工具名」） */
 const TOOL_LABELS: Record<string, string> = {
   sql_post_search: '检索帖子',
+  sql_latest_posts: '获取最新帖子',
+  sql_board_stats: '查看版块统计',
+  sql_hot_posts: '获取热门帖子',
   sql_read: '阅读帖子',
   sql_read_post: '阅读帖子',
   search_posts: '检索帖子',
