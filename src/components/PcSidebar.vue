@@ -407,8 +407,11 @@ onBeforeUnmount(() => {
   transform-origin: bottom left;
 }
 
-/* 显示模式行：行体不可点（与可点行区分），交互集中在右侧分段控件 */
+/* 显示模式行：侧栏窄，改为上下两行——标签一行、分段控件占满下一行，
+   避免横向挤压截断；行体不可点（与可点行区分），交互集中在分段控件 */
 .pc-sidebar__mode-row {
+  flex-wrap: wrap;
+  row-gap: 6px;
   cursor: default;
 
   .pc-sidebar__label {
@@ -420,12 +423,12 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 分段控件：浅灰轨道，选中项白底浮起（暗色跟随 token 自动适配） */
+/* 分段控件：浅灰轨道，选中项白底浮起（暗色跟随 token 自动适配）；独占一行时三选项均分宽度 */
 .pc-mode-seg {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
+  flex-basis: 100%;
   padding: 2px;
   border-radius: var(--radius-full);
   background: var(--color-hover);
@@ -435,6 +438,7 @@ onBeforeUnmount(() => {
 .pc-mode-seg__opt {
   appearance: none;
   border: none;
+  flex: 1;
   padding: 3px 6px;
   border-radius: var(--radius-full);
   background: transparent;
