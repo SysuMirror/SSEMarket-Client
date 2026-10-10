@@ -167,8 +167,17 @@ function closeOverlay() {
 }
 
 function onOverlayKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && isOverlay.value)
+  if (!isOverlay.value)
+    return
+  if (e.key === 'Escape') {
     closeOverlay()
+    return
+  }
+  // 多图帖：左右方向键切换图片
+  if (e.key === 'ArrowLeft')
+    stepOverlayImage(-1)
+  else if (e.key === 'ArrowRight')
+    stepOverlayImage(1)
 }
 
 // 弹层底部「写评论」：pill 展开编辑器，提交后刷新评论列表并收起
@@ -298,12 +307,14 @@ function syncKeyboardInset() {
   keyboardInset.value = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
 }
 
-/** 弹层媒体区封面：与瀑布流卡片同源提取（首图） */
-const overlayCoverSrc = computed(() => {
+/** 弹层媒体区图片列表：与瀑布流卡片同源提取（多图帖支持左右切换，首图即卡片封面） */
+const overlayImages = computed<string[]>(() => {
   if (!post.value)
-    return ''
-  return extractPostImages(post.value, 1)[0] ?? ''
+    return []
+  return extractPostImages(post.value, 9)
 })
+
+const overlayCoverSrc = computed(() => overlayImages.value[0] ?? '')
 
 const overlayCoverPastel = computed(() => {
   if (!post.value || overlayCoverSrc.value)
@@ -311,19 +322,19 @@ const overlayCoverPastel = computed(() => {
   return textCoverColorFor(post.value.PostID)
 })
 
-/** 媒体图淡入：就绪前 img 透明、露媒体区底色，加载完成后淡入（弹窗打开时通常已命中缓存） */
-const overlayImgEl = ref<HTMLImageElement | null>(null)
-const overlayImgLoaded = ref(false)
+/** 多图切换：当前下标与步进（到端点循环回绕，对齐主流社区交互） */
+const overlayImgIndex = ref(0)
 
-// 直链打开且图片已在缓存时 img 可能挂载即 complete、不再触发 load，挂载后补一次就绪同步
-watch(overlayImgEl, (el) => {
-  if (el?.complete && el.naturalWidth > 0)
-    overlayImgLoaded.value = true
-})
+function stepOverlayImage(delta: number) {
+  const total = overlayImages.value.length
+  if (total < 2)
+    return
+  overlayImgIndex.value = (overlayImgIndex.value + delta + total) % total
+}
 
-// 路由参数变化复用弹层实例换帖时重置，让新封面重新淡入
-watch(overlayCoverSrc, () => {
-  overlayImgLoaded.value = false
+// 换帖时回到首图（FLIP 落定内容与卡片封面保持一致）
+watch(() => post.value?.PostID, () => {
+  overlayImgIndex.value = 0
 })
 
 /**
@@ -540,15 +551,37 @@ onBeforeUnmount(() => {
             :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc }"
             :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
           >
-            <img
-              v-if="overlayCoverSrc"
-              ref="overlayImgEl"
-              :src="overlayCoverSrc"
-              class="overlay-media-img"
-              :class="{ 'overlay-media-img--loaded': overlayImgLoaded }"
-              alt=""
-              @load="overlayImgLoaded = true"
-            >
+            <template v-if="overlayCoverSrc">
+              <!-- 多图帖：全部图堆叠淡入切换，首图即卡片封面（点击图片走灯箱看全图） -->
+              <img
+                v-for="(src, i) in overlayImages"
+                :key="src"
+                :src="src"
+                class="overlay-media-img"
+                :class="{ 'overlay-media-img--active': i === overlayImgIndex }"
+                :loading="i === 0 ? 'eager' : 'lazy'"
+                alt=""
+              >
+              <template v-if="overlayImages.length > 1">
+                <button
+                  type="button"
+                  class="overlay-media-nav overlay-media-nav--prev"
+                  aria-label="上一张"
+                  @click.stop="stepOverlayImage(-1)"
+                >
+                  <Icon icon="tabler:chevron-left" width="20" height="20" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="overlay-media-nav overlay-media-nav--next"
+                  aria-label="下一张"
+                  @click.stop="stepOverlayImage(1)"
+                >
+                  <Icon icon="tabler:chevron-right" width="20" height="20" aria-hidden="true" />
+                </button>
+                <span class="overlay-media-count">{{ overlayImgIndex + 1 }} / {{ overlayImages.length }}</span>
+              </template>
+            </template>
             <template v-else>
               <Icon icon="tabler:quote-filled" width="80" height="80" class="overlay-media-quote" aria-hidden="true" />
               <h3 class="overlay-media-title">
@@ -886,9 +919,11 @@ onBeforeUnmount(() => {
   border-radius: inherit;
 }
 
-/* 与首页卡片封面同款 cover 裁切：容器生长全程图片连续无交接（看全图走详情内图片灯箱）。
-   图片就绪前透明露媒体区底色，加载完成后淡入，避免直链打开时突兀闪现 */
+/* 媒体图堆叠：active 张淡入显示，其余透明待命（换图零白屏）；
+   cover 裁切与卡片一致，容器生长全程首图连续无交接（看全图点击图片走灯箱） */
 .overlay-media-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -897,8 +932,53 @@ onBeforeUnmount(() => {
   transition: opacity 0.3s ease;
 }
 
-.overlay-media-img--loaded {
+.overlay-media-img--active {
   opacity: 1;
+}
+
+/* 多图切换：两侧悬浮箭头 + 右上计数胶囊 */
+.overlay-media-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.52);
+  }
+
+  &--prev {
+    left: 14px;
+  }
+
+  &--next {
+    right: 14px;
+  }
+}
+
+.overlay-media-count {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
 }
 
 /* 文字帖排版：与卡片文字封面同构（引号左上/标题居中/短横线右下），
