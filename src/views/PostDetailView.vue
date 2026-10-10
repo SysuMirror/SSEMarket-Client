@@ -27,7 +27,7 @@ import { showMsg } from '@/components/MessageBox'
 import PostWatchButton from '@/components/PostWatchButton.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import VoteLink from '@/components/VoteLink.vue'
-import { textCoverColorFor } from '@/composables/useDetailCover'
+import { consumeDetailCover, textCoverColorFor, type DetailCoverSnapshot } from '@/composables/useDetailCover'
 import { isDigestPrefEnabled } from '@/config/digestPref'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { usePostStore } from '@/store/postStore'
@@ -210,6 +210,90 @@ const overlayCoverPastel = computed(() => {
 })
 
 /**
+ * 封面入场：有卡片快照时走 FLIP（幽灵从卡片原位飞向媒体框，落定交叉淡入）；
+ * 直链/刷新打开无快照则直接显形。媒体框默认透明，显形由 --ready 控制。
+ */
+const overlayReady = ref(false)
+
+interface CoverGhostState extends DetailCoverSnapshot {
+  phase: 'idle' | 'moving' | 'fading'
+  toX: number
+  toY: number
+  toW: number
+  toH: number
+}
+
+const coverGhost = ref<CoverGhostState | null>(null)
+
+const coverGhostStyle = computed(() => {
+  const g = coverGhost.value
+  if (!g)
+    return {}
+  const idle = g.phase === 'idle'
+  return {
+    left: `${idle ? g.x : g.toX}px`,
+    top: `${idle ? g.y : g.toY}px`,
+    width: `${idle ? g.width : g.toW}px`,
+    height: `${idle ? g.height : g.toH}px`,
+    borderRadius: `${idle ? g.radius : 0}px`,
+  }
+})
+
+/** 轮询等待媒体框渲染（post 返回后才有），拿到落定矩形 */
+function waitForOverlayCover(): Promise<DOMRect | null> {
+  return new Promise((resolve) => {
+    const started = Date.now()
+    const timer = window.setInterval(() => {
+      const el = document.querySelector('[data-overlay-cover]')
+      if (el) {
+        window.clearInterval(timer)
+        resolve(el.getBoundingClientRect())
+      }
+      else if (Date.now() - started > 2500) {
+        window.clearInterval(timer)
+        resolve(null)
+      }
+    }, 60)
+  })
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise(resolve => requestAnimationFrame(() => resolve()))
+}
+
+async function runCoverIntro() {
+  const snap = consumeDetailCover()
+  if (!snap || !isOverlay.value) {
+    overlayReady.value = true
+    return
+  }
+  coverGhost.value = { ...snap, phase: 'idle', toX: snap.x, toY: snap.y, toW: snap.width, toH: snap.height }
+  const target = await waitForOverlayCover()
+  if (!target || !coverGhost.value) {
+    coverGhost.value = null
+    overlayReady.value = true
+    return
+  }
+  // 双帧确保幽灵按起始位置绘制完成，再触发位移动画
+  await nextFrame()
+  await nextFrame()
+  if (!coverGhost.value) {
+    overlayReady.value = true
+    return
+  }
+  coverGhost.value = { ...coverGhost.value, phase: 'moving', toX: target.left, toY: target.top, toW: target.width, toH: target.height }
+  window.setTimeout(() => {
+    overlayReady.value = true
+    if (coverGhost.value) {
+      coverGhost.value = { ...coverGhost.value, phase: 'fading' }
+      window.setTimeout(() => {
+        coverGhost.value = null
+      }, 220)
+    }
+  }, 340)
+}
+
+/**
  * 详情页 AI 回答：只读数据库留底，不生成。
  * 生成只发生在两处——发帖后 PostView 自动预生成、pod 常驻补量进程兜底；
  * 这里无留底就什么都不显示，绝不现场触发生成。
@@ -352,6 +436,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onOverlayKeydown)
   window.visualViewport?.addEventListener('resize', syncKeyboardInset)
   window.visualViewport?.addEventListener('scroll', syncKeyboardInset)
+  void runCoverIntro()
   try {
     const ID = Number(route.params.id)
     const curPost = await getPostByID(ID, userInfo.phone)
@@ -389,6 +474,19 @@ onBeforeUnmount(() => {
       >
         <Icon icon="tabler:x" width="20" height="20" aria-hidden="true" />
       </button>
+      <!-- FLIP 幽灵层：从卡片原位飞向媒体框，落定后交叉淡入交还真实封面 -->
+      <div
+        v-if="coverGhost"
+        class="cover-ghost"
+        :class="{ 'cover-ghost--moving': coverGhost.phase === 'moving', 'cover-ghost--fading': coverGhost.phase === 'fading' }"
+        :style="coverGhostStyle"
+      >
+        <img v-if="coverGhost.src" :src="coverGhost.src" class="cover-ghost__img" alt="">
+        <div v-else class="cover-ghost__pastel" :style="{ background: coverGhost.pastel }">
+          <Icon icon="tabler:quote-filled" width="22" height="22" aria-hidden="true" />
+          <p>{{ coverGhost.title }}</p>
+        </div>
+      </div>
       <div
         class="post-detail-page"
         :class="{ 'post-detail-page--overlay': isOverlay, 'post-detail-page--mobile': isMobile }"
@@ -402,7 +500,7 @@ onBeforeUnmount(() => {
               v-if="post"
               data-overlay-cover
               class="overlay-media-frame"
-              :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc }"
+              :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc, 'overlay-media-frame--ready': overlayReady }"
               :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
             >
               <img v-if="overlayCoverSrc" :src="overlayCoverSrc" class="overlay-media-img" alt="">
@@ -725,53 +823,6 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-float);
 }
 
-/* 弹层媒体区：封面/文字帖浅彩块，等 FLIP 幽灵落位后才显形 */
-.post-detail-overlay__cover {
-  margin: 0 0 18px;
-  border-radius: 12px;
-  overflow: hidden;
-  opacity: 1;
-  transform: translateZ(0);
-}
-
-.post-detail-overlay__cover--ready {
-  opacity: 1;
-}
-
-.post-detail-overlay__cover-img {
-  width: 100%;
-  max-height: min(58vh, 560px);
-  object-fit: cover;
-  display: block;
-}
-
-.post-detail-overlay__cover-pastel {
-  box-sizing: border-box;
-  height: min(52vh, 460px);
-  padding: 26px 28px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-  color: var(--color-text);
-
-  h3 {
-    margin: 0;
-    font-size: 22px;
-    line-height: 1.55;
-    font-weight: 600;
-    display: -webkit-box;
-    -webkit-line-clamp: 5;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-  }
-}
-
-.post-detail-overlay__cover-quote {
-  opacity: 0.3;
-}
-
 /* FLIP 幽灵层：钉在视口坐标上，落位后交还真实封面 */
 .cover-ghost {
   position: fixed;
@@ -801,6 +852,36 @@ onBeforeUnmount(() => {
   display: block;
 }
 
+/* 幽灵文字帖排版：色块底 + 引号 + 标题缩略，落定后由真实内容交叉淡入接管 */
+.cover-ghost__pastel {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  color: var(--color-text);
+
+  svg {
+    opacity: 0.3;
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* 弹层左栏：媒体铺满（图片 contain 居中，文字帖浅彩图形满铺） */
 .post-detail-overlay__media {
   flex: 1 1 auto;
@@ -824,6 +905,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   opacity: 0;
   transform: translateZ(0);
+  transition: opacity 0.24s ease;
 }
 
 .overlay-media-frame--ready {
