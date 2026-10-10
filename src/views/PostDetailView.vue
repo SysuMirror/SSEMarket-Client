@@ -7,7 +7,7 @@ import type { LotteryDetail } from '@/api/lottery/lottery'
 import type { Comment } from '@/types/comment'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
-import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchAssistPost } from '@/api/assist'
 import { getCommentsByPostID } from '@/api/browse/getComment'
@@ -27,7 +27,7 @@ import { showMsg } from '@/components/MessageBox'
 import PostWatchButton from '@/components/PostWatchButton.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import VoteLink from '@/components/VoteLink.vue'
-import { consumeDetailCover, textCoverColorFor, type DetailCoverSnapshot } from '@/composables/useDetailCover'
+import { consumeDetailCover, textCoverColorFor } from '@/composables/useDetailCover'
 import { isDigestPrefEnabled } from '@/config/digestPref'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { usePostStore } from '@/store/postStore'
@@ -56,12 +56,95 @@ const isOverlay = computed(() => isPC.value)
 /** 移动端 = 非弹层分支：沉浸式详情页，顶部条/底部操作条由本页自备 */
 const isMobile = computed(() => !isPC.value)
 
-function closeOverlay() {
+/**
+ * 弹层入场：对齐主流社区的容器生长式过渡——整个弹窗面板（双栏内容完整渲染在内）
+ * 以被点卡片矩形为起点，transform 位移+缩放归位（0.4s ease），单一动效源，视觉连贯。
+ * 直链/刷新打开无快照则仅靠面板淡入。封面快照只取矩形，封面内容由媒体框自行渲染。
+ */
+const overlayPanelRef = ref<HTMLElement | null>(null)
+const overlayMaskRef = ref<HTMLElement | null>(null)
+
+/** 入场起点（被点卡片视口矩形），关闭时反向缩回同一位置 */
+let overlayStartRect: { x: number, y: number, width: number, height: number } | null = null
+
+function nextFrame(): Promise<void> {
+  return new Promise(resolve => requestAnimationFrame(() => resolve()))
+}
+
+/** 面板无变换时的基础矩形（FLIP 的 L 值） */
+function panelBaseRect(panel: HTMLElement): DOMRect {
+  const prev = panel.style.transform
+  panel.style.transform = 'none'
+  const r = panel.getBoundingClientRect()
+  panel.style.transform = prev
+  return r
+}
+
+async function runOverlayIntro() {
+  const panel = overlayPanelRef.value
+  if (!panel || !isOverlay.value)
+    return
+  const snap = consumeDetailCover()
+  overlayStartRect = snap ? { x: snap.x, y: snap.y, width: snap.width, height: snap.height } : null
+  if (!overlayStartRect)
+    return
+  await nextTick()
+  const base = panelBaseRect(panel)
+  const dx = overlayStartRect.x - base.left
+  const dy = overlayStartRect.y - base.top
+  const sx = overlayStartRect.width / base.width
+  const sy = overlayStartRect.height / base.height
+  panel.style.transition = 'none'
+  panel.style.transformOrigin = 'top left'
+  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+  // 双帧确保起始姿态绘制完成，再过渡归位
+  await nextFrame()
+  await nextFrame()
+  panel.style.transition = 'transform 0.4s ease'
+  panel.style.transform = ''
+  window.setTimeout(() => {
+    panel.style.transition = ''
+    panel.style.transformOrigin = ''
+  }, 440)
+}
+
+/** 关闭的路由收尾：优先历史返回，无上级则回首页 */
+function doCloseNavigation() {
   const state = window.history.state as { back?: string } | null
   if (state?.back)
     router.back()
   else
     router.replace({ path: '/' })
+}
+
+function closeOverlay() {
+  const panel = overlayPanelRef.value
+  if (!panel || !isOverlay.value || !overlayStartRect) {
+    doCloseNavigation()
+    return
+  }
+  const base = panelBaseRect(panel)
+  const dx = overlayStartRect.x - base.left
+  const dy = overlayStartRect.y - base.top
+  const sx = overlayStartRect.width / base.width
+  const sy = overlayStartRect.height / base.height
+  panel.style.transformOrigin = 'top left'
+  panel.style.transition = 'transform 0.4s ease'
+  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+  const mask = overlayMaskRef.value
+  if (mask) {
+    mask.style.transition = 'background-color 0.4s ease'
+    mask.style.backgroundColor = 'transparent'
+  }
+  let done = false
+  const finish = () => {
+    if (done)
+      return
+    done = true
+    doCloseNavigation()
+  }
+  panel.addEventListener('transitionend', finish, { once: true })
+  window.setTimeout(finish, 460)
 }
 
 function onOverlayKeydown(e: KeyboardEvent) {
@@ -225,90 +308,6 @@ watch(overlayCoverSrc, () => {
 })
 
 /**
- * 封面入场：有卡片快照时走 FLIP（幽灵从卡片原位飞向媒体框，落定交叉淡入）；
- * 直链/刷新打开无快照则直接显形。媒体框默认透明，显形由 --ready 控制。
- */
-const overlayReady = ref(false)
-
-interface CoverGhostState extends DetailCoverSnapshot {
-  phase: 'idle' | 'moving' | 'fading'
-  toX: number
-  toY: number
-  toW: number
-  toH: number
-}
-
-const coverGhost = ref<CoverGhostState | null>(null)
-
-const coverGhostStyle = computed(() => {
-  const g = coverGhost.value
-  if (!g)
-    return {}
-  const idle = g.phase === 'idle'
-  return {
-    left: `${idle ? g.x : g.toX}px`,
-    top: `${idle ? g.y : g.toY}px`,
-    width: `${idle ? g.width : g.toW}px`,
-    height: `${idle ? g.height : g.toH}px`,
-    borderRadius: `${idle ? g.radius : 0}px`,
-  }
-})
-
-/** 轮询等待媒体框渲染（post 返回后才有），拿到落定矩形 */
-function waitForOverlayCover(): Promise<DOMRect | null> {
-  return new Promise((resolve) => {
-    const started = Date.now()
-    const timer = window.setInterval(() => {
-      const el = document.querySelector('[data-overlay-cover]')
-      if (el) {
-        window.clearInterval(timer)
-        resolve(el.getBoundingClientRect())
-      }
-      else if (Date.now() - started > 2500) {
-        window.clearInterval(timer)
-        resolve(null)
-      }
-    }, 60)
-  })
-}
-
-function nextFrame(): Promise<void> {
-  return new Promise(resolve => requestAnimationFrame(() => resolve()))
-}
-
-async function runCoverIntro() {
-  const snap = consumeDetailCover()
-  if (!snap || !isOverlay.value) {
-    overlayReady.value = true
-    return
-  }
-  coverGhost.value = { ...snap, phase: 'idle', toX: snap.x, toY: snap.y, toW: snap.width, toH: snap.height }
-  const target = await waitForOverlayCover()
-  if (!target || !coverGhost.value) {
-    coverGhost.value = null
-    overlayReady.value = true
-    return
-  }
-  // 双帧确保幽灵按起始位置绘制完成，再触发位移动画
-  await nextFrame()
-  await nextFrame()
-  if (!coverGhost.value) {
-    overlayReady.value = true
-    return
-  }
-  coverGhost.value = { ...coverGhost.value, phase: 'moving', toX: target.left, toY: target.top, toW: target.width, toH: target.height }
-  window.setTimeout(() => {
-    overlayReady.value = true
-    if (coverGhost.value) {
-      coverGhost.value = { ...coverGhost.value, phase: 'fading' }
-      window.setTimeout(() => {
-        coverGhost.value = null
-      }, 220)
-    }
-  }, 340)
-}
-
-/**
  * 详情页 AI 回答：只读数据库留底，不生成。
  * 生成只发生在两处——发帖后 PostView 自动预生成、pod 常驻补量进程兜底；
  * 这里无留底就什么都不显示，绝不现场触发生成。
@@ -451,7 +450,9 @@ onMounted(async () => {
   window.addEventListener('keydown', onOverlayKeydown)
   window.visualViewport?.addEventListener('resize', syncKeyboardInset)
   window.visualViewport?.addEventListener('scroll', syncKeyboardInset)
-  void runCoverIntro()
+  void runOverlayIntro()
+  // 乐观渲染：卡片点击时随路由 state 带来的帖子摘要先上屏（弹层生长动画期间右栏即有内容），接口回来后覆盖
+  applyPostPreview()
   try {
     const ID = Number(route.params.id)
     const curPost = await getPostByID(ID, userInfo.phone)
@@ -470,6 +471,20 @@ onMounted(async () => {
   }
 })
 
+/** 路由 state 里的帖子摘要（PostCard 点击时写入）：立即铺满弹层基础信息 */
+function applyPostPreview() {
+  const raw = history.state?.postPreview
+  if (!raw)
+    return
+  try {
+    const preview = typeof raw === 'string' ? JSON.parse(raw) : raw
+    post.value = { ...preview } as Post
+  }
+  catch {
+    // 摘要损坏则等接口
+  }
+}
+
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onOverlayKeydown)
   window.visualViewport?.removeEventListener('resize', syncKeyboardInset)
@@ -479,7 +494,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body" :disabled="!isOverlay">
-    <div :class="{ 'post-detail-overlay': isOverlay }" @click.self="isOverlay && closeOverlay()">
+    <div ref="overlayMaskRef" :class="{ 'post-detail-overlay': isOverlay }" @click.self="isOverlay && closeOverlay()">
       <button
         v-if="isOverlay"
         type="button"
@@ -489,33 +504,22 @@ onBeforeUnmount(() => {
       >
         <Icon icon="tabler:x" width="20" height="20" aria-hidden="true" />
       </button>
-      <!-- FLIP 幽灵层：从卡片原位飞向媒体框，落定后交叉淡入交还真实封面 -->
       <div
-        v-if="coverGhost"
-        class="cover-ghost"
-        :class="{ 'cover-ghost--moving': coverGhost.phase === 'moving', 'cover-ghost--fading': coverGhost.phase === 'fading' }"
-        :style="coverGhostStyle"
-      >
-        <img v-if="coverGhost.src" :src="coverGhost.src" class="cover-ghost__img" alt="">
-        <div v-else class="cover-ghost__pastel" :style="{ background: coverGhost.pastel }">
-          <Icon icon="tabler:quote-filled" width="22" height="22" aria-hidden="true" />
-          <p>{{ coverGhost.title }}</p>
-        </div>
-      </div>
-      <div
+        ref="overlayPanelRef"
         class="post-detail-page"
         :class="{ 'post-detail-page--overlay': isOverlay, 'post-detail-page--mobile': isMobile }"
         @click="clickHandler"
         @comment-handle="commentHandler"
       >
         <template v-if="isOverlay">
-          <!-- 弹层双栏：左媒体铺满，右信息（作者/操作/正文/评论）+ 底部数据条 -->
+          <!-- 弹层双栏：左媒体铺满，右信息（作者/操作/正文/评论）+ 底部数据条。
+               面板整体做容器生长式入场（从来源卡片矩形归位），内容随容器一起缩放 -->
           <div class="post-detail-overlay__media">
             <div
               v-if="post"
               data-overlay-cover
               class="overlay-media-frame"
-              :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc, 'overlay-media-frame--ready': overlayReady }"
+              :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc }"
               :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
             >
               <img
@@ -829,9 +833,11 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 双类名提高权重：基础 .post-detail-page 规则在后方，需覆盖其列方向与宽度 */
+/* 双类名提高权重：基础 .post-detail-page 规则在后方，需覆盖其列方向与宽度。
+   入场主动效是容器生长（脚本按来源卡片矩形做 transform 归位），
+   这里的淡入只兜底直链打开（无来源矩形）的场景，只动 opacity 不干扰 transform */
 .post-detail-page.post-detail-page--overlay {
-  animation: overlay-pop 0.22s ease;
+  animation: overlay-fade 0.2s ease;
   display: flex;
   flex-direction: row;
   align-items: stretch;
@@ -846,66 +852,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-float);
 }
 
-/* FLIP 幽灵层：钉在视口坐标上，落位后交还真实封面 */
-.cover-ghost {
-  position: fixed;
-  z-index: 2700;
-  overflow: hidden;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-
-.cover-ghost--fading {
-  opacity: 0;
-}
-
-.cover-ghost--moving {
-  transition:
-    left 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
-    top 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
-    width 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
-    height 0.32s cubic-bezier(0.2, 0.7, 0.3, 1),
-    border-radius 0.32s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
-.cover-ghost__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* 幽灵文字帖排版：色块底 + 引号 + 标题缩略，落定后由真实内容交叉淡入接管 */
-.cover-ghost__pastel {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 8px;
-  color: var(--color-text);
-
-  svg {
-    opacity: 0.3;
-  }
-
-  p {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.55;
-    font-weight: 600;
-    display: -webkit-box;
-    -webkit-line-clamp: 6;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-  }
-}
-
-/* 弹层左栏：媒体铺满（图片 contain 居中，文字帖浅彩图形满铺） */
+/* 弹层左栏：媒体铺满（图片 cover 裁切与卡片一致，文字帖浅彩图形满铺） */
 .post-detail-overlay__media {
   flex: 1 1 auto;
   min-width: 0;
@@ -926,16 +873,9 @@ onBeforeUnmount(() => {
   justify-content: center;
   box-sizing: border-box;
   overflow: hidden;
-  opacity: 0;
-  transform: translateZ(0);
-  transition: opacity 0.24s ease;
 }
 
-.overlay-media-frame--ready {
-  opacity: 1;
-}
-
-/* 与首页卡片封面同款 cover 裁切：FLIP 落定零跳变（看全图走详情内图片灯箱）。
+/* 与首页卡片封面同款 cover 裁切：容器生长全程图片连续无交接（看全图走详情内图片灯箱）。
    图片就绪前透明露媒体区底色，加载完成后淡入，避免直链打开时突兀闪现 */
 .overlay-media-img {
   width: 100%;

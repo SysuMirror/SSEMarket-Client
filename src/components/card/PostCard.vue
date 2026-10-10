@@ -77,7 +77,7 @@ const detailRoute = computed(() => `/postdetail/${post.PostID}`)
 /** 纯文字帖的浅彩引号封面：按 PostID 稳定轮换色板，暗色由 CSS 压暗混色 */
 const textCoverColor = computed(() => textCoverColorFor(post.PostID))
 
-/** 点击瞬间捕获封面视口矩形，供详情弹层做展开动效（FLIP） */
+/** 点击瞬间捕获封面视口矩形，供详情弹层做容器生长动效（FLIP）；同时携带帖子摘要供弹层乐观渲染 */
 function onCardClick(e: MouseEvent) {
   if (!isPC.value || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
     return
@@ -97,6 +97,30 @@ function onCardClick(e: MouseEvent) {
     width: rect.width,
     height: rect.height,
     radius: 12,
+  })
+  // 阻断链接默认导航，改为带帖子摘要的编程跳转：弹层生长动画期间右栏即有内容
+  e.preventDefault()
+  router.push({
+    path: detailRoute.value,
+    state: {
+      postPreview: JSON.stringify({
+        PostID: post.PostID,
+        Title: post.Title,
+        Content: post.Content,
+        PostTime: post.PostTime,
+        Photos: post.Photos,
+        UserAvatar: post.UserAvatar,
+        UserName: post.UserName,
+        UserIdentity: post.UserIdentity,
+        UserScore: post.UserScore,
+        IsAnonymous: post.IsAnonymous,
+        IsLiked: post.IsLiked,
+        IsSaved: post.IsSaved,
+        Like: post.Like,
+        Comment: post.Comment,
+        Browse: post.Browse,
+      }),
+    },
   })
 }
 
