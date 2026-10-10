@@ -3,7 +3,7 @@ import type { BootstrapMessage, ConversationSummary } from '@/api/opsagent/conve
 import type { Suggestion } from '@/api/opsagent/suggestions'
 import type { TimelineItem, TimelinePostDraft, TimelineUser } from '@/composables/useOpsAgentStream'
 import { Icon } from '@iconify/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   deleteConversation,
@@ -21,11 +21,23 @@ import MemoryDrawer from '@/components/smart-xiaoqiu/MemoryDrawer.vue'
 import RpsGame from '@/components/smart-xiaoqiu/RpsGame.vue'
 import SmartXiaoQiuTimeline from '@/components/smart-xiaoqiu/SmartXiaoQiuTimeline.vue'
 import { useOpsAgentStream } from '@/composables/useOpsAgentStream'
+import type { Ref } from 'vue'
 
 const DRAFT_KEY = 'xq:draft'
 
 const route = useRoute()
 const router = useRouter()
+const isPC = inject<Ref<boolean>>('isPC', ref(false))
+
+/** PC 会话侧栏开合：默认关闭（对齐主流 AI 对话页），左上角开关切换 */
+const sidebarDesktop = ref(false)
+
+function toggleDesktopSidebar() {
+  if (isPC.value)
+    sidebarDesktop.value = !sidebarDesktop.value
+  else
+    sidebarOpen.value = true
+}
 
 const draft = ref('')
 const historyDiv = useTemplateRef('historyDiv')
@@ -588,7 +600,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 <template>
   <div class="smart-page">
     <div class="page-shell">
-      <aside class="side-desktop">
+      <aside class="side-desktop" :class="{ 'side-desktop--open': sidebarDesktop }">
         <ConversationSidebar
           :conversations="conversations"
           :active-id="sessionId"
@@ -623,11 +635,11 @@ function onDraftUpdate(updated: TimelinePostDraft) {
             <button
               type="button"
               class="icon-menu"
-              aria-label="打开历史对话"
-              :aria-expanded="sidebarOpen"
-              @click="sidebarOpen = true"
+              aria-label="切换历史对话侧栏"
+              :aria-expanded="isPC ? sidebarDesktop : sidebarOpen"
+              @click="toggleDesktopSidebar"
             >
-              <Icon icon="tabler:menu-2" width="18" height="18" aria-hidden="true" />
+              <Icon icon="tabler:layout-sidebar" width="18" height="18" aria-hidden="true" />
             </button>
             <img class="brand-avatar" :src="xiaoQiuAvatarUrl" alt="小秋头像" width="40" height="40">
             <div class="brand-copy">
@@ -695,8 +707,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 <div class="chat-hero__greeting">
                   <span class="chat-hero__dot" aria-hidden="true" />
                   <h2>{{ greeting }}</h2>
-                </div>
-                <div class="composer composer--hero">
+                </div>                <div class="composer composer--hero">
                   <textarea
                     v-model="draft"
                     class="composer-input"
@@ -912,6 +923,19 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 .side-desktop {
   display: none;
   flex-shrink: 0;
+  width: 0;
+  overflow: hidden;
+  transition: width 0.22s ease;
+}
+
+/* 侧栏内容固定宽，开合只动画容器宽度防内容挤压 */
+.side-desktop :deep(.conv-sidebar) {
+  width: 248px;
+  min-width: 248px;
+  box-sizing: border-box;
+}
+
+.side-desktop--open {
   width: 248px;
 }
 
@@ -1360,10 +1384,6 @@ function onDraftUpdate(updated: TimelinePostDraft) {
     display: none;
   }
 
-  .icon-menu {
-    display: none;
-  }
-
   .top-bar {
     padding-inline: 24px;
   }
@@ -1427,11 +1447,11 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 }
 
 .chat-hero__dot {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
   background: var(--accent);
-  box-shadow: 0 2px 10px var(--accent-soft);
+  box-shadow: 0 4px 18px var(--accent-soft);
 }
 
 /* hero 输入框与底部 composer 同一款胶囊：仅宽度撑满窄列 */
