@@ -677,9 +677,6 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           </div>
         </header>
 
-        <!-- 封禁状态条：流内横幅，贴顶栏下方 -->
-        <BanBanner />
-
         <div class="chat-wrap">
           <!-- 连接级错误（超时/断流/已停止等）：可关闭轻提示，不追加第二条助手气泡 -->
           <div v-if="streamError" class="alert-bar notice-bar" role="alert">
@@ -838,6 +835,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 
     <MemoryDrawer v-if="memoryOpen" @close="memoryOpen = false" />
     <RpsGame v-if="rpsOpen" @close="rpsOpen = false" />
+    <BanBanner />
   </div>
 </template>
 

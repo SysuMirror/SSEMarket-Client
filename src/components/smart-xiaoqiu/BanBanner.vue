@@ -78,31 +78,34 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Transition name="ban-banner">
-    <div v-if="banned" class="ban-banner" role="status">
-      <span class="ban-banner__icon" aria-hidden="true">
-        <Icon icon="tabler:gavel" width="15" height="15" />
-      </span>
-      <span class="ban-banner__text">
-        账号封禁中<b class="ban-banner__count">{{ fmt(remaining) }}</b>后解封
-      </span>
-      <span v-if="reason" class="ban-banner__reason">{{ reason }}</span>
-      <span class="sr-only">账号已封禁，期间无法重新登录，请等待解封</span>
-    </div>
-  </Transition>
+  <Teleport to="body">
+    <Transition name="ban-banner">
+      <div v-if="banned" class="ban-banner xq-teleport" role="status">
+        <span class="ban-banner__icon" aria-hidden="true">
+          <Icon icon="tabler:gavel" width="15" height="15" />
+        </span>
+        <span class="ban-banner__text">
+          账号封禁中<b class="ban-banner__count">{{ fmt(remaining) }}</b>后解封
+        </span>
+        <span v-if="reason" class="ban-banner__reason">{{ reason }}</span>
+        <span class="sr-only">账号已封禁，期间无法重新登录，请等待解封</span>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
-/* 封禁状态条：居中紧凑胶囊——卡片底 + 红色只落在图标与倒计时上 */
+/* 封禁状态条：悬浮胶囊——钉在全站顶栏下方居中，出现/消失零布局影响 */
 .ban-banner {
-  position: relative;
+  position: fixed;
+  top: calc(var(--layout-nav-h, 3.5rem) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2200;   /* 高于站点顶栏(2100)/底栏(2000)，低于小秋弹窗(2600) */
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  width: fit-content;
-  max-width: min(92%, 560px);
-  margin: 2px auto 6px;
+  max-width: min(92vw, 560px);
   padding: 7px 16px;
   border-radius: var(--radius-full);
   border: 1px solid color-mix(in srgb, var(--color-error) 22%, transparent);
@@ -150,7 +153,7 @@ onBeforeUnmount(() => {
 .ban-banner-enter-from,
 .ban-banner-leave-to {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateX(-50%) translateY(-8px);
 }
 
 .sr-only {
