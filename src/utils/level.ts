@@ -102,4 +102,27 @@ function levelExpHandler(userScore: number) {
   return '0' // 默认返回0
 }
 
-export { levelClassHandler, levelExpHandler, levelNameHandler }
+/** 等级短标签（Lv 数字形式，用于信息流小徽章；祖师爷特殊） */
+function levelShortHandler(userScore: number): string {
+  if (userScore >= 5000)
+    return '祖师'
+  const thresholds = [100, 300, 600, 1000, 2000, 3000, 4000]
+  for (let i = 0; i < thresholds.length; i++) {
+    if (userScore < thresholds[i])
+      return `Lv${i}`
+  }
+  return 'Lv7'
+}
+
+/** 等级色调（信息流小徽章着色）：低灰 / 中蓝 / 高橙 / 顶级红，取值走语义 token */
+function levelToneHandler(userScore: number): 'low' | 'mid' | 'high' | 'top' {
+  if (userScore >= 4000)
+    return 'top'
+  if (userScore >= 1000)
+    return 'high'
+  if (userScore >= 300)
+    return 'mid'
+  return 'low'
+}
+
+export { levelClassHandler, levelExpHandler, levelNameHandler, levelShortHandler, levelToneHandler }

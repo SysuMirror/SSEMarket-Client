@@ -13,6 +13,7 @@ import { applyPostMutation, usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
 import { captureDetailCover, textCoverColorFor } from '@/composables/useDetailCover'
 import { extractPostImages } from '@/utils/postImages'
+import { levelShortHandler, levelToneHandler } from '@/utils/level'
 import { debounceAsync } from '@/utils/debounced'
 import { isPostOwner } from '@/utils/postOwner'
 
@@ -329,6 +330,12 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
         :user-phone="post.UserTelephone"
       />
       <span class="note-card__author" :title="postTimeText">{{ post.UserName }}</span>
+      <span
+        v-if="post.UserScore >= 0"
+        class="note-card__level"
+        :class="`lv-tone-${levelToneHandler(post.UserScore)}`"
+        :title="`作者等级（经验 ${post.UserScore}）`"
+      >{{ levelShortHandler(post.UserScore) }}</span>
       <VoteLink :post-i-d="post.PostID" variant="muted" class="note-card__vote" />
       <span class="note-card__spacer" />
       <button
@@ -660,6 +667,36 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 作者等级短徽章：Lv 数字形式，按等级段着色（低灰/中蓝/高橙/顶级红） */
+.note-card__level {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lv-tone-low {
+  background: var(--color-tag-bg);
+  color: var(--color-text-muted);
+}
+
+.lv-tone-mid {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.lv-tone-high {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.lv-tone-top {
+  background: var(--color-like-soft);
+  color: var(--color-like);
 }
 
 .note-card__vote {
