@@ -67,10 +67,6 @@ const overlayMaskRef = ref<HTMLElement | null>(null)
 /** 入场起点（被点卡片视口矩形），关闭时反向缩回同一位置 */
 let overlayStartRect: { x: number, y: number, width: number, height: number } | null = null
 
-function nextFrame(): Promise<void> {
-  return new Promise(resolve => requestAnimationFrame(() => resolve()))
-}
-
 /** 面板无变换时的基础矩形（FLIP 的 L 值） */
 function panelBaseRect(panel: HTMLElement): DOMRect {
   const prev = panel.style.transform
@@ -95,47 +91,41 @@ async function runOverlayIntro() {
   const startW = overlayStartRect.width / s
   const dx = overlayStartRect.x - base.left
   const dy = overlayStartRect.y - base.top
-  const mask = overlayMaskRef.value
-  panel.style.transition = 'none'
-  panel.style.transformOrigin = 'top left'
-  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`
-  panel.style.width = `${startW}px`
-  // 遮罩与面板同步：起始透明，随面板生长渐入
-  if (mask) {
-    mask.style.transition = 'none'
-    mask.style.backgroundColor = 'transparent'
-  }
-  // 双帧确保起始姿态绘制完成，再过渡归位
-  await nextFrame()
-  await nextFrame()
-  panel.style.transition = 'transform 0.4s ease, width 0.4s ease'
-  panel.style.transform = ''
-  panel.style.width = ''
-  if (mask) {
-    mask.style.transition = 'background-color 0.4s ease'
-    mask.style.backgroundColor = ''
-  }
-  window.setTimeout(() => {
-    panel.style.transition = ''
-    panel.style.transformOrigin = ''
-    if (mask) {
-      mask.style.transition = ''
-      mask.style.backgroundColor = ''
-    }
-  }, 440)
+  const startTransform = `translate(${dx}px, ${dy}px) scale(${s})`
+  // WAAP 程序化动画：不依赖 transition 属性时序，规避样式合并竞态
+  panel.animate(
+    [
+      { transform: startTransform, width: `${startW}px` },
+      { transform: 'none', width: `${base.width}px` },
+    ],
+    { duration: 400, easing: 'ease' },
+  )
+  overlayMaskRef.value?.animate(
+    [
+      { backgroundColor: 'transparent' },
+      { backgroundColor: 'rgba(0, 0, 0, 0.22)' },
+    ],
+    { duration: 400, easing: 'ease' },
+  )
 }
 
-/** 关闭的路由收尾：优先历史返回，无上级则回首页；短延迟后仍在弹窗路由则兜底定向 */
+/** 关闭的路由收尾：优先历史返回，无上级则回首页；兜底只在「导航完全没发生」时
+    强制定向——任何一次导航完成（含关闭后立即新开的弹窗）都取消兜底 */
 function doCloseNavigation() {
+  const stopGuard = router.afterEach(() => {
+    clearTimeout(timer)
+    stopGuard()
+  })
+  const timer = window.setTimeout(() => {
+    stopGuard()
+    if (route.name === 'Postdetail')
+      router.replace({ path: '/' })
+  }, 500)
   const state = window.history.state as { back?: string } | null
   if (state?.back)
     router.back()
   else
     router.replace({ path: '/' })
-  window.setTimeout(() => {
-    if (route.name === 'Postdetail')
-      router.replace({ path: '/' })
-  }, 400)
 }
 
 function closeOverlay() {
@@ -149,15 +139,22 @@ function closeOverlay() {
   const startW = overlayStartRect.width / s
   const dx = overlayStartRect.x - base.left
   const dy = overlayStartRect.y - base.top
-  panel.style.transformOrigin = 'top left'
-  panel.style.transition = 'transform 0.4s ease, width 0.4s ease'
-  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`
-  panel.style.width = `${startW}px`
+  const endTransform = `translate(${dx}px, ${dy}px) scale(${s})`
   const mask = overlayMaskRef.value
-  if (mask) {
-    mask.style.transition = 'background-color 0.4s ease'
-    mask.style.backgroundColor = 'transparent'
-  }
+  const anim = panel.animate(
+    [
+      { transform: 'none', width: `${base.width}px` },
+      { transform: endTransform, width: `${startW}px` },
+    ],
+    { duration: 400, easing: 'ease', fill: 'forwards' },
+  )
+  mask?.animate(
+    [
+      { backgroundColor: 'rgba(0, 0, 0, 0.22)' },
+      { backgroundColor: 'transparent' },
+    ],
+    { duration: 400, easing: 'ease', fill: 'forwards' },
+  )
   let done = false
   const finish = () => {
     if (done)
@@ -165,10 +162,7 @@ function closeOverlay() {
     done = true
     doCloseNavigation()
   }
-  panel.addEventListener('transitionend', (e) => {
-    if (e.target === panel && e.propertyName === 'transform')
-      finish()
-  }, { once: true })
+  anim.finished.then(finish).catch(() => {})
   window.setTimeout(finish, 460)
 }
 
@@ -859,8 +853,11 @@ onBeforeUnmount(() => {
 
 /* 双类名提高权重：基础 .post-detail-page 规则在后方，需覆盖其列方向与宽度。
    容器即媒体框（3:4 定宽），入场主动效是容器生长（脚本按来源卡片矩形做
-   等比缩放 + 宽度展开归位）；淡入只兜底直链打开（无来源矩形）的场景 */
+   等比缩放 + 宽度展开归位）；淡入只兜底直链打开（无来源矩形）的场景。
+   右栏绝对定位外挂在右缘：整体（媒体框+右栏）视觉居中需把容器恒定左移
+   半个右栏宽，用独立 translate 属性承载，不干扰 FLIP 的 transform 动画 */
 .post-detail-page.post-detail-page--overlay {
+  --overlay-aside-w: min(420px, 34vw);
   animation: overlay-fade 0.2s ease;
   position: relative;
   display: block;
@@ -870,6 +867,7 @@ onBeforeUnmount(() => {
   aspect-ratio: 3 / 4;
   margin: auto;
   padding: 0;
+  translate: calc(var(--overlay-aside-w) / -2) 0;
   overflow: visible;
   background: var(--color-tag-bg);
   /* 右栏贴接侧保持直角，外轮廓圆角由右栏右侧收圆 */
@@ -965,7 +963,7 @@ onBeforeUnmount(() => {
   flex: none;
   display: flex;
   flex-direction: column;
-  width: min(420px, 34vw);
+  width: var(--overlay-aside-w);
   min-width: 0;
   background: var(--color-card);
   border-radius: 0 var(--radius-xl) var(--radius-xl) 0;

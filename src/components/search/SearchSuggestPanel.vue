@@ -2,18 +2,21 @@
 import { Icon } from '@iconify/vue'
 
 /**
- * 搜索联想下拉面板：搜索历史 + 大家都在搜，聚焦搜索框时展开。
- * 纯展示组件：选中/删除/清空均通过事件交回宿主处理。
+ * 搜索联想下拉面板：搜索历史 + 大家都在搜 + 搜索模式切换，聚焦搜索框时展开。
+ * 纯展示组件：选中/删除/清空/切模式均通过事件交回宿主处理。
  */
 defineProps<{
   history: string[]
   hot: Array<{ query: string }>
+  /** 当前是否处于智能搜索模式（决定底部切换行文案与状态） */
+  smartMode?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'pick', word: string): void
   (e: 'remove', word: string): void
   (e: 'clear-history'): void
+  (e: 'toggle-mode'): void
 }>()
 </script>
 
@@ -63,6 +66,24 @@ const emit = defineEmits<{
           <span class="suggest-panel__rank" :class="{ 'suggest-panel__rank--hot': i < 3 }">{{ i + 1 }}</span>
           <span class="suggest-panel__hot-text">{{ item.query }}</span>
           <Icon v-if="i < 3" icon="tabler:flame" width="13" height="13" class="suggest-panel__flame" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+
+    <div class="suggest-panel__section">
+      <div class="suggest-panel__head">
+        <span class="suggest-panel__title">搜索模式</span>
+        <button
+          type="button"
+          class="suggest-panel__mode"
+          role="switch"
+          :aria-checked="!!smartMode"
+          @click="emit('toggle-mode')"
+        >
+          <span class="suggest-panel__mode-text">{{ smartMode ? '智能检索' : '普通检索' }}</span>
+          <span class="suggest-panel__mode-track" :class="{ 'suggest-panel__mode-track--on': smartMode }" aria-hidden="true">
+            <span class="suggest-panel__mode-thumb" />
+          </span>
         </button>
       </div>
     </div>
@@ -219,5 +240,50 @@ const emit = defineEmits<{
 .suggest-panel__flame {
   flex-shrink: 0;
   color: var(--color-like);
+}
+
+/* 搜索模式切换：文字 + 开关轨道 */
+.suggest-panel__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.suggest-panel__mode-text {
+  color: var(--color-text);
+  font-size: 12.5px;
+}
+
+.suggest-panel__mode-track {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: var(--radius-full);
+  background: var(--color-hover);
+  transition: background 0.15s ease;
+}
+
+.suggest-panel__mode-track--on {
+  background: var(--accent);
+}
+
+.suggest-panel__mode-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: var(--radius-full);
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s ease;
+}
+
+.suggest-panel__mode-track--on .suggest-panel__mode-thumb {
+  transform: translateX(13px);
 }
 </style>

@@ -7,9 +7,9 @@ import SearchSuggestPanel from '@/components/search/SearchSuggestPanel.vue'
 
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
 const {
+  isSmartSearchMode,
   onSearchInput,
   search,
-  searchModeButtonText,
   searchPlaceholder,
   searchPlaceholderCandidates,
   showRollingPlaceholder,
@@ -66,10 +66,14 @@ function searchFromPlaceholder() {
         >
         <button
           type="button"
-          class="top-bar__search-toggle"
+          class="top-bar__search-mode"
+          :class="{ 'top-bar__search-mode--on': isSmartSearchMode }"
+          :title="isSmartSearchMode ? '已开启智能检索，点击切回普通' : '普通检索，点击开启智能'"
+          :aria-pressed="isSmartSearchMode"
+          aria-label="切换智能检索"
           @click.stop="toggleSearchMode"
         >
-          {{ searchModeButtonText }}
+          <Icon icon="tabler:sparkles" width="17" height="17" aria-hidden="true" />
         </button>
         <Transition name="hot-query-roll" mode="out-in">
           <span v-if="showRollingPlaceholder" :key="searchPlaceholder" class="top-bar__search-placeholder">
@@ -84,9 +88,11 @@ function searchFromPlaceholder() {
           v-if="suggestOpen && (historyItems.length || searchPlaceholderCandidates.length)"
           :history="historyItems"
           :hot="searchPlaceholderCandidates.map(q => ({ query: q }))"
+          :smart-mode="isSmartSearchMode"
           @pick="pickWord"
           @remove="removeSearchHistory"
           @clear-history="clearSearchHistory"
+          @toggle-mode="toggleSearchMode"
         />
       </label>
     </form>
@@ -117,10 +123,6 @@ function searchFromPlaceholder() {
     display: none;
   }
 
-  .top-bar__search-toggle {
-    display: none;
-  }
-
   .top-bar__search-input,
   .top-bar__search-placeholder {
     padding-right: 44px;
@@ -128,6 +130,10 @@ function searchFromPlaceholder() {
 
   .top-bar__search-placeholder {
     right: 44px;
+  }
+
+  .top-bar__search-mode {
+    display: none;
   }
 }
 
@@ -162,7 +168,6 @@ function searchFromPlaceholder() {
 }
 
 .top-bar__search-wrap {
-  --search-toggle-w: 4.2em;
   position: relative;
   display: flex;
   align-items: center;
@@ -183,7 +188,7 @@ function searchFromPlaceholder() {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 0 calc(var(--search-toggle-w) + 44px) 0 18px;
+  padding: 0 76px 0 18px;
   border: none;
   outline: none;
   background: transparent;
@@ -195,34 +200,43 @@ function searchFromPlaceholder() {
   }
 }
 
-.top-bar__search-toggle {
+/* 智能检索开关：sparkles 图标，普通态弱化、智能态主题色点亮 */
+.top-bar__search-mode {
   position: absolute;
-  right: 40px;
+  right: 42px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
-  height: 26px;
-  width: var(--search-toggle-w);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
   margin: 0;
-  padding: 0 6px;
+  padding: 0;
   border: none;
   border-radius: var(--radius-full);
-  background: rgba(0, 0, 0, 0.06);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 1.1;
-  white-space: nowrap;
+  background: transparent;
+  color: var(--color-text-muted);
   cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
 
   &:hover {
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  &--on,
+  &--on:hover {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 }
 
 .top-bar__search-placeholder {
   position: absolute;
   left: 18px;
-  right: calc(var(--search-toggle-w) + 44px);
+  right: 76px;
   top: 0;
   bottom: 0;
   display: flex;
