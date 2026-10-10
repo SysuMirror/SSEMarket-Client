@@ -1080,6 +1080,12 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   color: var(--color-text-muted);
 }
 
+/* 容器已承担整体 focus 态，输入框自身不再套内层描边 */
+.composer-input:focus-visible,
+.composer--hero .composer-input:focus-visible {
+  outline: none;
+}
+
 .composer-input:disabled {
   opacity: 0.6;
 }
