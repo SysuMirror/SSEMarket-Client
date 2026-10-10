@@ -123,9 +123,11 @@ function loadMore() {
 
 async function initializeFromRoute() {
   const query = route.query
-  // 无关键词直进：静默返回，由「搜索历史 / 大家都在搜」空态接手
-  if (!('sinfo' in query))
+  // 无关键词直进：静默初始化主页内容流作为默认浏览内容（探索态），由「搜索历史 / 大家都在搜」空态块接手提示
+  if (!('sinfo' in query)) {
+    await initialize('主页')
     return
+  }
   const sinfo = query.sinfo as string
   keyword.value = sinfo
   searchInput.value = sinfo
@@ -275,8 +277,8 @@ watch(
       </div>
     </header>
 
-    <!-- 未搜索：历史 + 大家都在搜 -->
-    <div v-if="!keyword" class="search-page__explore">
+    <!-- 未搜索：探索态（搜索历史 + 大家都在搜 + 最新内容流）；有关键词：结果流 -->
+    <template v-if="!keyword">
       <div v-if="historyItems.length" class="search-page__block">
         <div class="search-page__block-head">
           <span class="search-page__block-title">搜索历史</span>
@@ -325,26 +327,24 @@ watch(
         </div>
       </div>
 
-      <div v-if="!historyItems.length && !hotQueries.length" class="search-page__explore-empty">
-        输入关键词开始搜索
+      <div class="search-page__block">
+        <div class="search-page__block-head">
+          <span class="search-page__block-title">最新内容</span>
+        </div>
       </div>
+    </template>
+
+    <div v-else class="search-page__resultmeta">
+      共 <b>{{ posts.length }}</b> 条与「{{ keyword }}」相关的结果
     </div>
 
-    <template v-else>
-      <div v-show="smartLoading" class="search-page__status">
-        智能检索中…
-      </div>
-      <p v-if="smartError" class="search-page__error">
-        {{ smartError }}
-      </p>
-      <PostList
-        :posts="posts"
-        :is-dense="isDense"
-        :is-loading="isLoading || filtering || smartLoading"
-        :has-more="hasMore"
-        @bottom="loadMore"
-      />
-    </template>
+    <PostList
+      :posts="posts"
+      :is-dense="isDense"
+      :is-loading="isLoading || filtering || smartLoading"
+      :has-more="hasMore"
+      @bottom="loadMore"
+    />
   </div>
 </template>
 
@@ -667,6 +667,17 @@ watch(
   text-align: center;
   font-size: 14px;
   color: var(--color-text-muted);
+}
+
+/* 结果计数行 */
+.search-page__resultmeta {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+
+  b {
+    color: var(--color-text);
+  }
 }
 
 .search-page__status {
