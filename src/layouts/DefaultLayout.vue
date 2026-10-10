@@ -43,6 +43,9 @@ const isPC = computed(() => {
 })
 provide('isPC', isPC)
 
+/** 移动端沉浸页（meta.immersive）：隐藏全局顶栏/底栏，由页面自带头部/操作条 */
+const isImmersive = computed(() => !isPC.value && route.meta.immersive === true)
+
 // 同步到 body：全局固定定位层（播放栏等）据此避让左侧边栏（240px）
 watchEffect(() => {
   document.body.classList.toggle('site-sidebar-open', isPC.value)
@@ -139,6 +142,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
     class="root w-full"
     :class="{
       'has-sidebar': isPC,
+      'root--immersive': isImmersive,
       'root--layout-fill': layoutFill,
       'root--input-focused': isAnyInputFocused && !isPC,
     }"
@@ -148,7 +152,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
         <PcTopBar :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
       </template>
       <template v-else>
-        <MobileHeader />
+        <MobileHeader v-show="!isImmersive" />
       </template>
     </header>
     <template v-if="isPC">
@@ -156,7 +160,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
     </template>
     <template v-if="!isPC">
       <BottomNavbar
-        v-show="!isAnyInputFocused"
+        v-show="!isImmersive && !isAnyInputFocused"
         :notice-num="noticeNum.unreadTotalNum"
         :chat-num="chatNum"
       />

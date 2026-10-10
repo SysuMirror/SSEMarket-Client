@@ -110,6 +110,8 @@ const router = createRouter({
         {
           path: 'postdetail/:id',
           name: 'Postdetail',
+          // 移动端沉浸页：隐藏全局顶栏/底栏，详情自带头部与底部操作条
+          meta: { immersive: true },
           component: () => import('@/views/PostDetailView.vue'),
           props: true,
         },

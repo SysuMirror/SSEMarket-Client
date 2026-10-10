@@ -11,7 +11,7 @@ import { getDigestPref } from '@/api/digestPref'
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
-import { consumeDetailCover, textCoverColorFor, useDetailCoverSnapshot, type DetailCoverSnapshot } from '@/composables/useDetailCover'
+import { textCoverColorFor } from '@/composables/useDetailCover'
 import { extractPostImages } from '@/utils/postImages'
 
 import { getCommentsByPostID } from '@/api/browse/getComment'
@@ -68,6 +68,14 @@ const overlayCompose = ref(false)
 const overlayComment = ref('')
 const overlaySubmitting = ref(false)
 
+const post = ref<Post>()
+const comments = ref<Comment[]>([])
+const lottery = ref<LotteryDetail | null>(null)
+const aiAssistData = ref<AssistPostData | null>(null)
+const digestBtnVisible = ref(false)
+const digestPrefData = ref<DigestPrefData | null>(null)
+const showDigestPrefModal = ref(false)
+
 async function submitOverlayComment() {
   if (!post.value || overlaySubmitting.value)
     return
@@ -111,14 +119,7 @@ async function likeFromBar() {
   infoChange('like')
 }
 
-// ===== 封面展开动效（FLIP）：点卡片时捕获的封面从原位展开到弹层媒体区 =====
-const coverGhost = ref<DetailCoverSnapshot | null>(null)
-const coverGhostStyle = ref<Record<string, string>>({})
-const coverGhostMoving = ref(false)
-const coverGhostFading = ref(false)
-const coverRevealed = ref(false)
-const lastSnapshot = useDetailCoverSnapshot()
-
+/** 弹层媒体区封面：与瀑布流卡片同源提取（首图） */
 const overlayCoverSrc = computed(() => {
   if (!post.value)
     return ''
@@ -130,85 +131,6 @@ const overlayCoverPastel = computed(() => {
     return undefined
   return textCoverColorFor(post.value.PostID)
 })
-
-let introCancelled = false
-
-/** 轮询等待元素出现（帖子接口返回后媒体区才渲染）。
- *  用 setInterval 而非 rAF：rAF 在非前台标签页会被暂停，动效链路会卡死 */
-function waitForSelector(selector: string, timeoutMs = 4000): Promise<HTMLElement | null> {
-  return new Promise((resolve) => {
-    const tick = () => {
-      if (introCancelled) {
-        clearInterval(timer)
-        resolve(null)
-        return
-      }
-      const el = document.querySelector(selector)
-      if (el) {
-        clearInterval(timer)
-        resolve(el as HTMLElement)
-        return
-      }
-      if (performance.now() - introStart > timeoutMs) {
-        clearInterval(timer)
-        resolve(null)
-        return
-      }
-    }
-    const timer = window.setInterval(tick, 60)
-  })
-}
-
-let introStart = 0
-
-async function runCoverIntro() {
-  introStart = performance.now()
-  const snap = consumeDetailCover()
-  if (snap && isOverlay.value) {
-    // 幽灵封面先停在卡片原位（等待期间用户感知的是"封面还在原地"）
-    coverGhost.value = snap
-    coverGhostStyle.value = {
-      left: `${snap.x}px`,
-      top: `${snap.y}px`,
-      width: `${snap.width}px`,
-      height: `${snap.height}px`,
-      borderRadius: `${snap.radius}px`,
-    }
-  }
-  // 等媒体区出现（post 接口返回后渲染），再飞过去
-  const target = await waitForSelector('[data-overlay-cover]')
-  if (coverGhost.value && target && isOverlay.value) {
-    const rect = target.getBoundingClientRect()
-    coverGhostMoving.value = true
-    coverGhostStyle.value = {
-      left: `${rect.left}px`,
-      top: `${rect.top}px`,
-      width: `${rect.width}px`,
-      height: `${rect.height}px`,
-      borderRadius: '12px',
-    }
-    window.setTimeout(() => {
-      coverRevealed.value = true
-      coverGhostFading.value = true
-      window.setTimeout(() => {
-        coverGhost.value = null
-        coverGhostFading.value = false
-      }, 220)
-    }, 360)
-  }
-  else {
-    coverGhost.value = null
-    coverRevealed.value = true
-  }
-}
-
-const post = ref<Post>()
-const comments = ref<Comment[]>([])
-const lottery = ref<LotteryDetail | null>(null)
-const aiAssistData = ref<AssistPostData | null>(null)
-const digestBtnVisible = ref(false)
-const digestPrefData = ref<DigestPrefData | null>(null)
-const showDigestPrefModal = ref(false)
 
 /**
  * 详情页 AI 回答：只读数据库留底，不生成。
@@ -351,9 +273,6 @@ function infoChange(type: 'like' | 'save' | 'delete' | 'comment' | 'privacy', pa
 
 onMounted(async () => {
   window.addEventListener('keydown', onOverlayKeydown)
-  if (isOverlay.value) {
-    nextTick(() => runCoverIntro())
-  }
   try {
     const ID = Number(route.params.id)
     const curPost = await getPostByID(ID, userInfo.phone)
@@ -373,7 +292,6 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  introCancelled = true
   window.removeEventListener('keydown', onOverlayKeydown)
 })
 </script>
@@ -390,23 +308,6 @@ onBeforeUnmount(() => {
       >
         <Icon icon="tabler:x" width="20" height="20" aria-hidden="true" />
       </button>
-      <!-- 封面展开动效的幽灵层：从卡片原位飞向弹层媒体区 -->
-      <div
-        v-if="coverGhost"
-        class="cover-ghost"
-        :class="{
-          'cover-ghost--moving': coverGhostMoving,
-          'cover-ghost--fading': coverGhostFading,
-          'cover-ghost--pastel': !coverGhost.src,
-        }"
-        :style="{ ...coverGhostStyle, background: coverGhost.pastel ?? 'var(--color-tag-bg)' }"
-      >
-        <img v-if="coverGhost.src" :src="coverGhost.src" class="cover-ghost__img" alt="">
-        <template v-else>
-          <Icon icon="tabler:quote-filled" width="40" height="40" class="overlay-media-quote" aria-hidden="true" />
-          <h3 class="overlay-media-title">{{ coverGhost.title }}</h3>
-        </template>
-      </div>
       <div
         class="post-detail-page"
         :class="{ 'post-detail-page--overlay': isOverlay }"
@@ -420,10 +321,7 @@ onBeforeUnmount(() => {
               v-if="post"
               data-overlay-cover
               class="overlay-media-frame"
-              :class="{
-                'overlay-media-frame--pastel': !overlayCoverSrc,
-                'overlay-media-frame--ready': coverRevealed,
-              }"
+              :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc }"
               :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
             >
               <img v-if="overlayCoverSrc" :src="overlayCoverSrc" class="overlay-media-img" alt="">
@@ -593,6 +491,17 @@ onBeforeUnmount(() => {
   padding: 3.5vh 16px 24px;
   overflow-y: auto;
   background: rgba(0, 0, 0, 0.24);
+  animation: overlay-fade 0.2s ease;
+}
+
+@keyframes overlay-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .post-detail-overlay__close {
@@ -621,6 +530,7 @@ onBeforeUnmount(() => {
 
 /* 双类名提高权重：基础 .post-detail-page 规则在后方，需覆盖其列方向与宽度 */
 .post-detail-page.post-detail-page--overlay {
+  animation: overlay-pop 0.22s ease;
   display: flex;
   flex-direction: row;
   align-items: stretch;
@@ -640,9 +550,8 @@ onBeforeUnmount(() => {
   margin: 0 0 18px;
   border-radius: 12px;
   overflow: hidden;
-  opacity: 0;
+  opacity: 1;
   transform: translateZ(0);
-  transition: opacity 0.18s ease;
 }
 
 .post-detail-overlay__cover--ready {
@@ -696,18 +605,6 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-/* 幽灵的文字帖形态：引号 + 标题居中，与媒体区渲染一致 */
-.cover-ghost--pastel .overlay-media-quote {
-  opacity: 0.3;
-}
-
-.cover-ghost--pastel .overlay-media-title {
-  margin: 0;
-  font-size: 24px;
-  line-height: 1.7;
-  font-weight: 600;
-  text-align: center;
-}
 
 .cover-ghost--moving {
   transition:
