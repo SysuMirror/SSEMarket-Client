@@ -48,7 +48,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
-/* 顶对齐 + 安全区：避免 flex 垂直居中 + 100vh 在移动浏览器里把底部按钮顶到工具栏/主页条后方且无法滚动到位 */
+/* 移动端顶对齐 + 安全区：避免 flex 垂直居中 + 100svh 在移动浏览器里把底部按钮顶到工具栏后方且无法滚动到位 */
 .auth-shell {
   position: relative;
   min-height: 100vh;
@@ -60,6 +60,14 @@ onUnmounted(() => {
   padding: max(1.25rem, env(safe-area-inset-top, 0px)) 1rem max(2rem, calc(env(safe-area-inset-bottom, 0px) + 1.5rem));
   background: var(--color-bg);
   box-sizing: border-box;
+}
+
+/* PC 大屏垂直居中：卡片落在视口中部，不再堆在上半部 */
+@media screen and (min-width: 769px) and (min-height: 720px) {
+  .auth-shell {
+    align-items: center;
+    padding-top: 2rem;
+  }
 }
 
 /* 极淡的品牌色顶部光晕装饰：仅用 token，随明暗模式自动适配 */
