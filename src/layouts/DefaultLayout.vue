@@ -13,6 +13,7 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 
 import { useChat } from '@/composables/useChat'
+import { HomeViewAsync } from '@/router/viewRegistry'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useNoticeStore } from '@/store/noticeStore'
 import { showSnackbar } from '@/utils/snackbar'
@@ -29,6 +30,7 @@ const PcSidebar = defineAsyncComponent(
 
 const PartitionList = defineAsyncComponent(() => import('@/components/PartitionList.vue'))
 const MobileHeader = defineAsyncComponent(() => import('@/components/MobileHeader.vue'))
+const PostDetailPage = defineAsyncComponent(() => import('@/views/PostDetailView.vue'))
 const route = useRoute()
 const router = useRouter()
 
@@ -42,6 +44,10 @@ const isPC = computed(() => {
   return windowWidth.value > 768
 })
 provide('isPC', isPC)
+
+/** PC 端帖子详情为覆盖式弹窗：router-view 保持渲染首页瀑布流作背景衬底，
+    详情弹窗由布局层覆盖挂载（对齐主流社区的容器生长过渡需要背景内容可见） */
+const isPcDetailOverlay = computed(() => isPC.value && route.name === 'Postdetail')
 
 /** 移动端沉浸页（meta.immersive）：隐藏全局顶栏/底栏，由页面自带头部/操作条 */
 const isImmersive = computed(() => !isPC.value && route.meta.immersive === true)
@@ -178,9 +184,11 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
         </template>
         <router-view v-slot="{ Component }">
           <KeepAlive include="HomeView,PartitionView">
-            <component :is="Component" :key="route.path" />
+            <component :is="isPcDetailOverlay ? HomeViewAsync : Component" :key="isPcDetailOverlay ? '/' : route.path" />
           </KeepAlive>
         </router-view>
+        <!-- PC 详情弹窗：脱离路由渲染，覆盖在背景衬底之上 -->
+        <PostDetailPage v-if="isPcDetailOverlay" />
       </div>
     </main>
   </div>

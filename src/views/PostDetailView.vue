@@ -90,31 +90,52 @@ async function runOverlayIntro() {
     return
   await nextTick()
   const base = panelBaseRect(panel)
+  // 等比缩放（内容不变形）：scale 由卡片高/媒体框高决定，起始布局宽反推使视觉宽恰好等于卡片宽
+  const s = overlayStartRect.height / base.height
+  const startW = overlayStartRect.width / s
   const dx = overlayStartRect.x - base.left
   const dy = overlayStartRect.y - base.top
-  const sx = overlayStartRect.width / base.width
-  const sy = overlayStartRect.height / base.height
+  const mask = overlayMaskRef.value
   panel.style.transition = 'none'
   panel.style.transformOrigin = 'top left'
-  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`
+  panel.style.width = `${startW}px`
+  // 遮罩与面板同步：起始透明，随面板生长渐入
+  if (mask) {
+    mask.style.transition = 'none'
+    mask.style.backgroundColor = 'transparent'
+  }
   // 双帧确保起始姿态绘制完成，再过渡归位
   await nextFrame()
   await nextFrame()
-  panel.style.transition = 'transform 0.4s ease'
+  panel.style.transition = 'transform 0.4s ease, width 0.4s ease'
   panel.style.transform = ''
+  panel.style.width = ''
+  if (mask) {
+    mask.style.transition = 'background-color 0.4s ease'
+    mask.style.backgroundColor = ''
+  }
   window.setTimeout(() => {
     panel.style.transition = ''
     panel.style.transformOrigin = ''
+    if (mask) {
+      mask.style.transition = ''
+      mask.style.backgroundColor = ''
+    }
   }, 440)
 }
 
-/** 关闭的路由收尾：优先历史返回，无上级则回首页 */
+/** 关闭的路由收尾：优先历史返回，无上级则回首页；短延迟后仍在弹窗路由则兜底定向 */
 function doCloseNavigation() {
   const state = window.history.state as { back?: string } | null
   if (state?.back)
     router.back()
   else
     router.replace({ path: '/' })
+  window.setTimeout(() => {
+    if (route.name === 'Postdetail')
+      router.replace({ path: '/' })
+  }, 400)
 }
 
 function closeOverlay() {
@@ -124,13 +145,14 @@ function closeOverlay() {
     return
   }
   const base = panelBaseRect(panel)
+  const s = overlayStartRect.height / base.height
+  const startW = overlayStartRect.width / s
   const dx = overlayStartRect.x - base.left
   const dy = overlayStartRect.y - base.top
-  const sx = overlayStartRect.width / base.width
-  const sy = overlayStartRect.height / base.height
   panel.style.transformOrigin = 'top left'
-  panel.style.transition = 'transform 0.4s ease'
-  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+  panel.style.transition = 'transform 0.4s ease, width 0.4s ease'
+  panel.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`
+  panel.style.width = `${startW}px`
   const mask = overlayMaskRef.value
   if (mask) {
     mask.style.transition = 'background-color 0.4s ease'
@@ -143,7 +165,10 @@ function closeOverlay() {
     done = true
     doCloseNavigation()
   }
-  panel.addEventListener('transitionend', finish, { once: true })
+  panel.addEventListener('transitionend', (e) => {
+    if (e.target === panel && e.propertyName === 'transform')
+      finish()
+  }, { once: true })
   window.setTimeout(finish, 460)
 }
 
@@ -512,32 +537,31 @@ onBeforeUnmount(() => {
         @comment-handle="commentHandler"
       >
         <template v-if="isOverlay">
-          <!-- 弹层双栏：左媒体铺满，右信息（作者/操作/正文/评论）+ 底部数据条。
-               面板整体做容器生长式入场（从来源卡片矩形归位），内容随容器一起缩放 -->
-          <div class="post-detail-overlay__media">
-            <div
-              v-if="post"
-              data-overlay-cover
-              class="overlay-media-frame"
-              :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc }"
-              :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
+          <!-- 弹层：容器即媒体框，做容器生长式入场（等比缩放 + 宽度展开，从来源卡片矩形归位）；
+               右侧信息栏绝对定位外挂在媒体框右缘，随容器缩放自然形成「自左向右展开」 -->
+          <div
+            v-if="post"
+            data-overlay-cover
+            class="overlay-media-frame"
+            :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc }"
+            :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
+          >
+            <img
+              v-if="overlayCoverSrc"
+              ref="overlayImgEl"
+              :src="overlayCoverSrc"
+              class="overlay-media-img"
+              :class="{ 'overlay-media-img--loaded': overlayImgLoaded }"
+              alt=""
+              @load="overlayImgLoaded = true"
             >
-              <img
-                v-if="overlayCoverSrc"
-                ref="overlayImgEl"
-                :src="overlayCoverSrc"
-                class="overlay-media-img"
-                :class="{ 'overlay-media-img--loaded': overlayImgLoaded }"
-                alt=""
-                @load="overlayImgLoaded = true"
-              >
-              <template v-else>
-                <Icon icon="tabler:quote-filled" width="40" height="40" class="overlay-media-quote" aria-hidden="true" />
-                <h3 class="overlay-media-title">
-                  {{ post.Title || '' }}
-                </h3>
-              </template>
-            </div>
+            <template v-else>
+              <Icon icon="tabler:quote-filled" width="80" height="80" class="overlay-media-quote" aria-hidden="true" />
+              <h3 class="overlay-media-title">
+                {{ post.Title || '' }}
+              </h3>
+              <span class="overlay-media-mark" aria-hidden="true" />
+            </template>
           </div>
           <aside class="post-detail-overlay__aside">
             <div class="post-detail-overlay__right-scroll">
@@ -834,45 +858,34 @@ onBeforeUnmount(() => {
 }
 
 /* 双类名提高权重：基础 .post-detail-page 规则在后方，需覆盖其列方向与宽度。
-   入场主动效是容器生长（脚本按来源卡片矩形做 transform 归位），
-   这里的淡入只兜底直链打开（无来源矩形）的场景，只动 opacity 不干扰 transform */
+   容器即媒体框（3:4 定宽），入场主动效是容器生长（脚本按来源卡片矩形做
+   等比缩放 + 宽度展开归位）；淡入只兜底直链打开（无来源矩形）的场景 */
 .post-detail-page.post-detail-page--overlay {
   animation: overlay-fade 0.2s ease;
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  width: min(1120px, 96vw);
+  position: relative;
+  display: block;
+  width: auto;
   max-width: none;
-  height: 92vh;
+  height: min(86vh, 900px);
+  aspect-ratio: 3 / 4;
   margin: auto;
   padding: 0;
-  overflow: hidden;
-  background: var(--color-card);
-  border-radius: var(--radius-xl);
+  overflow: visible;
+  background: var(--color-tag-bg);
+  /* 右栏贴接侧保持直角，外轮廓圆角由右栏右侧收圆 */
+  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
   box-shadow: var(--shadow-float);
 }
 
-/* 弹层左栏：媒体铺满（图片 cover 裁切与卡片一致，文字帖浅彩图形满铺） */
-.post-detail-overlay__media {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-tag-bg);
-  overflow: hidden;
-}
-
 .overlay-media-frame {
-  position: relative;
-  height: min(100%, 86vh);
-  aspect-ratio: 3 / 4;
-  max-width: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   box-sizing: border-box;
   overflow: hidden;
+  border-radius: inherit;
 }
 
 /* 与首页卡片封面同款 cover 裁切：容器生长全程图片连续无交接（看全图走详情内图片灯箱）。
@@ -890,33 +903,46 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-/* 文字帖排版：与卡片 note-card__text-cover 同款（引号左上/标题左对齐/短横线右下） */
+/* 文字帖排版：与卡片文字封面同构（引号左上/标题居中/短横线右下），
+   尺寸整体放大约 2.2 倍——入场缩放起点处视觉与卡片封面一致，落定为海报式大字 */
 .overlay-media-frame--pastel {
-  padding: 44px 40px;
+  padding: 48px 44px;
   align-items: flex-start;
-  gap: 14px;
+  gap: 18px;
   color: var(--color-text);
 }
 
 .overlay-media-quote {
   position: absolute;
-  top: 24px;
-  left: 24px;
-  opacity: 0.3;
+  top: 30px;
+  left: 30px;
+  opacity: 0.22;
 }
 
 .overlay-media-title {
   margin: 0;
   max-width: 100%;
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 34px;
+  line-height: 1.55;
   font-weight: 600;
   text-align: left;
   display: -webkit-box;
-  -webkit-line-clamp: 8;
+  -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 右下短横线装饰：与卡片文字封面同款，落定 48x6 */
+.overlay-media-mark {
+  position: absolute;
+  right: 34px;
+  bottom: 30px;
+  width: 48px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.22);
 }
 
 .overlay-media-mark {
@@ -929,13 +955,21 @@ onBeforeUnmount(() => {
   background: rgba(0, 0, 0, 0.22);
 }
 
-/* 弹层右栏：信息流 + 评论一体滚动，底部数据条钉住 */
+/* 弹层右栏：绝对定位外挂在媒体框右缘（随容器缩放自然形成「自左向右展开」），
+   信息流 + 评论一体滚动，底部数据条钉住 */
 .post-detail-overlay__aside {
-  flex: 0 0 420px;
+  position: absolute;
+  left: 100%;
+  top: 0;
+  bottom: 0;
+  flex: none;
   display: flex;
   flex-direction: column;
+  width: min(420px, 34vw);
   min-width: 0;
-  border-left: 1px solid var(--color-border);
+  background: var(--color-card);
+  border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
@@ -1046,16 +1080,6 @@ onBeforeUnmount(() => {
 
   :deep(.basic-info__stat) {
     font-size: 13px;
-  }
-}
-
-@media screen and (max-width: 1100px) {
-  .post-detail-page.post-detail-page--overlay {
-    width: 98vw;
-  }
-
-  .post-detail-overlay__aside {
-    flex-basis: 320px;
   }
 }
 

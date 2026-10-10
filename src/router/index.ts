@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { HomeViewAsync } from '@/router/viewRegistry'
 import { useUserStore } from '@/store/userStore'
 import { setTitle } from '@/utils/title'
 
@@ -12,7 +13,8 @@ const router = createRouter({
         {
           path: '',
           name: 'Home',
-          component: () => import('@/views/HomeView.vue'),
+          // 与 DefaultLayout 共用同一组件对象，保证 KeepAlive 缓存命中（详情弹窗背景衬底）
+          component: HomeViewAsync,
         },
         {
           path: 'course',
