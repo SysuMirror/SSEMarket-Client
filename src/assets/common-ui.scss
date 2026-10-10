@@ -1,0 +1,45 @@
+/* 全局通用小件：跨页面复用的点赞动效与等级徽章色调。
+   keyframes 定义在全局层，供各组件 scoped 样式直接引用。 */
+
+/* 点赞爱心点亮瞬间的小弹跳：各处点赞容器在「从未点赞 → 点赞」时
+   挂上 liked 态 class，由 `.liked svg { animation: like-pop }` 播放一轮（取消点赞不播）。
+   用法见 PostCard 卡片脚部与 BasicInfo 数据条 */
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.35);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.like-pop-anim {
+  animation: like-pop 0.3s ease;
+}
+
+/* 作者等级短徽章色调：低灰 / 中蓝 / 高橙 / 顶级红，取值走语义 token。
+   与 levelToneHandler 配套，信息流卡片与详情页徽章共用同一套配色 */
+.lv-tone-low {
+  background: var(--color-tag-bg);
+  color: var(--color-text-muted);
+}
+
+.lv-tone-mid {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.lv-tone-high {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.lv-tone-top {
+  background: var(--color-like-soft);
+  color: var(--color-like);
+}

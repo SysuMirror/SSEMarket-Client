@@ -160,6 +160,11 @@ function LikeChange() {
   &.basic-info__stat--liked .basic-info__icon {
     color: var(--color-like);
   }
+
+  /* 点亮瞬间的小弹跳：liked class 挂上时播放一轮（取消点赞不播），keyframes 见全局 common-ui.scss */
+  &.basic-info__stat--liked .basic-info__icon {
+    animation: like-pop 0.3s ease;
+  }
 }
 
 .basic-info--inline {

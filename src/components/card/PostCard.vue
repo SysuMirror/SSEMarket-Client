@@ -2,7 +2,7 @@
 import type { Post } from '@/types/post'
 import type { Ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
 
@@ -46,6 +46,29 @@ const previewImages = computed<string[]>(() => extractPostImages(post, 9))
 /** 封面图：瀑布流卡片只展示首图，其余以数量角标提示 */
 const coverImage = computed(() => previewImages.value[0] || '')
 const coverCount = computed(() => previewImages.value.length)
+
+/** 封面淡入：网络加载期间 img 透明、露容器 skeleton 占位底色，加载完成后淡入 */
+const coverLoaded = ref(false)
+/** 封面加载失败：img 保持透明，改显占位图标避免死白 */
+const coverFailed = ref(false)
+const coverImgEl = ref<HTMLImageElement | null>(null)
+
+onMounted(() => {
+  const el = coverImgEl.value
+  // KeepAlive 恢复或浏览器缓存命中时 load 事件可能已错过：已完整解码则直接置就绪
+  if (el?.complete && el.naturalWidth > 0)
+    coverLoaded.value = true
+})
+
+// 同一卡片实例换帖复用时重置淡入与失败态，让新封面重新走占位到淡入
+watch(coverImage, () => {
+  coverLoaded.value = false
+  coverFailed.value = false
+})
+
+function onCoverError() {
+  coverFailed.value = true
+}
 
 /** PC 端点卡片打开详情弹层（路由由 PostDetail 按 isPC 决定形态），移动端普通跳转 */
 const isPC = inject<Ref<boolean>>('isPC', ref(false))
@@ -280,12 +303,19 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
     <RouterLink class="note-card__link" :to="detailRoute" @click="onCardClick">
       <div v-if="coverImage" data-note-cover class="note-card__cover">
         <img
+          ref="coverImgEl"
           :src="coverImage"
           loading="lazy"
           decoding="async"
           class="note-card__cover-img"
+          :class="{ 'note-card__cover-img--loaded': coverLoaded }"
           alt=""
+          @load="coverLoaded = true"
+          @error="onCoverError"
         >
+        <span v-if="coverFailed" class="note-card__cover-failed" aria-hidden="true">
+          <Icon icon="tabler:photo-off" width="24" height="24" />
+        </span>
         <span v-if="coverCount > 1" class="note-card__cover-count">
           <Icon icon="tabler:photos" width="13" height="13" aria-hidden="true" />
           {{ coverCount }}
@@ -469,11 +499,28 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   transform: translateZ(0);
 }
 
+/* 封面加载淡入：就绪前 img 透明露容器 skeleton 占位底色，完成后 0.4s 淡入 */
 .note-card__cover-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.note-card__cover-img--loaded {
+  opacity: 1;
+}
+
+/* 封面加载失败：skeleton 底上居中占位图标，避免死白 */
+.note-card__cover-failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
 }
 
 /* 悬停：封面加暗遮罩（与主流瀑布流社区一致），无位移无缩放 */
@@ -679,26 +726,6 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   line-height: 1.5;
 }
 
-.lv-tone-low {
-  background: var(--color-tag-bg);
-  color: var(--color-text-muted);
-}
-
-.lv-tone-mid {
-  background: var(--color-info-soft);
-  color: var(--color-info);
-}
-
-.lv-tone-high {
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-}
-
-.lv-tone-top {
-  background: var(--color-like-soft);
-  color: var(--color-like);
-}
-
 .note-card__vote {
   flex-shrink: 1;
   min-width: 0;
@@ -738,23 +765,9 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   }
 }
 
-/* 点亮瞬间的小弹跳 */
-@keyframes note-like-pop {
-  0% {
-    transform: scale(1);
-  }
-
-  40% {
-    transform: scale(1.35);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
+/* 点亮瞬间的小弹跳：keyframes 定义在全局 common-ui.scss，与数据条/评论点赞共用同一动效 */
 .note-card__stat--liked svg {
-  animation: note-like-pop 0.3s ease;
+  animation: like-pop 0.3s ease;
 }
 
 /* 窄列（移动端双列）：隐藏投票入口与评论数，保留作者名与点赞数。

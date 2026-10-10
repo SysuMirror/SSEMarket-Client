@@ -7,7 +7,7 @@ import type { LotteryDetail } from '@/api/lottery/lottery'
 import type { Comment } from '@/types/comment'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
-import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchAssistPost } from '@/api/assist'
 import { getCommentsByPostID } from '@/api/browse/getComment'
@@ -207,6 +207,21 @@ const overlayCoverPastel = computed(() => {
   if (!post.value || overlayCoverSrc.value)
     return undefined
   return textCoverColorFor(post.value.PostID)
+})
+
+/** 媒体图淡入：就绪前 img 透明、露媒体区底色，加载完成后淡入（弹窗打开时通常已命中缓存） */
+const overlayImgEl = ref<HTMLImageElement | null>(null)
+const overlayImgLoaded = ref(false)
+
+// 直链打开且图片已在缓存时 img 可能挂载即 complete、不再触发 load，挂载后补一次就绪同步
+watch(overlayImgEl, (el) => {
+  if (el?.complete && el.naturalWidth > 0)
+    overlayImgLoaded.value = true
+})
+
+// 路由参数变化复用弹层实例换帖时重置，让新封面重新淡入
+watch(overlayCoverSrc, () => {
+  overlayImgLoaded.value = false
 })
 
 /**
@@ -503,7 +518,15 @@ onBeforeUnmount(() => {
               :class="{ 'overlay-media-frame--pastel': !overlayCoverSrc, 'overlay-media-frame--ready': overlayReady }"
               :style="!overlayCoverSrc ? { background: overlayCoverPastel } : undefined"
             >
-              <img v-if="overlayCoverSrc" :src="overlayCoverSrc" class="overlay-media-img" alt="">
+              <img
+                v-if="overlayCoverSrc"
+                ref="overlayImgEl"
+                :src="overlayCoverSrc"
+                class="overlay-media-img"
+                :class="{ 'overlay-media-img--loaded': overlayImgLoaded }"
+                alt=""
+                @load="overlayImgLoaded = true"
+              >
               <template v-else>
                 <Icon icon="tabler:quote-filled" width="40" height="40" class="overlay-media-quote" aria-hidden="true" />
                 <h3 class="overlay-media-title">
@@ -620,7 +643,7 @@ onBeforeUnmount(() => {
                 :user-id="profileOwnerId"
                 :user-identity="post.UserIdentity"
                 :user-name="post.UserName"
-                :user-score="0"
+                :user-score="!post.IsAnonymous ? post.UserScore : 0"
               />
             </div>
             <button
@@ -912,12 +935,19 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-/* 与首页卡片封面同款 cover 裁切：FLIP 落定零跳变（看全图走详情内图片灯箱） */
+/* 与首页卡片封面同款 cover 裁切：FLIP 落定零跳变（看全图走详情内图片灯箱）。
+   图片就绪前透明露媒体区底色，加载完成后淡入，避免直链打开时突兀闪现 */
 .overlay-media-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.overlay-media-img--loaded {
+  opacity: 1;
 }
 
 /* 文字帖排版：与卡片 note-card__text-cover 同款（引号左上/标题左对齐/短横线右下） */
