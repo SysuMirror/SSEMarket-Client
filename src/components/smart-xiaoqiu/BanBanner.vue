@@ -80,49 +80,66 @@ onBeforeUnmount(() => {
 <template>
   <Transition name="ban-banner">
     <div v-if="banned" class="ban-banner" role="status">
-      <Icon icon="tabler:gavel" width="16" height="16" class="ban-banner__icon" aria-hidden="true" />
-      <span class="ban-banner__text">
-        账号封禁中，<span class="ban-banner__count">{{ fmt(remaining) }}</span>后解封，期间无法重新登录
+      <span class="ban-banner__icon" aria-hidden="true">
+        <Icon icon="tabler:gavel" width="15" height="15" />
       </span>
-      <span v-if="reason" class="ban-banner__reason">原因：{{ reason }}</span>
+      <span class="ban-banner__text">
+        账号封禁中<b class="ban-banner__count">{{ fmt(remaining) }}</b>后解封
+      </span>
+      <span v-if="reason" class="ban-banner__reason">{{ reason }}</span>
       <span class="sr-only">账号已封禁，期间无法重新登录，请等待解封</span>
     </div>
   </Transition>
 </template>
 
 <style scoped>
-/* 封禁状态条：域内流内横幅（贴顶栏下方），不再悬浮遮挡 */
+/* 封禁状态条：居中紧凑胶囊——卡片底 + 红色只落在图标与倒计时上 */
 .ban-banner {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  margin: 0 20px 8px;
-  padding: 8px 16px;
-  border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--color-error) 26%, transparent);
-  background: var(--color-error-soft);
+  gap: 8px;
+  width: fit-content;
+  max-width: min(92%, 560px);
+  margin: 2px auto 6px;
+  padding: 7px 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--color-error) 22%, transparent);
+  background: var(--color-card);
+  box-shadow: var(--color-card-hover-shadow);
   color: var(--color-text-secondary);
   font-size: 12.5px;
   line-height: 1.5;
-  text-align: center;
+  white-space: nowrap;
 }
 
 .ban-banner__icon {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
   color: var(--color-error);
 }
 
 .ban-banner__count {
+  margin: 0 3px;
   color: var(--color-error);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  margin: 0 2px;
 }
 
 .ban-banner__reason {
+  flex: none;
+  padding-left: 8px;
+  border-left: 1px solid var(--color-border);
   color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ban-banner-enter-active,
@@ -146,10 +163,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 600px) {
-  .ban-banner {
-    margin: 0 12px 8px;
-  }
-
   .ban-banner__reason {
     display: none;
   }
