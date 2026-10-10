@@ -51,8 +51,8 @@ const levelLabel = computed(() => {
 
 const isSelf = computed(() => userInfo.userID === user.value?.userID)
 
-/** 身份角标数据：AllInfo 不含 identity 字段，仅本人主页能从登录态取到 */
-const profileIdentity = computed(() => (isSelf.value ? userInfo.identity : ''))
+/** 身份角标：本人取登录态；他人主页取 getInfo 返回的 identity（学生/空则无角标） */
+const profileIdentity = computed(() => (isSelf.value ? userInfo.identity : (user.value?.identity ?? '')))
 
 /** 元信息行的身份徽标文案（教师/组织），无身份数据时不展示 */
 const identityBadgeText = computed(() => {

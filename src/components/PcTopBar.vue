@@ -1,18 +1,9 @@
 <script lang="ts" setup>
 import { Icon } from '@iconify/vue'
 import { useTemplateRef } from 'vue'
-import ModeButton from '@/components/ModeButton.vue'
-import UserAvatar from '@/components/UserAvatar.vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
-import { useUserStore } from '@/store/userStore'
-
-defineProps<{
-  unreadNoticeNum: number
-  unreadChatNum: number
-}>()
 
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
-const { userInfo } = useUserStore()
 const {
   onSearchInput,
   search,
@@ -57,25 +48,6 @@ const {
       </label>
     </form>
 
-    <div class="top-bar__actions">
-      <RouterLink to="/messages" class="top-bar__action" aria-label="消息">
-        <Icon icon="tabler:message" width="22" height="22" aria-hidden="true" />
-        <span
-          v-if="unreadNoticeNum + unreadChatNum > 0"
-          class="top-bar__badge"
-        >
-          {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
-        </span>
-      </RouterLink>
-      <ModeButton class="top-bar__mode" />
-      <RouterLink to="/options" class="top-bar__user" aria-label="个人设置">
-        <UserAvatar
-          :src="userInfo.avatarURL"
-          :user-id="userInfo.userID"
-          :user-identity="userInfo.identity"
-        />
-      </RouterLink>
-    </div>
   </div>
 </template>
 
@@ -242,62 +214,6 @@ const {
     background: var(--color-hover);
     color: var(--color-text);
   }
-}
-
-.top-bar__actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.top-bar__action {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-full);
-  color: var(--color-text-secondary);
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-text);
-  }
-}
-
-.top-bar__badge {
-  position: absolute;
-  top: 2px;
-  right: 0;
-  padding: 1px 5px;
-  border-radius: var(--radius-full);
-  background: var(--color-unread-bg);
-  color: var(--color-unread-text);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.top-bar__mode {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-full);
-
-  &:hover {
-    background: var(--color-hover);
-  }
-}
-
-.top-bar__user.user {
-  --userImage: 32px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--radius-full);
 }
 
 /* 滚动热词占位动画（沿用原 PcHeader） */
