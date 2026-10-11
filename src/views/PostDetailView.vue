@@ -157,13 +157,13 @@ function closeOverlay() {
   const mask = overlayMaskRef.value
   // 收场（对齐参考站实测）：舞台宽度收缩把右栏裁掉（「右边向左缩掉」），
   // 同时整体等比缩回来源卡片对位；遮罩同步淡出
-  // 末段 30% 渐隐舞台：媒体图与来源卡片同图同位，淡出露出真卡片，
-  // 卸载瞬间（舞台/遮罩移除）即无阴影与亮度的跳变
+  // 末段 30% 只淡出浮层阴影（图片保持不透明，避免与卡片图叠加重影）：
+  // 阴影消失后舞台图与卡片图完全重合，卸载瞬间零感知
   const anim = stage.animate(
     [
-      { transform: 'none', width: `${base.width}px`, opacity: 1 },
-      { transform: endTransform, width: `${startW}px`, opacity: 1, offset: 0.7 },
-      { transform: endTransform, width: `${startW}px`, opacity: 0 },
+      { transform: 'none', width: `${base.width}px`, boxShadow: 'rgba(0, 0, 0, 0.14) 0px 8px 32px 0px' },
+      { transform: endTransform, width: `${startW}px`, boxShadow: 'rgba(0, 0, 0, 0) 0px 8px 32px 0px', offset: 0.7 },
+      { transform: endTransform, width: `${startW}px`, boxShadow: 'rgba(0, 0, 0, 0) 0px 8px 32px 0px' },
     ],
     { duration: 420, easing: 'ease', fill: 'forwards' },
   )
