@@ -58,6 +58,9 @@ const overlayBackground = shallowRef<{ component: unknown, path: string } | null
 
 watch(() => route.path, (to, from) => {
   if (to.startsWith('/postdetail')) {
+    // 移动端详情是普通页面（router-view 正常渲染），无衬底机制
+    if (!isPC.value)
+      return
     // 进入详情：记录来源页（from 为空=直链刷新，无衬底；from 为详情=详情间跳转，保留原衬底）
     if (from && !from.startsWith('/postdetail')) {
       // children 路由取最深匹配（matched[0] 是 DefaultLayout 自身）
