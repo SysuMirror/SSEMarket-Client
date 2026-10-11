@@ -158,6 +158,10 @@ async function initializeFromRoute() {
 }
 
 onMounted(async () => {
+  // 详情弹窗的背景衬底会在「路由已切走」的状态下挂载本组件：
+  // 此时不做任何初始化（画面被舞台裁剪不可见），保持空壳即可
+  if (route.name !== 'Search')
+    return
   await initializeFromRoute()
   initialized.value = true
   fetchHotQueries(8)
@@ -169,6 +173,10 @@ watch(
   () => [route.query.sinfo, route.query.partition, route.query.smart, route.query.timeFrom, route.query.timeTo],
   async ([sinfo, partition, smart, timeFrom, timeTo], [previousSinfo, previousPartition, previousSmart, previousTimeFrom, previousTimeTo]) => {
     if (!initialized.value)
+      return
+    // 详情弹窗期间本组件作为背景衬底挂载，全局路由已切走（query 全变）：
+    // 此时必须保持「离开时」的画面，不得响应路由重置成探索态
+    if (route.name !== 'Search')
       return
 
     const queryChanged = sinfo !== previousSinfo
