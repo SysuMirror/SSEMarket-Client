@@ -739,8 +739,8 @@ onBeforeUnmount(() => {
           >
             <Icon
               :icon="post.IsSaved ? 'tabler:bookmark-filled' : 'tabler:bookmark'"
-              width="15"
-              height="15"
+              width="17"
+              height="17"
               aria-hidden="true"
             />
             {{ post.IsSaved ? '已收藏' : '收藏' }}

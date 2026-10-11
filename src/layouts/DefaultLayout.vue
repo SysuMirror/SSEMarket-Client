@@ -182,7 +182,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
       'root--input-focused': isAnyInputFocused && !isPC,
     }"
   >
-    <header class="site-header-stack">
+    <header v-show="!isImmersive" class="site-header-stack">
       <template v-if="isPC">
         <PcTopBar :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
       </template>
