@@ -401,7 +401,8 @@ watch(
   max-width: 720px;
   margin: 0 auto 16px;
   padding: 12px 0 10px;
-  background: var(--color-card);
+  /* 与页面同底色，消除头部白块与页面的割裂；sticky 仍遮挡滚动内容 */
+  background: var(--color-bg);
 }
 
 /* 大搜索胶囊 + 模式切换 */
@@ -421,11 +422,12 @@ watch(
   height: 44px;
   padding: 0 6px 0 14px;
   border-radius: var(--radius-full);
-  background: var(--color-tag-bg);
-  transition: box-shadow 0.15s ease, background 0.15s ease;
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
 
   &:focus-within {
-    background: var(--color-card);
+    border-color: transparent;
     box-shadow: 0 0 0 1.5px var(--accent);
   }
 }
