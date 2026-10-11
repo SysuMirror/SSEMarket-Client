@@ -897,6 +897,8 @@ onBeforeUnmount(() => {
 .post-detail-stage {
   position: absolute;
   z-index: 2;
+  /* FLIP 换算以左上角为基准（起点位移/缩放均按卡片左上角推算） */
+  transform-origin: top left;
   overflow: hidden;
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-float);
