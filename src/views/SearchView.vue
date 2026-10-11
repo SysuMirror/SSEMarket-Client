@@ -527,6 +527,13 @@ watch(
   cursor: pointer;
   transition: background 0.15s ease;
 
+  /* svg 是 flex item，需固定尺寸防 flex 压缩（否则图标被压成细条） */
+  svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
   &:hover {
     background: var(--accent-hover);
   }

@@ -105,3 +105,12 @@ const icon = computed(() => (voted.value ? 'tabler:circle-check' : 'tabler:chart
     {{ label }}
   </button>
 </template>
+
+<style scoped>
+/* svg 是 flex item，固定尺寸防容器压缩（否则图标被压扁/消失） */
+.vote-link svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+</style>

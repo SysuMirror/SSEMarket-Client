@@ -347,6 +347,12 @@ watch(() => route.query.refresh, async (newRefresh) => {
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
+
+  svg {
+    width: 19px;
+    height: 19px;
+    flex: none;
+  }
 }
 
 .home-fab--spinning svg {
