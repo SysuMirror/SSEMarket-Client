@@ -194,7 +194,7 @@ watch(
 <template>
   <div class="search-page">
     <header class="search-page__head">
-      <!-- 大搜索胶囊 + 模式切换 -->
+      <!-- 搜索胶囊：内嵌关键词 + 主色圆钮（对齐主流社区搜索头） -->
       <div class="search-page__searchrow">
         <div class="search-page__input-pill">
           <Icon icon="tabler:search" width="18" height="18" class="search-page__input-icon" aria-hidden="true" />
@@ -209,8 +209,8 @@ watch(
             @keydown.esc="suggestOpen = false"
             @keydown.enter="applyInput('normal')"
           >
-          <button type="button" class="search-page__input-go" aria-label="搜索" @click="applyInput('normal')">
-            <Icon icon="tabler:arrow-right" width="16" height="16" aria-hidden="true" />
+          <button type="button" class="search-page__input-go" aria-label="搜索" @click="applyInput(isSmartMode ? 'smart' : 'normal')">
+            <Icon icon="tabler:search" width="16" height="16" aria-hidden="true" />
           </button>
 
           <SearchSuggestPanel
@@ -223,6 +223,10 @@ watch(
             @clear-history="clearSearchHistory"
           />
         </div>
+      </div>
+
+      <!-- Tab 行：搜索模式（普通/智能）+ 右侧时间筛选入口（未搜索时隐藏） -->
+      <div v-show="keyword" class="search-page__tabs">
         <div class="search-page__mode" role="group" aria-label="搜索模式">
           <button
             type="button"
@@ -243,40 +247,35 @@ watch(
             智能
           </button>
         </div>
-      </div>
-
-      <!-- 筛选行：关键词 + 时间筛选（未搜索时隐藏，显示历史/热搜空态） -->
-      <div v-show="keyword" class="search-page__filterrow">
-        <p v-if="keyword && !isSmartMode" class="search-page__keyword">
-          关键词：<span>{{ keyword }}</span>
-        </p>
-        <button
-          type="button"
-          class="search-page__filter-chip"
-          :class="{ 'search-page__filter-chip--on': hasTimeFilter }"
-          :aria-expanded="filterOpen"
-          @click="filterOpen = !filterOpen"
-        >
-          <Icon icon="tabler:filter" width="14" height="14" aria-hidden="true" />
-          时间筛选
-          <Icon
-            icon="tabler:chevron-down"
-            width="14"
-            height="14"
-            class="search-page__filter-chev"
-            :class="{ 'search-page__filter-chev--open': filterOpen }"
-            aria-hidden="true"
-          />
-          <span v-if="hasTimeFilter" class="search-page__filter-dot" aria-hidden="true" />
-        </button>
-        <button
-          v-if="hasTimeFilter"
-          type="button"
-          class="search-page__filter-chip"
-          @click="clearTimeFilter"
-        >
-          清除时间
-        </button>
+        <div class="search-page__filters">
+          <button
+            type="button"
+            class="search-page__filter-chip"
+            :class="{ 'search-page__filter-chip--on': hasTimeFilter }"
+            :aria-expanded="filterOpen"
+            @click="filterOpen = !filterOpen"
+          >
+            <Icon icon="tabler:filter" width="14" height="14" aria-hidden="true" />
+            时间筛选
+            <Icon
+              icon="tabler:chevron-down"
+              width="14"
+              height="14"
+              class="search-page__filter-chev"
+              :class="{ 'search-page__filter-chev--open': filterOpen }"
+              aria-hidden="true"
+            />
+            <span v-if="hasTimeFilter" class="search-page__filter-dot" aria-hidden="true" />
+          </button>
+          <button
+            v-if="hasTimeFilter"
+            type="button"
+            class="search-page__filter-chip"
+            @click="clearTimeFilter"
+          >
+            清除时间
+          </button>
+        </div>
       </div>
 
       <div v-if="filterOpen" class="search-page__daterow">
@@ -508,70 +507,81 @@ watch(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   border: none;
   border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text-secondary);
+  background: var(--accent);
+  color: var(--color-button);
   cursor: pointer;
+  transition: background 0.15s ease;
 
   &:hover {
-    background: var(--color-hover);
-    color: var(--color-text);
+    background: var(--accent-hover);
   }
 }
 
+/* 搜索模式 tab：下划线激活（对齐主流社区搜索头类型 tab） */
 .search-page__mode {
   display: inline-flex;
-  flex-shrink: 0;
-  gap: 4px;
+  align-items: center;
+  gap: 18px;
 }
 
 .search-page__mode-btn {
-  height: 44px;
-  padding: 0 14px;
+  position: relative;
+  padding: 6px 2px 10px;
   border: none;
-  border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   white-space: nowrap;
 
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    width: 0;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    transform: translateX(-50%);
+    transition: width 0.18s ease;
+  }
+
   &:hover {
-    background: var(--color-hover);
     color: var(--color-text);
   }
 
   &--active {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
+    color: var(--color-text);
+    font-weight: 700;
+
+    &::after {
+      width: 22px;
+    }
   }
 }
 
-/* 筛选行：关键词 + 时间筛选 chips */
-.search-page__filterrow {
+/* Tab 行：模式在左、时间筛选在右 */
+.search-page__tabs {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
   max-width: 720px;
-  margin: 12px auto 0;
+  margin: 2px auto 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.search-page__keyword {
-  margin: 0;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-
-  span {
-    color: var(--color-text);
-    font-weight: 600;
-  }
+.search-page__filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .search-page__filter-chip {
