@@ -82,8 +82,17 @@ async function runOverlayIntro() {
     return
   const snap = consumeDetailCover()
   overlayStartRect = snap ? { x: snap.x, y: snap.y, width: snap.width, height: snap.height } : null
-  if (!overlayStartRect)
+  if (!overlayStartRect) {
+    // 直链/刷新打开：无来源卡片，遮罩自行渐入
+    overlayMaskRef.value?.animate(
+      [
+        { backgroundColor: 'transparent' },
+        { backgroundColor: 'rgba(0, 0, 0, 0.22)' },
+      ],
+      { duration: 250, easing: 'ease', fill: 'forwards' },
+    )
     return
+  }
   await nextTick()
   const base = panelBaseRect(stage)
   // 舞台锚定视口居中（绝对定位由脚本放置，宽度动画不引起位置漂移）
@@ -108,7 +117,7 @@ async function runOverlayIntro() {
       { backgroundColor: 'transparent' },
       { backgroundColor: 'rgba(0, 0, 0, 0.22)' },
     ],
-    { duration: 400, easing: 'ease' },
+    { duration: 400, easing: 'ease', fill: 'forwards' },
   )
 }
 
@@ -853,8 +862,9 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: 3.5vh 16px 24px;
   overflow-y: auto;
-  background: rgba(0, 0, 0, 0.24);
-  animation: overlay-fade 0.2s ease;
+  /* 遮罩透明度完全由 WAAP 管理（CSS 恒透明）：
+     静态值会在动画注册前后的帧来回跳变，产生「闪一下」 */
+  background: transparent;
 }
 
 @keyframes overlay-fade {
