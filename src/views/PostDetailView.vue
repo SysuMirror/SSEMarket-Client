@@ -1409,9 +1409,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   flex: 1 1 auto;
   box-sizing: border-box;
-  width: calc(100% + 24px);
+  width: 100%;
   max-width: none;
-  margin: 0 -12px;
+  margin: 0;
   padding: calc(8px + env(safe-area-inset-top, 0px)) 16px calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
