@@ -510,6 +510,11 @@ onMounted(async () => {
   void runOverlayIntro()
   // 乐观渲染：卡片点击时随路由 state 带来的帖子摘要先上屏（弹层生长动画期间右栏即有内容），接口回来后覆盖
   applyPostPreview()
+  // 移动端沉浸层为 fixed 独立滚动容器，进入时归顶
+  nextTick(() => {
+    if (!isOverlay.value)
+      document.querySelector('.post-detail-mobile-full')?.scrollTo(0, 0)
+  })
   try {
     const ID = Number(route.params.id)
     const curPost = await getPostByID(ID, userInfo.phone)
@@ -551,7 +556,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body" :disabled="!isOverlay">
-    <div ref="overlayMaskRef" :class="{ 'post-detail-overlay': isOverlay }" @click.self="isOverlay && closeOverlay()">
+    <div ref="overlayMaskRef" :class="isOverlay ? 'post-detail-overlay' : 'post-detail-mobile-full'" @click.self="isOverlay && closeOverlay()">
       <button
         v-if="isOverlay"
         type="button"
@@ -910,6 +915,18 @@ onBeforeUnmount(() => {
   &:hover {
     background: rgba(0, 0, 0, 0.5);
   }
+}
+
+/* 移动端沉浸页根：fixed 全屏接管（与 PC 弹窗对称），白底必然铺满、
+   不受 .content 留白影响；滚动发生在层内 */
+.post-detail-mobile-full {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;   /* 沉浸态站点底栏/顶栏已隐藏，层级只需盖住常规内容 */
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-card);
 }
 
 /* 弹层舞台：等比缩放 + 宽度动画的载体。内容（媒体框 + 右栏）布局恒定，
