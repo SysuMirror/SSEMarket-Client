@@ -156,15 +156,23 @@ function closeOverlay() {
   const endTransform = `translate(${dx}px, ${dy}px) scale(${s})`
   const mask = overlayMaskRef.value
   // 收场（对齐参考站实测）：舞台宽度收缩把右栏裁掉（「右边向左缩掉」），
-  // 同时整体等比缩回来源卡片对位；遮罩同步淡出
-  // 末段 30% 只淡出浮层阴影（图片保持不透明，避免与卡片图叠加重影）：
-  // 阴影消失后舞台图与卡片图完全重合，卸载瞬间零感知
+  // 同时整体等比缩回来源卡片对位；遮罩同步淡出。
+  // 末段收尾按帖型分流：
+  // - 图帖：图片与卡片同图同位完全重合，只淡出浮层阴影，卸载零感知
+  // - 文字帖：舞台大字排版与卡片小字排版无法逐像素一致，末段整体
+  //   渐隐，用透明度掩护排版切换，避免文字位置硬跳
+  const isTextPost = !overlayCoverSrc.value
+  const firstFrame = isTextPost
+    ? { transform: 'none', width: `${base.width}px`, opacity: 1 }
+    : { transform: 'none', width: `${base.width}px`, boxShadow: 'rgba(0, 0, 0, 0.14) 0px 8px 32px 0px' }
+  const midFrame = isTextPost
+    ? { transform: endTransform, width: `${startW}px`, opacity: 1, offset: 0.6 }
+    : { transform: endTransform, width: `${startW}px`, boxShadow: 'rgba(0, 0, 0, 0) 0px 8px 32px 0px', offset: 0.7 }
+  const lastFrame = isTextPost
+    ? { transform: endTransform, width: `${startW}px`, opacity: 0 }
+    : { transform: endTransform, width: `${startW}px`, boxShadow: 'rgba(0, 0, 0, 0) 0px 8px 32px 0px' }
   const anim = stage.animate(
-    [
-      { transform: 'none', width: `${base.width}px`, boxShadow: 'rgba(0, 0, 0, 0.14) 0px 8px 32px 0px' },
-      { transform: endTransform, width: `${startW}px`, boxShadow: 'rgba(0, 0, 0, 0) 0px 8px 32px 0px', offset: 0.7 },
-      { transform: endTransform, width: `${startW}px`, boxShadow: 'rgba(0, 0, 0, 0) 0px 8px 32px 0px' },
-    ],
+    [firstFrame, midFrame, lastFrame],
     { duration: 420, easing: 'ease', fill: 'forwards' },
   )
   mask?.animate(
