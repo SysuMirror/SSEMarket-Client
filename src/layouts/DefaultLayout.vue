@@ -50,20 +50,29 @@ provide('isPC', isPC)
 const isPcDetailOverlay = computed(() => isPC.value && route.name === 'Postdetail')
 
 /**
- * 背景衬底只认「SPA 内真实来源页」：进入详情前记录上一个非详情路由及其组件，
+ * 背景衬底只认「SPA 内真实来源页」：进入详情时记录来源路由组件，供弹窗衬底；
+ * 离开详情（关闭回源）即清空，杜绝详情组件与遮罩常驻渲染。
  * 直链/刷新进入详情时无来源记录，走干净弹窗（router-view 正常渲染详情）。
  */
 const overlayBackground = shallowRef<{ component: unknown, path: string } | null>(null)
 
-watch(() => route.path, (_to, from) => {
-  // 记录最近一个「非详情路由」：从它点进详情时作为弹窗背景衬底
-  if (!from || from.startsWith('/postdetail'))
+watch(() => route.path, (to, from) => {
+  if (to.startsWith('/postdetail')) {
+    // 进入详情：记录来源页（from 为空=直链刷新，无衬底；from 为详情=详情间跳转，保留原衬底）
+    if (from && !from.startsWith('/postdetail')) {
+      // children 路由取最深匹配（matched[0] 是 DefaultLayout 自身）
+      const resolved = router.resolve(from)
+      const comp = resolved.matched[resolved.matched.length - 1]?.components?.default
+      overlayBackground.value = comp ? { component: comp, path: from } : null
+    }
+    else if (!from) {
+      overlayBackground.value = null
+    }
     return
-  // children 路由取最深匹配（matched[0] 是 DefaultLayout 自身）
-  const resolved = router.resolve(from)
-  const comp = resolved.matched[resolved.matched.length - 1]?.components?.default
-  if (comp)
-    overlayBackground.value = { component: comp, path: from }
+  }
+  // 离开详情（关闭弹窗回源）：清空，卸载弹窗与遮罩
+  if (from?.startsWith('/postdetail'))
+    overlayBackground.value = null
 }, { immediate: true })
 
 /** 移动端沉浸页（meta.immersive）：隐藏全局顶栏/底栏，由页面自带头部/操作条 */
