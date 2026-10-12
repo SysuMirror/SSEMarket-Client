@@ -1440,6 +1440,17 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   .ghost-btn {
     padding: 8px 11px;
   }
+
+  /* 触屏无键盘，「Enter 发送 / Shift+Enter 换行」快捷键提示行整体隐藏 */
+  .composer-hint {
+    display: none;
+  }
+
+  /* 移动端动作钮只剩图标，15px 偏小：升到 18px 行内动作档（沿用本文件 !important 装甲） */
+  .top-actions .ghost-btn svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

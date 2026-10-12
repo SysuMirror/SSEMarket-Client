@@ -1045,5 +1045,12 @@ watch(isPreview, (preview) => {
   .md-editor__hint {
     display: none;
   }
+
+  /* fill 模式底栏在移动端整体隐藏：发帖页顶栏已有红色「发送」，底栏再摆一颗
+     同屏重复，且提示语「Ctrl+Enter 发送」是桌面话术；打分发布页未接 @send，
+     那颗按钮本就无效。两处页面各有自己的提交入口，隐藏不影响提交 */
+  .md-editor__actions--fill {
+    display: none;
+  }
 }
 </style>
