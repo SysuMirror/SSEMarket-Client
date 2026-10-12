@@ -316,7 +316,7 @@ onUnmounted(() => {
         <div v-if="draftsOpen" class="post-page__draftdrop-mask" @click="draftsOpen = false">
           <div class="post-page__draftdrop" role="menu" aria-label="草稿箱" @click.stop>
             <div class="post-page__draftdrop-head">
-              <span>草稿箱 · 手动保存后每 20 秒自动保存</span>
+              <span>草稿箱，手动保存后每 20 秒自动保存</span>
               <button type="button" class="post-page__draftdrop-act" @click="discardDraft">
                 清空当前
               </button>
@@ -1082,7 +1082,8 @@ onUnmounted(() => {
   }
 
   .post-page__draftdrop {
-    top: 46px;
+    /* 顶栏按钮加高至 40px 后顶栏总高 56px，维持 2px 微叠边的贴顶栏底效果 */
+    top: 54px;
     left: 10px;
     width: calc(100% - 20px);
   }
@@ -1098,6 +1099,17 @@ onUnmounted(() => {
   .post-page__editor {
     min-height: clamp(240px, 46dvh, 560px);
     padding: 8px 8px 10px;
+  }
+
+  /* 触控目标不低于 40px：顶栏与元信息行的胶囊按钮/下拉统一加高
+     （原生 button/select 内容自带垂直居中，无需补 flex） */
+  .post-page__drafts-trigger,
+  .post-page__kind-btn,
+  .post-page__ghost,
+  .post-page__submit,
+  .post-page__chip,
+  .post-page__select {
+    min-height: 40px;
   }
 }
 </style>

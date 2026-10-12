@@ -270,6 +270,8 @@ watch(
   .msg-hub__tab {
     padding: 6px 12px;
     font-size: 13px;
+    /* 触控目标不低于 40px */
+    min-height: 40px;
   }
 }
 </style>

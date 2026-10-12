@@ -371,9 +371,16 @@ watch(() => route.query.refresh, async (newRefresh) => {
     bottom: calc(var(--layout-bottom-nav-h, 52px) + 14px);
   }
 
+  /* 触控端不再收缩：维持 40px 视觉尺寸，透明伪元素把命中区外扩至 48px
+     （触控目标不低于 44px；固定宽高带底色的按钮无法用 padding 扩热区） */
   .home-fab {
-    width: 36px;
-    height: 36px;
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
   }
 }
 </style>
