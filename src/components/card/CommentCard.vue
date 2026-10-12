@@ -164,6 +164,12 @@ function toggleReply() {
     if (prefix)
       commentContent.value = prefix
   }
+  // 展开的编辑器滚入可视区：位于屏幕下部时键盘一弹就把它推出视野
+  if (opening) {
+    void nextTick(() => {
+      root.value?.querySelector('.comment-compose')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  }
 }
 
 async function like() {

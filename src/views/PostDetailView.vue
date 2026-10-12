@@ -334,6 +334,81 @@ function syncKeyboardInset() {
   keyboardInset.value = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
 }
 
+/** 底部固定区实测高度（扣除安全区 padding）：正文底部预留随之伸缩，评论编辑器展开时不盖最后楼层 */
+const pdBottomRef = ref<HTMLElement | null>(null)
+const pdBottomH = ref(88)
+let pdBottomRO: ResizeObserver | null = null
+
+watch(pdBottomRef, (el) => {
+  pdBottomRO?.disconnect()
+  if (!el)
+    return
+  const measure = () => {
+    const pad = Number.parseFloat(getComputedStyle(el).paddingBottom) || 0
+    pdBottomH.value = Math.max(88, Math.round(el.offsetHeight - pad))
+  }
+  measure()
+  pdBottomRO = new ResizeObserver(measure)
+  pdBottomRO.observe(el)
+})
+
+/** 楼层内联回复编辑器聚焦时让位：底部固定条临时隐藏（键盘+抬升的不透明固定条会双重遮挡聚焦框） */
+const inlineComposeFocused = ref(false)
+let inlineBlurTimer: ReturnType<typeof setTimeout> | undefined
+
+function isEditableTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null
+  if (!el)
+    return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable
+}
+
+function onMobileFocusIn(e: FocusEvent) {
+  const el = e.target as HTMLElement | null
+  if (!isEditableTarget(el) || el?.closest('.pd-m-bottom'))
+    return
+  if (inlineBlurTimer) {
+    clearTimeout(inlineBlurTimer)
+    inlineBlurTimer = undefined
+  }
+  inlineComposeFocused.value = true
+}
+
+function onMobileFocusOut(e: FocusEvent) {
+  if (!isEditableTarget(e.target))
+    return
+  // 延迟回落：点发送钮时先 blur 后 click，立刻恢复会让首次点击落空（与壳层同思路）
+  if (inlineBlurTimer)
+    clearTimeout(inlineBlurTimer)
+  inlineBlurTimer = setTimeout(() => {
+    inlineComposeFocused.value = false
+    inlineBlurTimer = undefined
+  }, 280)
+}
+
+/** 断点跨越（缩放窗口）时组件不重挂：移动→PC 补一次遮罩渐入（入场动画只在挂载时跑过）；
+ *  PC→移动撤销遮罩上残留的 fill 动画，避免持久化的半透明背景盖住沉浸页白底 */
+watch(isOverlay, (pc) => {
+  const mask = overlayMaskRef.value
+  if (!mask)
+    return
+  if (!pc) {
+    mask.getAnimations().forEach(a => a.cancel())
+    return
+  }
+  if (route.name !== 'Postdetail')
+    return
+  nextTick(() => {
+    mask.animate(
+      [
+        { backgroundColor: 'transparent' },
+        { backgroundColor: 'rgba(0, 0, 0, 0.22)' },
+      ],
+      { duration: 250, easing: 'ease', fill: 'forwards' },
+    )
+  })
+})
+
 /** 弹层媒体区图片列表：与瀑布流卡片同源提取（多图帖支持左右切换，首图即卡片封面） */
 const overlayImages = computed<string[]>(() => {
   if (!post.value)
@@ -503,6 +578,33 @@ function infoChange(type: 'like' | 'save' | 'delete' | 'comment' | 'privacy', pa
   }
 }
 
+/** 帖子主数据加载（挂载与详情间跳转共用） */
+async function loadPostData(ID: number) {
+  const curPost = await getPostByID(ID, userInfo.phone)
+  post.value = curPost as Post
+  setTitle(post.value.Title)
+  // 加载 AI 回答留底（只读，不生成；与评论/抽奖并行加载，静默失败）
+  void resolveAssistForPost(post.value)
+  // 白名单用户拉取日报倾向状态（决定「调整日报倾向」按钮可见性；静默失败）
+  void refreshDigestPref()
+  await getCommentList()
+  await loadLottery()
+  removeNewPostId(ID)
+}
+
+/** 详情间跳转（/postdetail/1 → /postdetail/2）：布局层挂载的实例不随路由重挂，主动换数据 */
+watch(() => route.params.id, (nid, oid) => {
+  const n = Number(nid)
+  if (oid === undefined || !Number.isFinite(n) || n <= 0 || n === Number(oid))
+    return
+  overlayCompose.value = false
+  applyPostPreview()
+  document.querySelector('.post-detail-mobile-full')?.scrollTo(0, 0)
+  loadPostData(n).catch((e) => {
+    showMsg(`获取帖子失败: ${e}`)
+  })
+})
+
 onMounted(async () => {
   window.addEventListener('keydown', onOverlayKeydown)
   window.visualViewport?.addEventListener('resize', syncKeyboardInset)
@@ -516,17 +618,7 @@ onMounted(async () => {
       document.querySelector('.post-detail-mobile-full')?.scrollTo(0, 0)
   })
   try {
-    const ID = Number(route.params.id)
-    const curPost = await getPostByID(ID, userInfo.phone)
-    post.value = curPost as Post
-    setTitle(post.value.Title)
-    // 加载 AI 回答留底（只读，不生成；与评论/抽奖并行加载，静默失败）
-    void resolveAssistForPost(post.value)
-    // 白名单用户拉取日报倾向状态（决定「调整日报倾向」按钮可见性；静默失败）
-    void refreshDigestPref()
-    await getCommentList()
-    await loadLottery()
-    removeNewPostId(ID)
+    await loadPostData(Number(route.params.id))
   }
   catch (e) {
     showMsg(`获取帖子失败: ${e}`)
@@ -551,6 +643,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onOverlayKeydown)
   window.visualViewport?.removeEventListener('resize', syncKeyboardInset)
   window.visualViewport?.removeEventListener('scroll', syncKeyboardInset)
+  pdBottomRO?.disconnect()
+  if (inlineBlurTimer)
+    clearTimeout(inlineBlurTimer)
 })
 </script>
 
@@ -713,7 +808,15 @@ onBeforeUnmount(() => {
           </aside>
         </div>
       </div>
-      <div v-if="!isOverlay" class="post-detail-page post-detail-page--mobile" @click="clickHandler" @comment-handle="commentHandler">
+      <div
+        v-if="!isOverlay"
+        class="post-detail-page post-detail-page--mobile"
+        :style="{ '--pd-bottom-h': `${pdBottomH}px` }"
+        @click="clickHandler"
+        @comment-handle="commentHandler"
+        @focusin="onMobileFocusIn"
+        @focusout="onMobileFocusOut"
+      >
         <!-- 移动端沉浸页：本页自备顶部条 / 内容区 / 底部操作条（安全区自行让位） -->
         <header class="pd-m-topbar">
           <button
@@ -819,10 +922,13 @@ onBeforeUnmount(() => {
           </section>
         </div>
 
-        <!-- 底部固定区：评论编辑器（展开在操作条上方）+ 操作条；键盘弹起整体抬升 -->
+        <!-- 底部固定区：评论编辑器（展开在操作条上方）+ 操作条；键盘弹起整体抬升；
+             楼层内联编辑器聚焦时整体让位隐藏 -->
         <div
           v-if="post"
+          ref="pdBottomRef"
           class="pd-m-bottom"
+          :class="{ 'pd-m-bottom--yield': inlineComposeFocused }"
           :style="{ '--pd-kb-inset': `${keyboardInset}px` }"
         >
           <div v-if="overlayCompose" class="pd-m-compose">
@@ -1066,17 +1172,7 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 
-/* 右下短横线装饰：与卡片文字封面同款，落定 48x6 */
-.overlay-media-mark {
-  position: absolute;
-  right: 34px;
-  bottom: 30px;
-  width: 48px;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.22);
-}
-
+/* 右下短横线装饰：与卡片文字封面同款 */
 .overlay-media-mark {
   position: absolute;
   right: 28px;
@@ -1401,9 +1497,9 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 内容区：负外边距破出 .content 的 12px 侧留白通铺，内文统一 16px；
-   底部 padding 预留固定操作条高度，防最后楼层被盖；列方向 flex 让
-   日报倾向等 align-self 子项与根容器行为一致 */
+/* 内容区：顶部避开 fixed 顶栏（顶栏高 = 壳层顶栏变量 + 安全区），底部预留
+   固定区实测高度（编辑器展开时同步变大，--pd-bottom-h 由脚本测量注入）；
+   列方向 flex 让日报倾向等 align-self 子项与根容器行为一致 */
 .pd-m-body {
   display: flex;
   flex-direction: column;
@@ -1412,7 +1508,15 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px calc(88px + env(safe-area-inset-bottom, 0px));
+  padding: calc(var(--layout-header-h, 44px) + 10px + env(safe-area-inset-top, 0px)) 16px calc(var(--pd-bottom-h, 88px) + 12px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 大屏手机/小平板（移动分支渲染的宽度区间）：正文限宽居中，避免一行拉满难读 */
+@media (min-width: 600px) and (max-width: 768px) {
+  .pd-m-body {
+    max-width: 42rem;
+    margin-inline: auto;
+  }
 }
 
 /* 标题：22px/800 重字重 */
@@ -1485,6 +1589,13 @@ onBeforeUnmount(() => {
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--color-card);
   border-top: 1px solid var(--color-hr);
+  transition: opacity 0.18s ease;
+}
+
+/* 楼层内联回复编辑器聚焦时让位：键盘已占屏，固定条再抬升会双重遮挡聚焦框 */
+.pd-m-bottom--yield {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* 评论编辑器：展开时位于操作条正上方 */
