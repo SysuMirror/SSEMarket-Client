@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from
 import { uploadFile, uploadPhoto } from '@/api/editPostAndComment/utils'
 
 import { showMsg } from '@/components/MessageBox'
+import KaomojiPicker from './KaomojiPicker.vue'
 import MarkdownContainer from './MarkdownContainer.vue'
 
 /**
@@ -173,6 +174,24 @@ function insertAtCursor(text: string, selectOffset?: [number, number]) {
 }
 
 defineExpose({ insertAtCursor })
+
+/* ---------------- 颜文字表情面板 ---------------- */
+
+const kaomojiOpen = ref(false)
+const kaomojiBtn = useTemplateRef<HTMLElement>('kaomojiBtn')
+
+function toggleKaomoji() {
+  if (isPreview.value)
+    isPreview.value = false
+  kaomojiOpen.value = !kaomojiOpen.value
+}
+
+function insertKaomoji(face: string) {
+  // 已有内容的行中追加时补一个空格分隔，行首/空白后直插
+  const el = textarea.value
+  const prev = el && el.selectionStart > 0 ? modelValue.value[el.selectionStart - 1] : ''
+  insertAtCursor(prev && !/[\s（([【]/.test(prev) ? ` ${face}` : face)
+}
 
 /** 对选区涉及的行区间做前缀处理(选中多行时逐行加前缀) */
 function prefixLines(marker: string, placeholder: string) {
@@ -452,8 +471,20 @@ watch(isPreview, (preview) => {
         </button>
       </div>
 
-      <!-- 右侧:附件 / 编辑预览切换(胶囊 chips) -->
+      <!-- 右侧:表情 / 附件 / 编辑预览切换(胶囊 chips) -->
       <div class="md-editor__tools-right">
+        <button
+          ref="kaomojiBtn"
+          type="button"
+          class="md-editor__tool"
+          :class="{ 'md-editor__tool--active': kaomojiOpen }"
+          title="插入表情"
+          aria-label="插入表情"
+          :aria-expanded="kaomojiOpen"
+          @click="toggleKaomoji"
+        >
+          <Icon icon="tabler:mood-smile" width="17" height="17" aria-hidden="true" />
+        </button>
         <button type="button" class="md-editor__tool" title="插入图片(可直接粘贴)" @click="openImagePicker">
           <Icon icon="tabler:photo" width="17" height="17" aria-hidden="true" />
         </button>
@@ -550,6 +581,14 @@ watch(isPreview, (preview) => {
         {{ isBusy ? '发送中…' : '发送' }}
       </div>
     </div>
+
+    <!-- 颜文字面板:Teleport 到 body,锚定在上方表情按钮 -->
+    <KaomojiPicker
+      :open="kaomojiOpen"
+      :trigger="kaomojiBtn"
+      @close="kaomojiOpen = false"
+      @select="insertKaomoji"
+    />
   </div>
 </template>
 
@@ -616,6 +655,12 @@ watch(isPreview, (preview) => {
   &:hover {
     background: var(--color-hover);
     color: var(--color-text);
+  }
+
+  /* 面板开着时按钮保持高亮（表情/附件等触发钮共用） */
+  &--active {
+    background: var(--color-tag-bg);
+    color: var(--accent);
   }
 }
 
