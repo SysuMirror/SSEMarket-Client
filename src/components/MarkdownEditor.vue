@@ -180,17 +180,49 @@ defineExpose({ insertAtCursor })
 const kaomojiOpen = ref(false)
 const kaomojiBtn = useTemplateRef<HTMLElement>('kaomojiBtn')
 
+/** 触屏设备（无 hover 的粗指针）：表情面板与软键盘互斥，避免插入后互相抢屏 */
+const isCoarse
+  = typeof window !== 'undefined'
+    && window.matchMedia('(hover: none) and (pointer: coarse)').matches
+
 function toggleKaomoji() {
   if (isPreview.value)
     isPreview.value = false
   kaomojiOpen.value = !kaomojiOpen.value
+  // 触屏开面板即收键盘：面板顶替键盘区域，插入时不回焦可连点
+  if (kaomojiOpen.value && isCoarse)
+    textarea.value?.blur()
 }
 
 function insertKaomoji(face: string) {
   // 已有内容的行中追加时补一个空格分隔，行首/空白后直插
   const el = textarea.value
   const prev = el && el.selectionStart > 0 ? modelValue.value[el.selectionStart - 1] : ''
-  insertAtCursor(prev && !/[\s（([【]/.test(prev) ? ` ${face}` : face)
+  const text = prev && !/[\s（([【]/.test(prev) ? ` ${face}` : face
+  if (!el) {
+    modelValue.value += text
+    return
+  }
+  const s = el.selectionStart
+  const e = el.selectionEnd
+  modelValue.value = modelValue.value.slice(0, s) + text + modelValue.value.slice(e)
+  const caret = s + text.length
+  if (isCoarse) {
+    // 触屏不回焦（键盘保持收起、面板常驻），只推进光标缓存供下次插入接续
+    el.setSelectionRange(caret, caret)
+  }
+  else {
+    nextTick(() => {
+      el.focus()
+      el.setSelectionRange(caret, caret)
+    })
+  }
+}
+
+/** 触屏点输入框 = 收面板唤键盘（互斥的另一侧；桌面允许面板开着打字） */
+function onEditorFocusIn(e: FocusEvent) {
+  if (kaomojiOpen.value && isCoarse && e.target === textarea.value)
+    kaomojiOpen.value = false
 }
 
 /** 对选区涉及的行区间做前缀处理(选中多行时逐行加前缀) */
@@ -433,6 +465,7 @@ watch(isPreview, (preview) => {
     id="mdRoot"
     class="md-editor"
     :class="{ 'md-editor--compact': compact, 'md-editor--fill': fill }"
+    @focusin="onEditorFocusIn"
   >
     <div class="md-editor__toolbar">
       <!-- 左侧:格式化图标组(窄屏横向滑动),竖线分隔 -->

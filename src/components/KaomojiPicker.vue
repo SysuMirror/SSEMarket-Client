@@ -26,6 +26,9 @@ const activeKey = ref<string>(recent.value.length ? 'recent' : KAOMOJI_GROUPS[0]
 const panelRef = ref<HTMLElement | null>(null)
 const panelStyle = ref<Record<string, string>>({})
 
+/** 打开时刻：打开后短窗内的滚动不收面板（触屏开面板会 blur 收键盘，可能引发一次微滚动） */
+let openedAt = 0
+
 const tabs = computed(() => {
   const list = KAOMOJI_GROUPS.map(g => ({ key: g.key, label: g.label }))
   return recent.value.length ? [{ key: 'recent', label: RECENT_KEY_LABEL }, ...list] : list
@@ -60,6 +63,7 @@ function place() {
 watch(() => props.open, (open) => {
   if (!open)
     return
+  openedAt = Date.now()
   void nextTick(place)
 })
 
@@ -77,6 +81,10 @@ function onDocPointerDown(e: PointerEvent) {
   const t = e.target as Node
   if (panelRef.value?.contains(t) || props.trigger?.contains(t))
     return
+  // 宿主编辑器（输入框/工具栏）内不算外部：允许「打几个字再点个表情」的往返
+  const host = props.trigger?.closest('.md-editor')
+  if (host?.contains(t))
+    return
   emit('close')
 }
 
@@ -85,20 +93,50 @@ function onDocKeydown(e: KeyboardEvent) {
     emit('close')
 }
 
+/** 页面滚动即收起（面板锚在流内按钮上，滚动后会悬空）；面板自身网格滚动除外 */
+function onDocScroll(e: Event) {
+  if (!props.open)
+    return
+  if (Date.now() - openedAt < 350)
+    return
+  const t = e.target as Node
+  if (panelRef.value?.contains(t))
+    return
+  emit('close')
+}
+
+/** 键盘弹起/收起（视觉视口变化）时重定位，保持贴合锚点 */
+function onViewportChange() {
+  if (props.open)
+    place()
+}
+
 watch(() => props.open, (open) => {
   if (open) {
     document.addEventListener('pointerdown', onDocPointerDown, true)
     document.addEventListener('keydown', onDocKeydown, true)
+    document.addEventListener('scroll', onDocScroll, true)
+    window.addEventListener('resize', onViewportChange)
+    window.visualViewport?.addEventListener('resize', onViewportChange)
+    window.visualViewport?.addEventListener('scroll', onViewportChange)
   }
   else {
     document.removeEventListener('pointerdown', onDocPointerDown, true)
     document.removeEventListener('keydown', onDocKeydown, true)
+    document.removeEventListener('scroll', onDocScroll, true)
+    window.removeEventListener('resize', onViewportChange)
+    window.visualViewport?.removeEventListener('resize', onViewportChange)
+    window.visualViewport?.removeEventListener('scroll', onViewportChange)
   }
 }, { immediate: true })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocPointerDown, true)
   document.removeEventListener('keydown', onDocKeydown, true)
+  document.removeEventListener('scroll', onDocScroll, true)
+  window.removeEventListener('resize', onViewportChange)
+  window.visualViewport?.removeEventListener('resize', onViewportChange)
+  window.visualViewport?.removeEventListener('scroll', onViewportChange)
 })
 </script>
 
@@ -161,8 +199,9 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* 分组 tab 行：横向滑动的小胶囊 */
+/* 分组 tab 行：横向滑动的小胶囊，两端渐隐提示可滑 */
 .kaomoji-panel__tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -171,6 +210,27 @@ onBeforeUnmount(() => {
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 14px;
+    pointer-events: none;
+  }
+
+  &::before {
+    left: 0;
+    background: linear-gradient(to right, var(--color-card), transparent);
+  }
+
+  &::after {
+    right: 0;
+    background: linear-gradient(to left, var(--color-card), transparent);
   }
 }
 
@@ -222,6 +282,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   min-height: 34px;
   min-width: 72px;
+  max-width: 100%;
   margin: 0;
   padding: 2px 8px;
   border: none;
@@ -234,6 +295,10 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease;
+
+  /* 超长颜文字兜底：不出网格，完整内容看 title */
+  overflow: hidden;
+  text-overflow: ellipsis;
 
   &:hover {
     background: var(--color-hover);
