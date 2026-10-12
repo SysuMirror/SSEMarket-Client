@@ -701,13 +701,26 @@ onUnmounted(() => {
   .notice-panel__mark-all {
     justify-content: center;
   }
+}
 
-  .notice-row__actions {
-    flex-direction: column;
-  }
+/* 通知卡按钮在窄屏也保持行内小胶囊，不再纵向通栏堆叠：两颗满宽按钮把卡片
+   撑成按钮墙，蓝色实心「查看原帖」铺满整行，主色密度超标；390px 下行内足够放下 */
 
-  .notice-btn {
-    width: 100%;
+/* 移动端：未读/已读筛选 chips 并入全站筛选语言（默认灰底填充、激活主色 soft
+   底主色字；基础规则是 PC 方言「透明底 + 灰底激活」。置于所有基础规则之后） */
+@media screen and (max-width: 768px) {
+  .notice-panel__tab {
+    background: var(--color-tag-bg);
+
+    &:hover {
+      background: var(--color-hover);
+    }
+
+    &--active,
+    &--active:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
   }
 }
 </style>

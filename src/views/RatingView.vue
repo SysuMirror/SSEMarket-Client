@@ -511,4 +511,22 @@ div.rating-page.rating-page {
     cursor: not-allowed;
   }
 }
+
+/* 移动端：分区筛选 chips 并入全站筛选语言（默认灰底填充、激活主色 soft 底主色字；
+   基础规则是 PC 方言「透明底 + 灰底激活」。媒体查询置于所有基础规则之后） */
+@media screen and (max-width: 768px) {
+  .rating-cat-pill {
+    background: var(--color-tag-bg);
+
+    &:hover {
+      background: var(--color-hover);
+    }
+
+    &--active,
+    &--active:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+  }
+}
 </style>

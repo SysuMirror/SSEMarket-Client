@@ -570,6 +570,11 @@ watch(
     background: var(--color-tag-bg);
     padding-right: 8px;
   }
+
+  /* 结果页热词 chip 补到 32px 档，与搜索历史词 chip 同高 */
+  .search-page__also-chip {
+    padding: 6px 12px;
+  }
 }
 
 /* 移动端输入字号 ≥16px：iOS 聚焦小于 16px 的输入框会强制放大整页 */
@@ -881,5 +886,13 @@ watch(
   background: var(--color-error-soft);
   color: var(--color-error);
   font-size: 13px;
+}
+
+/* 移动端：时间筛选 chip 升到 32px 档，与全站筛选胶囊同高（基础规则 30px 为 PC 值；
+   媒体查询置于基础规则之后，媒体查询不提升特异性） */
+@media (max-width: 768px) {
+  .search-page__filter-chip {
+    height: 32px;
+  }
 }
 </style>

@@ -371,6 +371,22 @@ watch(() => route.query.refresh, async (newRefresh) => {
     bottom: calc(var(--layout-bottom-nav-h, 52px) + 14px);
   }
 
+  /* 排序 chips 并入全站筛选语言：默认灰底填充、激活主色 soft 底主色字
+     （基准 = 发帖页选项 chip / 搜索页热词；基础规则是 PC 方言「透明底 + 灰底激活」） */
+  .home-page__sort-btn {
+    background: var(--color-tag-bg);
+
+    &:hover {
+      background: var(--color-hover);
+    }
+
+    &--active,
+    &--active:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+  }
+
   /* 触控端不再收缩：维持 40px 视觉尺寸，透明伪元素把命中区外扩至 48px
      （触控目标不低于 44px；固定宽高带底色的按钮无法用 padding 扩热区） */
   .home-fab {

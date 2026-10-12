@@ -267,11 +267,25 @@ watch(
     display: none;
   }
 
+  /* 页标题并入全站页标题档（打分/商城同为 20px/800；原为 16px/600 小一档） */
+  .msg-hub__title {
+    font-size: 20px;
+    font-weight: 800;
+  }
+
   .msg-hub__tab {
     padding: 6px 12px;
     font-size: 13px;
     /* 触控目标不低于 40px */
     min-height: 40px;
+
+    /* 模式 tab 激活态并入全站通道语言：主色 soft 底主色字
+       （基准 = 顶部通道条 PartitionList；PC 方言「灰底黑字」不动） */
+    &--active,
+    &--active:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
   }
 }
 </style>

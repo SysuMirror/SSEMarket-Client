@@ -1041,6 +1041,14 @@ onUnmounted(() => {
 
   .post-page__kind-btn {
     padding: 6px 10px;
+
+    /* 帖子类型 tab 激活态并入全站通道语言：主色 soft 底主色字
+       （基准 = 顶部通道条 PartitionList；PC 方言「灰底黑字」不动） */
+    &--active,
+    &--active:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
   }
 
   .post-page__ghost {
