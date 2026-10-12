@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
 import type { Comment } from '@/types/comment'
-import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { delComment, sendPComment } from '@/api/editPostAndComment/editComment'
 import { likeRatingComment } from '@/api/rating'
 import {
@@ -40,6 +41,17 @@ const commentButtonIsShow = ref(false)
 const commentContent = ref('')
 const showSubComment = ref(false)
 const commentSubmitting = ref(false)
+
+/**
+ * 详情页底部「说点什么」编辑器展开时广播的收起信号（PostDetailView provide）：
+ * 底部编辑器与楼层内联编辑器互斥，不同时在屏；本卡被其他页面复用时无此注入
+ */
+const dismissInlineReplies = inject<Ref<number>>('dismissInlineReplies')
+if (dismissInlineReplies) {
+  watch(dismissInlineReplies, () => {
+    commentButtonIsShow.value = false
+  })
+}
 
 const { userInfo } = useUserStore()
 
