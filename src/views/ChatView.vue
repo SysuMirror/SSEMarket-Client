@@ -383,7 +383,7 @@ watch([isMobile, mobilePane], () => {
             aria-label="返回会话列表"
             @click="backToContacts"
           >
-            <Icon icon="tabler:chevron-left" width="22" height="22" />
+            <Icon icon="tabler:chevron-left" width="24" height="24" />
           </button>
           <UserAvatar
             class="thread-head__avatar"
@@ -596,8 +596,10 @@ watch([isMobile, mobilePane], () => {
     max-width: none;
   }
 
-  /* 移动端嵌入模式：消息中心头条已有 Tab，列表栏不再重复标题行 */
-  .contact-aside__head--center {
+  /* 移动端嵌入模式：消息中心头条已有 Tab，列表栏不再重复标题行。
+     双类名提权（0,2,0）：基础规则 .contact-aside__head 的 display:flex 写在后面，
+     单类名会被同特异性后向覆盖，导致这行重复标题在移动端一直可见 */
+  .contact-aside__head.contact-aside__head--center {
     display: none;
   }
 
@@ -804,12 +806,14 @@ watch([isMobile, mobilePane], () => {
   flex-shrink: 0;
 }
 
+/* 会话头返回钮：仅移动端渲染（v-if isMobile），统一全站沉浸/会话头返回钮
+   40px 透明圆钮 + 24px 图标规格（基准 = 搜索页沉浸头） */
 .thread-head__back {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   margin: 0;
   padding: 0;
   border: none;
