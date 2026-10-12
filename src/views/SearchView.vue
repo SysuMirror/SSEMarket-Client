@@ -368,7 +368,7 @@ watch(
         <Icon icon="tabler:flame" width="14" height="14" aria-hidden="true" />
         大家都在搜
       </span>
-      <div class="search-page__also-row">
+      <div v-scroll-fade class="search-page__also-row" style="--xfade-bg: var(--color-bg)">
         <button
           v-for="hot in hotQueries"
           :key="hot.query"

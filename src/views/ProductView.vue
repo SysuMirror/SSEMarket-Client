@@ -147,7 +147,7 @@ watch(() => route.params.ProductID, loadDetail)
             >
             <span v-if="product.ISSold" class="shop-detail__sold-tag">已售出</span>
           </div>
-          <div v-if="product.Photos.length > 1" class="shop-detail__thumbs">
+          <div v-if="product.Photos.length > 1" v-scroll-fade class="shop-detail__thumbs" style="--xfade-bg: var(--color-bg)">
             <button
               v-for="(url, i) in product.Photos"
               :key="i"

@@ -18,7 +18,7 @@ const isTabActive = (to: string) => {
 </script>
 
 <template>
-  <nav class="partition-strip-wrap" role="list">
+  <nav v-scroll-fade class="partition-strip-wrap" style="--xfade-bg: var(--color-nav-bg)" role="list">
     <RouterLink
       v-for="tab in mainTabs"
       :key="tab.to"

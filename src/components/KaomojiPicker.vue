@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-label="插入颜文字"
       >
-        <div class="kaomoji-panel__tabs" role="tablist">
+        <div v-scroll-fade class="kaomoji-panel__tabs" role="tablist">
           <button
             v-for="t in tabs"
             :key="t.key"
@@ -199,9 +199,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* 分组 tab 行：横向滑动的小胶囊，两端渐隐提示可滑 */
+/* 分组 tab 行：横向滑动的小胶囊，方向感知渐隐由 v-scroll-fade 提供 */
 .kaomoji-panel__tabs {
-  position: relative;
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -210,27 +209,6 @@ onBeforeUnmount(() => {
 
   &::-webkit-scrollbar {
     display: none;
-  }
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    z-index: 1;
-    width: 14px;
-    pointer-events: none;
-  }
-
-  &::before {
-    left: 0;
-    background: linear-gradient(to right, var(--color-card), transparent);
-  }
-
-  &::after {
-    right: 0;
-    background: linear-gradient(to left, var(--color-card), transparent);
   }
 }
 

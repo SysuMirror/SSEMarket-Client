@@ -778,7 +778,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           {{ bootstrapError || globalError }}
         </div>
 
-        <div v-if="showSuggestions && !isEmptyChat" class="sug-row lite-scrollbar" aria-label="你可以试试">
+        <div v-if="showSuggestions && !isEmptyChat" v-scroll-fade class="sug-row lite-scrollbar" style="--xfade-bg: var(--color-bg)" aria-label="你可以试试">
           <button
             v-for="s in suggestions"
             :key="s.text"

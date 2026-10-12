@@ -130,7 +130,7 @@ watch(() => route.path, () => {
     </div>
 
     <!-- 频道式筛选 chips：选中态浅灰胶囊 -->
-    <nav class="shop-page__chips" role="group" :aria-label="isMain ? '价格筛选' : '状态筛选'">
+    <nav v-scroll-fade class="shop-page__chips" style="--xfade-bg: var(--shop-bg)" role="group" :aria-label="isMain ? '价格筛选' : '状态筛选'">
       <template v-if="isMain">
         <button
           v-for="r in PRICE_RANGES"

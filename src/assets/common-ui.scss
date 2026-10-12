@@ -43,3 +43,41 @@
   background: var(--color-like-soft);
   color: var(--color-like);
 }
+
+/* 横向滑动行的方向感知渐隐（配套 v-scroll-fade 指令）：
+   指令维护 --xfade-x / --xfade-rx 锚点变量把两缘渐隐钉在可视区
+   （绝对定位伪元素会随内容滚走），方向上无剩余内容时整体隐藏。
+   渐隐基色 --xfade-bg 按所在容器底色覆写（默认卡片底色） */
+.xfade {
+  --xfade-bg: var(--color-card);
+  position: relative;
+}
+
+.xfade::before,
+.xfade::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 18px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.xfade::before {
+  left: var(--xfade-x, 0px);
+  background: linear-gradient(to right, var(--xfade-bg), transparent);
+}
+
+.xfade::after {
+  left: var(--xfade-rx, 100%);
+  margin-left: -18px;
+  background: linear-gradient(to left, var(--xfade-bg), transparent);
+}
+
+.xfade--start::before,
+.xfade--end::after {
+  opacity: 1;
+}

@@ -469,7 +469,7 @@ watch(isPreview, (preview) => {
   >
     <div class="md-editor__toolbar">
       <!-- 左侧:格式化图标组(窄屏横向滑动),竖线分隔 -->
-      <div class="md-editor__tools" role="toolbar" aria-label="格式化工具">
+      <div v-scroll-fade class="md-editor__tools" role="toolbar" aria-label="格式化工具">
         <button type="button" class="md-editor__tool" title="标题 (行首 ###)" @click="applyFormat('heading')">
           <Icon icon="tabler:heading" width="17" height="17" aria-hidden="true" />
         </button>

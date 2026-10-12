@@ -152,7 +152,7 @@ watch(() => route.query.category, async () => {
       </button>
     </div>
 
-    <nav class="rating-page__cats" aria-label="分区筛选">
+    <nav v-scroll-fade class="rating-page__cats" style="--xfade-bg: var(--color-bg)" aria-label="分区筛选">
       <button
         type="button"
         class="rating-cat-pill"

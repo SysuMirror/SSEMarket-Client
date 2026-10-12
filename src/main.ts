@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 
 import App from './App.vue'
 import { applyColorMode } from './composables/useColorMode'
+import { vScrollFade } from './directives/scrollFade'
 import router from './router'
 import { clearStaleNewSSEServiceWorker } from './utils/clearStaleServiceWorker'
 import './assets/main.css'
@@ -21,5 +22,6 @@ applyColorMode()
 
 const app = createApp(App)
 app.use(router)
+app.directive('scroll-fade', vScrollFade)
 
 app.mount('#app')
