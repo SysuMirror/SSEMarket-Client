@@ -29,6 +29,8 @@ html {
   min-height: 100dvh;
   overflow-x: hidden;
   -webkit-text-size-adjust: 100%;
+  /* 去掉移动端双击缩放延迟（保留滚动手势与双指缩放） */
+  touch-action: manipulation;
 }
 
 body,

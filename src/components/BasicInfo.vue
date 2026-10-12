@@ -156,6 +156,10 @@ function LikeChange() {
 .basic-info__stat--like {
   transition: color 0.2s ease;
 
+  /* 触控热区外扩：等量 padding + 负 margin，视觉间距不变、命中区翻倍 */
+  padding: 9px;
+  margin: -9px;
+
   &.basic-info__stat--liked,
   &.basic-info__stat--liked .basic-info__icon {
     color: var(--color-like);
@@ -197,6 +201,14 @@ function LikeChange() {
     height: 16px;
     flex-shrink: 0;
     opacity: 1;
+  }
+}
+
+/* 移动端统计图标放大一档：详情操作条/评论行的互动目标更易看清点中 */
+@media (max-width: 768px) {
+  .basic-info--inline .basic-info__icon {
+    width: 19px;
+    height: 19px;
   }
 }
 </style>

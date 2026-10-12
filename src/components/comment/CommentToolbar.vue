@@ -197,4 +197,11 @@ const subLabel = computed(() => {
 .comment-toolbar--inline:not(.comment-toolbar--split) .comment-toolbar__actions {
   width: 100%;
 }
+
+/* 移动端：操作胶囊触控高度提一档（28 → 34，仍是紧凑行内件） */
+@media (max-width: 768px) {
+  .comment-toolbar__btn {
+    min-height: 34px;
+  }
+}
 </style>
