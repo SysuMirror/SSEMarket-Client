@@ -81,6 +81,8 @@ const router = createRouter({
           path: 'search',
           name: 'Search',
           component: () => import('@/views/SearchView.vue'),
+          // 移动端沉浸：页面自带搜索头，隐藏全局顶栏（PC 不受影响）
+          meta: { immersive: true },
         },
         {
           path: 'rag-preview',

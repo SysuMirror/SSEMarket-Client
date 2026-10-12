@@ -212,7 +212,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
     </template>
     <main
       class="app-main w-full flex flex-row p-0"
-      :class="{ 'app-main--layout-fill': layoutFill }"
+      :class="{ 'app-main--layout-fill': layoutFill, 'app-main--immersive': isImmersive }"
     >
       <div
         class="content"
@@ -306,6 +306,13 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   box-sizing: border-box;
   position: relative;
   z-index: 1;
+}
+
+/* 移动端沉浸页（搜索等）：全局顶栏已隐藏，主区回收让位、整高可用 */
+.app-main--immersive {
+  margin-top: 0;
+  height: 100dvh;
+  max-height: 100dvh;
 }
 
 /* 由 .content 承担纵向滚动；子路由不得 flex-shrink，否则详情页等会被压进视口高度无法滚动 */

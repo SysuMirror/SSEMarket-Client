@@ -9,7 +9,7 @@ import {
   watch,
 } from 'vue'
 
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { searchRagPosts } from '@/api/ragSearch'
 import AppDatetimePicker from '@/components/AppDatetimePicker.vue'
 import { showMsg } from '@/components/MessageBox'
@@ -24,7 +24,17 @@ import { useUserStore } from '@/store/userStore'
 const { search, setSearchTimeRange, refreshPosts, conditions, updateNum } = usePostStore()
 const { userInfo } = useUserStore()
 const route = useRoute()
+const router = useRouter()
 const { posts, update, isLoading, hasMore, initialize } = usePostView()
+
+/** 沉浸头部返回钮：有上级历史则返回，直链/外跳进入则回首页 */
+function backFromSearch() {
+  const state = window.history.state as { back?: string } | null
+  if (state?.back)
+    router.back()
+  else
+    router.replace({ path: '/' })
+}
 
 const isDense = ref(false)
 const keyword = ref('')
@@ -127,12 +137,13 @@ function loadMore() {
 
 async function initializeFromRoute() {
   const query = route.query
+  // 关键词参数兼容 sinfo / keyword（站内跳转用 sinfo，外链与手输常用 keyword）
+  const sinfo = (query.sinfo ?? query.keyword) as string | undefined
   // 无关键词直进：静默初始化主页内容流作为默认浏览内容（探索态），由「搜索历史 / 大家都在搜」空态块接手提示
-  if (!('sinfo' in query)) {
+  if (!sinfo) {
     await initialize('主页')
     return
   }
-  const sinfo = query.sinfo as string
   keyword.value = sinfo
   searchInput.value = sinfo
   isDense.value = false
@@ -170,7 +181,7 @@ onMounted(async () => {
 })
 
 watch(
-  () => [route.query.sinfo, route.query.partition, route.query.smart, route.query.timeFrom, route.query.timeTo],
+  () => [route.query.sinfo ?? route.query.keyword, route.query.partition, route.query.smart, route.query.timeFrom, route.query.timeTo],
   async ([sinfo, partition, smart, timeFrom, timeTo], [previousSinfo, previousPartition, previousSmart, previousTimeFrom, previousTimeTo]) => {
     if (!initialized.value)
       return
@@ -202,8 +213,11 @@ watch(
 <template>
   <div class="search-page">
     <header class="search-page__head">
-      <!-- 搜索胶囊：内嵌关键词 + 主色圆钮（对齐主流社区搜索头） -->
+      <!-- 搜索胶囊：移动端沉浸头部带返回钮（全局顶栏已隐藏），PC 常规搜索头 -->
       <div class="search-page__searchrow">
+        <button type="button" class="search-page__back" aria-label="返回" @click="backFromSearch">
+          <Icon icon="tabler:chevron-left" width="24" height="24" aria-hidden="true" />
+        </button>
         <div class="search-page__input-pill">
           <Icon icon="tabler:search" width="18" height="18" class="search-page__input-icon" aria-hidden="true" />
           <input
@@ -413,11 +427,43 @@ watch(
   background: var(--color-bg);
 }
 
+/* 移动端沉浸头部：全局顶栏已隐藏，本头接管顶部（含安全区）并补返回钮 */
+@media (max-width: 768px) {
+  .search-page__head {
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+
+  .search-page__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+
+    &:active {
+      background: var(--color-hover);
+    }
+  }
+}
+
 /* 大搜索胶囊 + 模式切换 */
 .search-page__searchrow {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* 返回钮：仅移动端沉浸头部显示（PC 有全局顶栏，无需返回） */
+.search-page__back {
+  display: none;
 }
 
 .search-page__input-pill {
@@ -524,8 +570,8 @@ watch(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border: none;
   border-radius: var(--radius-full);

@@ -1,9 +1,15 @@
 <script lang="ts" setup>
 import type { Ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
 import ModeButton from '@/components/ModeButton.vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
+
+const route = useRoute()
+
+// 搜索页自身已有搜索框，顶栏胶囊在那里纯属冗余（两框叠着），隐藏
+const onSearchPage = computed(() => route.name === 'Search')
 
 // 只读搜索胶囊：滚动热词照常轮换，点击整颗进搜索页（不在此处输入）。
 // useHeaderSearch 的 inputRef 仅 search() 提交时使用，胶囊场景不会触发，此处收窄复用其热词轮换
@@ -18,8 +24,8 @@ const { searchPlaceholder, showRollingPlaceholder } = useHeaderSearch(pill as un
       <img src="/favicon-32x32.png" alt="" class="site-header__logo" aria-hidden="true">
     </RouterLink>
 
-    <!-- 搜索胶囊：滚动热词 + 放大镜，点击进入搜索页 -->
-    <RouterLink to="/search" ref="pill" class="site-header__search" aria-label="搜索">
+    <!-- 搜索胶囊：滚动热词 + 放大镜，点击进入搜索页（搜索页内隐藏） -->
+    <RouterLink v-if="!onSearchPage" to="/search" ref="pill" class="site-header__search" aria-label="搜索">
       <Transition name="hot-query-roll" mode="out-in">
         <span v-if="showRollingPlaceholder" :key="searchPlaceholder" class="site-header__search-hot">
           {{ searchPlaceholder }}
@@ -137,12 +143,13 @@ const { searchPlaceholder, showRollingPlaceholder } = useHeaderSearch(pill as un
   transform: translateY(-55%);
 }
 
-/* 右侧动作区：圆形图标按钮 */
+/* 右侧动作区：圆形图标按钮（胶囊隐藏时靠 margin-auto 贴右） */
 .site-header__actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .site-header__action {
