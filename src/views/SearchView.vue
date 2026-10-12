@@ -513,6 +513,13 @@ watch(
   }
 }
 
+/* 移动端输入字号 ≥16px：iOS 聚焦小于 16px 的输入框会强制放大整页 */
+@media (max-width: 768px) {
+  .search-page__input {
+    font-size: 16px;
+  }
+}
+
 .search-page__input-go {
   display: inline-flex;
   align-items: center;

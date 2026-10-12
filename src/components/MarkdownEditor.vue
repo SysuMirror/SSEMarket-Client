@@ -525,7 +525,7 @@ watch(isPreview, (preview) => {
     </div>
 
     <div v-if="!fill" class="md-editor__actions">
-      <span class="md-editor__hint">Markdown · 图片可粘贴 · Ctrl+Enter 发送</span>
+      <span class="md-editor__hint">Markdown，图片可粘贴，Ctrl+Enter 发送</span>
       <div
         class="md-editor__action md-editor__action--primary"
         :class="{ 'md-editor__action--busy': isBusy }"
@@ -538,7 +538,7 @@ watch(isPreview, (preview) => {
       </div>
     </div>
     <div v-else class="md-editor__actions md-editor__actions--fill">
-      <span class="md-editor__fill-hint">支持 Markdown · 图片可粘贴 · Ctrl+Enter 发送</span>
+      <span class="md-editor__fill-hint">支持 Markdown，图片可粘贴，Ctrl+Enter 发送</span>
       <div
         class="md-editor__action md-editor__action--primary"
         :class="{ 'md-editor__action--busy': isBusy }"
@@ -720,6 +720,13 @@ watch(isPreview, (preview) => {
 .md-editor:not(.md-editor--compact):not(.md-editor--fill) .md-editor__body textarea {
   min-height: 96px;
   overflow: hidden;
+}
+
+/* 移动端输入字号 ≥16px：iOS 聚焦小于 16px 的输入框会强制放大整页 */
+@media (max-width: 768px) {
+  .md-editor__body textarea {
+    font-size: 16px;
+  }
 }
 
 .md-editor__body--preview {
