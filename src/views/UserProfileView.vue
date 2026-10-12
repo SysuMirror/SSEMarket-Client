@@ -586,6 +586,13 @@ function onAvatarError(e: Event) {
   }
 }
 
+/* 触控目标不低于 40px：hero 动作胶囊移动端加高（原实测约 32px，偏小） */
+@media screen and (max-width: 768px) {
+  .profile-hero__chat {
+    min-height: 40px;
+  }
+}
+
 @media screen and (max-width: 480px) {
   .profile-hero {
     padding: 16px 14px 14px;

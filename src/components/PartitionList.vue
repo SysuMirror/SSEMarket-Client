@@ -101,4 +101,13 @@ const isTabActive = (to: string) => {
     }
   }
 }
+
+/* 移动端：分区条与全局顶栏之间补 8px 呼吸间距。
+   此前两者直接贴合，且顶栏自带 1px 下边框、主区上抬量未计入它，
+   分区条背景与顶栏几何重叠 1px；sticky 吸附后仍贴顶栏下沿，不受影响 */
+@media screen and (max-width: 768px) {
+  .partition-strip-wrap {
+    margin-top: 8px;
+  }
+}
 </style>
