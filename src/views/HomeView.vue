@@ -371,9 +371,18 @@ watch(() => route.query.refresh, async (newRefresh) => {
     bottom: calc(var(--layout-bottom-nav-h, 52px) + 14px);
   }
 
+  /* 排序行降级为次级行：上方频道 tab 已是文字式主层级，这里收紧字号与
+     内边距，形成「频道（文字大）→ 排序（小胶囊）→ 内容」的清晰梯度 */
+  .home-page__toolbar {
+    margin-top: 2px;
+    padding: 0 2px 8px;
+  }
+
   /* 排序 chips 并入全站筛选语言：默认灰底填充、激活主色 soft 底主色字
      （基准 = 发帖页选项 chip / 搜索页热词；基础规则是 PC 方言「透明底 + 灰底激活」） */
   .home-page__sort-btn {
+    padding: 3px 10px;
+    font-size: 13px;
     background: var(--color-tag-bg);
 
     &:hover {

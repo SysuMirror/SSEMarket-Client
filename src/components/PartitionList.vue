@@ -102,12 +102,37 @@ const isTabActive = (to: string) => {
   }
 }
 
-/* 移动端：分区条与全局顶栏之间补 8px 呼吸间距。
-   此前两者直接贴合，且顶栏自带 1px 下边框、主区上抬量未计入它，
-   分区条背景与顶栏几何重叠 1px；sticky 吸附后仍贴顶栏下沿，不受影响 */
+/* 移动端覆写（置于基础规则之后）：
+   1) 分区条与全局顶栏补 8px 呼吸间距——此前两者直接贴合，顶栏 1px 下边框
+      未被主区上抬量计入，几何重叠 1px；sticky 吸附后仍贴顶栏下沿，不受影响
+   2) 顶层频道 tab 改文字式（对齐参考产品首页频道行）：激活仅加粗变主色、
+      无胶囊底。胶囊形态留给页内模式 tab（消息中心/发帖类型），
+      两层控件形态拉开层级，也消除与紧邻排序胶囊行的重复观感 */
 @media screen and (max-width: 768px) {
   .partition-strip-wrap {
     margin-top: 8px;
+    padding: 5px 12px;
+    gap: 2px;
+  }
+
+  .partition-tab {
+    min-height: 36px;
+    padding: 4px 10px;
+
+    &:hover {
+      background: transparent;
+      color: var(--color-text-secondary);
+    }
+
+    &--active,
+    &--active:hover {
+      background: transparent;
+      color: var(--accent);
+    }
+  }
+
+  .partition-tab__label {
+    font-size: 15px;
   }
 }
 </style>
