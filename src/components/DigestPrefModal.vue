@@ -78,12 +78,13 @@ async function onSave() {
 </template>
 
 <style scoped>
-/* 遮罩：半透明黑白遮罩，亮暗通用 */
+/* 遮罩：半透明黑白遮罩，亮暗通用；
+   z 需盖过沉浸详情页内的 fixed 顶/底条（z 1300），否则弹窗被两道横条压住 */
 .dpref-mask {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 1000;
+  z-index: 1450;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -192,6 +193,13 @@ textarea:focus {
 textarea:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* 移动端输入字号 ≥16px：iOS Safari 聚焦小于 16px 的输入框会强制放大整页 */
+@media (max-width: 768px) {
+  textarea {
+    font-size: 16px;
+  }
 }
 
 .dpref-counter {
