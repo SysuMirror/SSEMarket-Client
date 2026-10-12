@@ -427,33 +427,6 @@ watch(
   background: var(--color-bg);
 }
 
-/* 移动端沉浸头部：全局顶栏已隐藏，本头接管顶部（含安全区）并补返回钮 */
-@media (max-width: 768px) {
-  .search-page__head {
-    padding-top: calc(8px + env(safe-area-inset-top, 0px));
-  }
-
-  .search-page__back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-full);
-    background: transparent;
-    color: var(--color-text);
-    cursor: pointer;
-
-    &:active {
-      background: var(--color-hover);
-    }
-  }
-}
-
 /* 大搜索胶囊 + 模式切换 */
 .search-page__searchrow {
   display: flex;
@@ -556,6 +529,46 @@ watch(
 
   &::placeholder {
     color: var(--color-text-muted);
+  }
+}
+
+/* 移动端沉浸头部覆写（须置于上述基础规则之后，媒体查询不提升特异性）：
+   全局顶栏已隐藏，本头接管顶部（含安全区）并补返回钮 */
+@media (max-width: 768px) {
+  .search-page__head {
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+
+  .search-page__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+
+    &:active {
+      background: var(--color-hover);
+    }
+  }
+
+  /* 胶囊内不放左侧搜索 icon：右侧主色圆钮就是搜索动作，双放大镜冗余 */
+  .search-page__input-icon {
+    display: none;
+  }
+
+  /* 胶囊改浅灰填充：描边在浅底上对比度不足，填充胶囊也与站内其他 pill 同语言 */
+  .search-page__input-pill {
+    border: none;
+    background: var(--color-tag-bg);
+    padding-right: 8px;
   }
 }
 
