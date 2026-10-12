@@ -78,6 +78,13 @@ watch(() => route.path, (to, from) => {
     overlayBackground.value = null
 }, { immediate: true })
 
+// 断点跨越（PC 缩到移动）时清掉 PC 记录的衬底：移动端详情是整页渲染，
+// 残留衬底会变成看不见的双份渲染（其轮询定时器照跑）
+watch(isPC, (pc) => {
+  if (!pc)
+    overlayBackground.value = null
+})
+
 /** 移动端沉浸页（meta.immersive）：隐藏全局顶栏/底栏，由页面自带头部/操作条 */
 const isImmersive = computed(() => !isPC.value && route.meta.immersive === true)
 
@@ -142,6 +149,9 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', updateWidth)
+
+  // 清掉同步到 body 的侧栏状态类：全局常驻的播放栏会据此让位，残留会让无侧栏页面错位
+  document.body.classList.remove('site-sidebar-open')
 
   // 停止新帖子轮询
   stopPolling()

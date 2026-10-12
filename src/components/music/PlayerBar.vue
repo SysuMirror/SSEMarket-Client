@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   formatDuration,
   musicCoverOrDefault,
   useMusicStore,
 } from '@/store/musicStore'
+
+const route = useRoute()
 
 const {
   current,
@@ -96,8 +99,9 @@ const isMobile = ref(typeof window !== 'undefined' && window.matchMedia('(max-wi
 // 底栏实际高 72px + 1px 上边框
 const BAR_HEIGHT = 73
 const barVisible = computed(() => !!current.value && !isMobile.value && !barCollapsed.value)
-// 移动端：显式点播后出现，纯刷新不出现；但音频正在播（如桌面收起后缩窗）必须有控件
-const showBall = computed(() => !!current.value && (isMobile.value ? (!ballSuppressed.value || isPlaying.value) : barCollapsed.value))
+// 移动端：显式点播后出现，纯刷新不出现；但音频正在播（如桌面收起后缩窗）必须有控件；
+// 沉浸页（移动端详情）内整体隐藏，避免球盖在页面顶/底条上拦截点击
+const showBall = computed(() => !!current.value && route.meta.immersive !== true && (isMobile.value ? (!ballSuppressed.value || isPlaying.value) : barCollapsed.value))
 
 watch(barVisible, (visible) => {
   document.documentElement.style.setProperty('--music-bar-h', visible ? `${BAR_HEIGHT}px` : '0px')
