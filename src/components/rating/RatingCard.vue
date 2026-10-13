@@ -57,9 +57,7 @@ async function like(e: Event) {
         </h3>
         <div class="hp-rating-card__meta">
           <span>{{ totalRatings }} 人评</span>
-          <span class="hp-rating-card__dot">·</span>
           <span>{{ post.comment }} 评</span>
-          <span class="hp-rating-card__dot">·</span>
           <span>{{ post.browse }} 阅</span>
         </div>
       </div>
@@ -152,14 +150,11 @@ async function like(e: Event) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  column-gap: 10px;
+  row-gap: 2px;
   margin-top: 4px;
   font-size: 12px;
   color: var(--hp-muted, var(--color-text-secondary));
-}
-
-.hp-rating-card__dot {
-  opacity: 0.6;
 }
 
 /* 均分大数字块：主色底白字 */

@@ -90,7 +90,6 @@ function gotoSSOLogin() {
       <router-link class="auth-link" to="/auth/register">
         注册账号
       </router-link>
-      <span class="auth-links__sep" aria-hidden="true">·</span>
       <router-link class="auth-link" to="/auth/reset">
         忘记密码
       </router-link>
@@ -182,14 +181,9 @@ function gotoSSOLogin() {
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
+  gap: 0.35rem 1rem;
   margin-top: 0.875rem;
   font-size: 14px;
-}
-
-.auth-links__sep {
-  color: var(--color-text-muted);
-  user-select: none;
 }
 
 .auth-link {

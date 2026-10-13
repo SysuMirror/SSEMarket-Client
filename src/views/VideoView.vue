@@ -194,8 +194,10 @@ onMounted(loadVideos)
 /* ===== 视频网格 ===== */
 .video-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px 16px;
+  /* 手机也两列起：视频封面 16:9 在 180px 列宽下依然可辨，
+     单列全宽卡在窄屏上留白过大、信息密度过低 */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
 }
 
 /* ===== 加载 / 错误 / 空状态 ===== */
@@ -273,15 +275,10 @@ onMounted(loadVideos)
   opacity: 0.6;
 }
 
-@media (min-width: 640px) {
-  .video-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (min-width: 1024px) {
   .video-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 16px;
   }
 }
 

@@ -213,10 +213,9 @@ function onAvatarError(e: Event) {
         </div>
       </div>
 
-      <!-- 下沿弱化元信息行：UID · 经验进度（160px 小进度条）· 身份徽标 -->
+      <!-- 下沿弱化元信息行：UID、经验进度（160px 小进度条）、身份徽标，项间留缝分隔 -->
       <div class="profile-hero__meta">
         <span class="profile-hero__meta-item">UID {{ user.userID }}</span>
-        <span class="profile-hero__meta-dot" aria-hidden="true">·</span>
         <span class="profile-hero__exp">
           <span class="profile-hero__meta-item">经验 {{ user.score ?? 0 }}/{{ expTarget }}</span>
           <span
@@ -229,10 +228,7 @@ function onAvatarError(e: Event) {
             <span class="profile-hero__exp-fill" :style="{ width: `${expPercent}%` }" />
           </span>
         </span>
-        <template v-if="identityBadgeText">
-          <span class="profile-hero__meta-dot" aria-hidden="true">·</span>
-          <span class="profile-hero__id-badge">{{ identityBadgeText }}</span>
-        </template>
+        <span v-if="identityBadgeText" class="profile-hero__id-badge">{{ identityBadgeText }}</span>
       </div>
     </section>
 
@@ -407,7 +403,7 @@ function onAvatarError(e: Event) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
   margin-top: 14px;
   font-size: 12px;
   color: var(--color-text-muted);
@@ -415,10 +411,6 @@ function onAvatarError(e: Event) {
 
 .profile-hero__meta-item {
   font-variant-numeric: tabular-nums;
-}
-
-.profile-hero__meta-dot {
-  opacity: 0.6;
 }
 
 /* 经验/等级进度：收成 160px 小进度条，窄屏允许收缩 */

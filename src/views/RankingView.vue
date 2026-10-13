@@ -15,8 +15,8 @@ const avatarFailed = ref<Record<number, boolean>>({})
 
 const subtitle = computed(() => {
   if (activeTab.value === 'post')
-    return '按得票数排序 · 前 100 名'
-  return '获赞与获票合计 · 前 100 名'
+    return '按得票数排序，前 100 名'
+  return '获赞与获票合计，前 100 名'
 })
 
 const currentList = computed(() => {
@@ -327,7 +327,6 @@ onMounted(() => {
                   <span class="ranking-page__stat">
                     赞 {{ formatCount(item.receivedLikeNum) }}
                   </span>
-                  <span class="ranking-page__stat-divider" aria-hidden="true">·</span>
                   <span class="ranking-page__stat">
                     票 {{ formatCount(item.receivedVoteNum) }}
                   </span>
@@ -700,7 +699,7 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
+  gap: 4px 10px;
   margin-top: 3px;
 }
 
@@ -727,11 +726,6 @@ onMounted(() => {
     color: var(--color-text);
     font-weight: 600;
   }
-}
-
-.ranking-page__stat-divider {
-  color: var(--color-text-muted);
-  font-size: 10px;
 }
 
 .ranking-page__chevron {

@@ -49,11 +49,8 @@ function viewDetail() {
       </p>
       <div class="resume-card__meta">
         <span>{{ resume.uploader }}</span>
-        <span class="resume-card__dot">·</span>
         <span>{{ fileSizeText }}</span>
-        <span class="resume-card__dot">·</span>
         <span>{{ resume.viewNum }} 次浏览</span>
-        <span class="resume-card__dot">·</span>
         <span>{{ resume.downloadNum }} 次下载</span>
       </div>
       <div class="resume-card__footer">
@@ -144,7 +141,7 @@ function viewDetail() {
   overflow-wrap: anywhere;
 }
 
-/* 元信息：12px 次要灰 */
+/* 元信息：12px 次要灰，项间留缝替代分隔符 */
 .resume-card__meta {
   margin-top: 0.5rem;
   font-size: 12px;
@@ -152,11 +149,8 @@ function viewDetail() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem;
-}
-
-.resume-card__dot {
-  opacity: 0.6;
+  column-gap: 10px;
+  row-gap: 2px;
 }
 
 .resume-card__footer {
