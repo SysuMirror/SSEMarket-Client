@@ -1,6 +1,9 @@
 <script lang="ts" setup>
 import { useRoute } from 'vue-router'
 
+/** inline：并入顶栏的裸 tabs 形态（无容器条底色/留白），供移动端首页族的单行头部使用 */
+withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
+
 const route = useRoute()
 
 const mainTabs = [
@@ -18,7 +21,13 @@ const isTabActive = (to: string) => {
 </script>
 
 <template>
-  <nav v-scroll-fade class="partition-strip-wrap" style="--xfade-bg: var(--color-nav-bg)" role="list">
+  <nav
+    v-scroll-fade
+    class="partition-strip-wrap"
+    :class="{ 'partition-strip-wrap--inline': inline }"
+    style="--xfade-bg: var(--color-nav-bg)"
+    role="list"
+  >
     <RouterLink
       v-for="tab in mainTabs"
       :key="tab.to"
@@ -33,7 +42,8 @@ const isTabActive = (to: string) => {
 </template>
 
 <style scoped lang="scss">
-/* 移动端分区横条：毛玻璃底 + 横向滚动 pill 列表 */
+/* 移动端分区频道 tabs：默认为独立容器条（毛玻璃底 + 横向滚动），
+   inline 时为并入顶栏的裸行 */
 .partition-strip-wrap {
   width: 100%;
   max-width: 720px;
@@ -50,6 +60,17 @@ const isTabActive = (to: string) => {
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  /* 裸行形态：去掉容器条的一切自带视觉，宽度交给宿主（顶栏）分配 */
+  &--inline {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 
@@ -103,13 +124,13 @@ const isTabActive = (to: string) => {
 }
 
 /* 移动端覆写（置于基础规则之后）：
-   1) 分区条与全局顶栏补 8px 呼吸间距——此前两者直接贴合，顶栏 1px 下边框
+   1) 独立条与全局顶栏补 8px 呼吸间距——此前两者直接贴合，顶栏 1px 下边框
       未被主区上抬量计入，几何重叠 1px；sticky 吸附后仍贴顶栏下沿，不受影响
    2) 顶层频道 tab 改文字式（对齐参考产品首页频道行）：激活仅加粗变主色、
       无胶囊底。胶囊形态留给页内模式 tab（消息中心/发帖类型），
       两层控件形态拉开层级，也消除与紧邻排序胶囊行的重复观感 */
 @media screen and (max-width: 768px) {
-  .partition-strip-wrap {
+  .partition-strip-wrap:not(.partition-strip-wrap--inline) {
     margin-top: 8px;
     padding: 5px 12px;
     gap: 2px;
@@ -133,6 +154,11 @@ const isTabActive = (to: string) => {
 
   .partition-tab__label {
     font-size: 15px;
+  }
+
+  /* 顶栏内空间按图标动作区分配后剩余有限，tabs 横向内边距再收紧一档 */
+  .partition-strip-wrap--inline .partition-tab {
+    padding: 4px 8px;
   }
 }
 </style>

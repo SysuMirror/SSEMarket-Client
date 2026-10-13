@@ -28,7 +28,6 @@ const PcSidebar = defineAsyncComponent(
   () => import('@/components/PcSidebar.vue'),
 )
 
-const PartitionList = defineAsyncComponent(() => import('@/components/PartitionList.vue'))
 const MobileHeader = defineAsyncComponent(() => import('@/components/MobileHeader.vue'))
 const PostDetailPage = defineAsyncComponent(() => import('@/views/PostDetailView.vue'))
 const route = useRoute()
@@ -44,10 +43,6 @@ const isPC = computed(() => {
   return windowWidth.value > 768
 })
 provide('isPC', isPC)
-
-/** PC 端帖子详情为覆盖式弹窗：router-view 渲染来源页作背景衬底，
-    详情弹窗由布局层覆盖挂载（对齐主流社区的容器生长过渡需要背景内容可见） */
-const isPcDetailOverlay = computed(() => isPC.value && route.name === 'Postdetail')
 
 /**
  * 背景衬底只认「SPA 内真实来源页」：进入详情时记录来源路由组件，供弹窗衬底；
@@ -121,12 +116,6 @@ function markInputBlurred() {
 function updateWidth() {
   windowWidth.value = window.innerWidth
 }
-
-/** 首页 / 分区流 / 打分区：显示顶部分区横条（含「打分」入口） */
-const isHomePage = computed(() => {
-  const seg = route.path.split('/').filter(Boolean)[0] ?? ''
-  return seg === '' || seg === 'partition' || seg === 'rating'
-})
 
 /** 子页占满顶栏与主区域之间剩余高度，禁止整页滚动（如小秋） */
 const layoutFill = computed(() => Boolean(route.meta.layoutFill))
@@ -218,9 +207,6 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
         class="content"
         :class="{ 'content--layout-fill': layoutFill }"
       >
-        <template v-if="!isPC && isHomePage">
-          <PartitionList />
-        </template>
         <router-view v-slot="{ Component }">
           <KeepAlive include="HomeView,PartitionView">
             <component :is="overlayBackground?.component ?? Component" :key="overlayBackground?.path ?? route.path" />
@@ -394,14 +380,6 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
 
   .root.root--input-focused .content:not(.content--layout-fill)::after {
     height: 0;
-  }
-
-  /* 移动端首页分区条 sticky */
-  .content > .partition-strip-wrap,
-  .content > * > .partition-strip-wrap {
-    position: sticky;
-    top: 0;
-    z-index: 5;
   }
 }
 
