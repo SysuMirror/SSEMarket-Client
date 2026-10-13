@@ -676,12 +676,14 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
 .note-card__text-cover-title {
   margin: 0;
   max-width: 100%;
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.5;
   font-weight: 600;
   color: var(--color-text);
   display: -webkit-box;
-  -webkit-line-clamp: 6;
+  /* 179px 窄列里标题收敛到四行：保持「文字即封面」的构图但不再占满，
+     与图片卡两行标题的信息量差距收窄 */
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;

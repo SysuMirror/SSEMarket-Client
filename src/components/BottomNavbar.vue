@@ -206,9 +206,10 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: 4px 2px;
+  /* 图标+文字群组垂直居中：此前贴底排版在 52px 栏里上松下紧 */
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 2px;
   border-radius: var(--radius-md);
   text-decoration: none;
   font-size: 11px;

@@ -368,7 +368,7 @@ watch(() => route.query.refresh, async (newRefresh) => {
 @media screen and (max-width: 768px) {
   .home-fabs {
     right: 14px;
-    bottom: calc(var(--layout-bottom-nav-h, 52px) + 14px);
+    bottom: calc(var(--layout-bottom-nav-h, 52px) + 16px);
   }
 
   /* 排序行降级为次级行：上方频道 tab 已是文字式主层级，这里收紧字号与
