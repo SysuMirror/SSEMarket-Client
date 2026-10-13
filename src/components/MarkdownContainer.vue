@@ -563,4 +563,26 @@ watch(safeHTML, () => {
 .markdown-body :deep(.md-code-block pre code) {
   display: block;
 }
+
+/* 移动端：正文标题整体压一档。详情页主标题 18px，而 github-markdown 的
+   h2 1.5em/h3 1.25em（正文 16px 时为 24/20px）比页题还大，层级倒挂；
+   收敛后靠字重与间距分节，长文多级标题仍可辨 */
+@media (max-width: 768px) {
+  .markdown-body :deep(h1) {
+    font-size: 1.125em;
+  }
+
+  .markdown-body :deep(h2) {
+    font-size: 1.0625em;
+    margin-top: 18px;
+    margin-bottom: 8px;
+  }
+
+  .markdown-body :deep(h3),
+  .markdown-body :deep(h4) {
+    font-size: 1em;
+    margin-top: 14px;
+    margin-bottom: 6px;
+  }
+}
 </style>
