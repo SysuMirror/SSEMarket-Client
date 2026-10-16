@@ -61,6 +61,10 @@ const sourceLabel = computed(() =>
   color: inherit;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    opacity: 0.82;
+  }
 }
 
 .video-card__cover {

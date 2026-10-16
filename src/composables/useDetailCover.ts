@@ -35,9 +35,16 @@ export function consumeDetailCover() {
   return s
 }
 
-/** 纯文字帖浅彩底色板：卡片与弹层共用，按 PostID 稳定轮换 */
-export const TEXT_COVER_COLORS = ['#fde3ea', '#e3f1e0', '#fdf2d7', '#dfeefb', '#f0e7fa', '#fdeadd']
+/**
+ * 纯文字帖封面底色：单一中性浅底。曾用六色 pastel 按 PostID 轮换，
+ * 实测在信息流里与图片卡的有机色彩冲突、色相不断切换造成视觉噪音；
+ * 中性底让文字封面退居内容层，图片卡成为视觉主角（对齐参考产品的克制基调）
+ */
+export const TEXT_COVER_COLOR = '#f2f3f5'
 
-export function textCoverColorFor(postId: number) {
-  return TEXT_COVER_COLORS[Math.abs(postId) % TEXT_COVER_COLORS.length]
+/** 兼容别名：分区列表仍按色板取模取色，收敛到同一中性值 */
+export const TEXT_COVER_COLORS = [TEXT_COVER_COLOR]
+
+export function textCoverColorFor(_postId: number) {
+  return TEXT_COVER_COLOR
 }

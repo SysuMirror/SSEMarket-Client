@@ -511,6 +511,12 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   display: block;
   color: inherit;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+
+  /* 触控按压反馈：内容轻微变暗（对齐参考产品的按压手感），松手即复 */
+  &:active {
+    opacity: 0.82;
+  }
 }
 
 .note-card__cover {

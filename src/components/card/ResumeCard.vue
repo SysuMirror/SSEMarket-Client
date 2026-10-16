@@ -62,7 +62,7 @@ function viewDetail() {
 </template>
 
 <style scoped lang="scss">
-/* 文档式简历卡：轻卡片，hover 浮起 */
+/* 文档式简历卡：轻卡片，hover 浮起，按压轻缩 */
 .resume-card {
   display: flex;
   gap: 0.85rem;
@@ -80,6 +80,10 @@ function viewDetail() {
   &:hover {
     box-shadow: var(--color-card-hover-shadow);
     transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: scale(0.985);
   }
 }
 
