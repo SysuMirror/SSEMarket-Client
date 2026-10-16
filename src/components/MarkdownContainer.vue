@@ -16,7 +16,7 @@ import 'prismjs/plugins/autoloader/prism-autoloader'
 import 'github-markdown-css'
 import 'prismjs/themes/prism-tomorrow.css'
 
-const { markdownContent, openLinksInNewTab = false, variant = 'default', extraMentionUsers = [] } = defineProps<{
+const { markdownContent, openLinksInNewTab = false, variant = 'default', extraMentionUsers = [], groupImages = false } = defineProps<{
   markdownContent: string
   /** 聊天等场景：站内链接在新标签打开，避免 SPA 跳转中断进行中的 SSE */
   openLinksInNewTab?: boolean
@@ -24,6 +24,8 @@ const { markdownContent, openLinksInNewTab = false, variant = 'default', extraMe
   variant?: 'default' | 'chat'
   /** 已知昵称→用户 ID，用于评论作者等，避免等待接口解析 */
   extraMentionUsers?: Array<{ name: string, userID: number }>
+  /** 正文详情：连续整段图片聚合为横向图集（snap 滑动 + 计数胶囊），压缩多图长图流 */
+  groupImages?: boolean
 }>()
 
 const content = useTemplateRef<HTMLDivElement>('content')
@@ -161,6 +163,20 @@ function preprocessMarkdown(content: string): string {
 }
 
 /**
+ * 连续「整段只有图片」的段落聚合为图集轨道：多图帖在移动端从长图流
+ * 收拢为一屏一张横滑；单张不聚，保留图文混排的位置语义。
+ * 只认纯图段落（可含空白与 br），带文字的段落不参与，避免误吞图文混排。
+ */
+function groupImageParagraphs(html: string): string {
+  return html.replace(/(?:<p>(?:\s|&nbsp;|<br\s*\/?>|<img\b[^>]*>)+<\/p>\n?)+/g, (run) => {
+    const imgs = run.match(/<img\b[^>]*>/g) ?? []
+    if (imgs.length < 2)
+      return run
+    return `<div class="md-gallery" data-md-gallery><div class="md-gallery__track">${imgs.join('')}</div><span class="md-gallery__count" aria-hidden="true"></span></div>\n`
+  })
+}
+
+/**
  * @description 安全的html，会自动去掉script和iframe之类的标签
  */
 const safeHTML = computed(() => {
@@ -181,10 +197,14 @@ const safeHTML = computed(() => {
   })
 
   let rendered = md.render(processedContent, { openLinksInNewTab })
-  if (variant === 'chat')
+  if (variant === 'chat') {
     rendered = stripLeadingEmptyBlocks(rendered)
-  else
+  }
+  else {
     rendered = injectMentionsInRenderedHTML(rendered, effectiveMentionMap.value)
+    if (groupImages)
+      rendered = groupImageParagraphs(rendered)
+  }
   const finalHTML = DOMPurify.sanitize(rendered, {
     ADD_TAGS: [
       'math',
@@ -336,11 +356,36 @@ async function hydrateVideoCards() {
   }
 }
 
+/** 图集轨道：横滑切图时计数胶囊跟随（snap 格宽即 track 视口宽） */
+function hydrateGalleries() {
+  const root = content.value
+  if (!root)
+    return
+  const galleries = Array.from(root.querySelectorAll<HTMLElement>('[data-md-gallery]:not([data-hydrated])'))
+  for (const gallery of galleries) {
+    gallery.dataset.hydrated = '1'
+    const track = gallery.querySelector<HTMLElement>('.md-gallery__track')
+    const count = gallery.querySelector<HTMLElement>('.md-gallery__count')
+    if (!track || !count)
+      continue
+    const total = track.querySelectorAll('img').length
+    if (total < 2)
+      continue
+    const update = () => {
+      const idx = Math.min(total, Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + 1)
+      count.textContent = `${idx} / ${total}`
+    }
+    track.addEventListener('scroll', update, { passive: true })
+    update()
+  }
+}
+
 watch(safeHTML, () => {
   nextTick(() => {
     Prism.highlightAllUnder(content.value!)
     hydrateMusicCards()
     hydrateVideoCards()
+    hydrateGalleries()
   })
 }, { immediate: true })
 </script>
@@ -389,6 +434,50 @@ watch(safeHTML, () => {
 .markdown-body--chat :deep(p:empty) {
   display: none;
   margin: 0;
+}
+
+/* 图集轨道（groupImages 聚合产物）：一屏一张横滑 + 右上计数胶囊。
+   出血量由宿主注入（--md-gallery-bleed），缺省 0 不出血；
+   用回退值而非本地定义，否则会盖掉宿主的继承值 */
+.markdown-body :deep(.md-gallery) {
+  position: relative;
+  margin: 4px calc(-1 * var(--md-gallery-bleed, 0px)) 12px;
+}
+
+.markdown-body :deep(.md-gallery__track) {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 方形裁切统一节奏（点开灯箱看全图）；盖掉 markdown 基础样式的白底 */
+  img {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    scroll-snap-align: start;
+    background: var(--color-skeleton);
+  }
+}
+
+.markdown-body :deep(.md-gallery__count) {
+  position: absolute;
+  top: 10px;
+  right: calc(10px + var(--md-gallery-bleed, 0px));
+  z-index: 3;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
 }
 
 .markdown-body :deep(.post-music) {

@@ -7,7 +7,7 @@ import type { LotteryDetail } from '@/api/lottery/lottery'
 import type { Comment } from '@/types/comment'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
-import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchAssistPost } from '@/api/assist'
 import { getCommentsByPostID } from '@/api/browse/getComment'
@@ -20,7 +20,7 @@ import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import BasicInfo from '@/components/BasicInfo.vue'
 import DetailCard from '@/components/card/DetailCard.vue'
 import CommentSortSwitch from '@/components/CommentSortSwitch.vue'
-import { showImg } from '@/components/ImageShower'
+import { isLightboxClosing, showImg } from '@/components/ImageShower'
 import LotteryDetailBox from '@/components/LotteryDetailBox.vue'
 import MarkdownContainer from '@/components/MarkdownContainer.vue'
 import { showMsg } from '@/components/MessageBox'
@@ -135,11 +135,26 @@ function doCloseNavigation() {
     if (!navigated && route.name === 'Postdetail')
       router.replace({ path: '/' })
   }, 500)
+  navigateBack()
+}
+
+/**
+ * 有上级走 back，无上级回首页。灯箱 X 关闭的 history.back() 尚未落地时
+ * （popstate 异步派发），history.state 仍是灯箱 pushState(null) 的那条记录，
+ * 同步读会误判「无上级」走 replace 丢来源页——见灯箱关闭标记则等一拍重读；
+ * 60ms 对宏任务级的 popstate 已足够，标记 200ms 自清保证不会空转
+ */
+function navigateBack() {
   const state = window.history.state as { back?: string } | null
-  if (state?.back)
+  if (state?.back) {
     router.back()
-  else
-    router.replace({ path: '/' })
+    return
+  }
+  if (isLightboxClosing()) {
+    window.setTimeout(navigateBack, 60)
+    return
+  }
+  router.replace({ path: '/' })
 }
 
 function closeOverlay() {
@@ -211,6 +226,20 @@ function onOverlayKeydown(e: KeyboardEvent) {
 const overlayCompose = ref(false)
 const overlayComment = ref('')
 const overlaySubmitting = ref(false)
+
+/**
+ * 收起楼层内联回复编辑器的广播信号：底部编辑器与楼层内联编辑器互斥
+ * （两处输入框同时在屏视觉混乱），CommentCard 注入后 watch 此信号自行收起
+ */
+const dismissInlineReplies = ref(0)
+provide('dismissInlineReplies', dismissInlineReplies)
+
+function toggleOverlayCompose() {
+  // 展开底部编辑器前先广播收起楼层内联编辑器；收起方向无需广播
+  if (!overlayCompose.value)
+    dismissInlineReplies.value++
+  overlayCompose.value = !overlayCompose.value
+}
 
 const post = ref<Post>()
 const comments = ref<Comment[]>([])
@@ -372,6 +401,8 @@ function onMobileFocusIn(e: FocusEvent) {
     inlineBlurTimer = undefined
   }
   inlineComposeFocused.value = true
+  // 反向互斥：楼层内联编辑器聚焦时收掉底部编辑器，否则 blur 后底部条恢复会与内联框并排
+  overlayCompose.value = false
 }
 
 function onMobileFocusOut(e: FocusEvent) {
@@ -787,7 +818,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 class="post-detail-overlay__comment-pill"
-                @click="overlayCompose = !overlayCompose"
+                @click="toggleOverlayCompose"
               >
                 <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
                 写评论…
@@ -825,7 +856,7 @@ onBeforeUnmount(() => {
             aria-label="返回"
             @click="closeOverlay"
           >
-            <Icon icon="tabler:chevron-left" width="22" height="22" aria-hidden="true" />
+            <Icon icon="tabler:chevron-left" width="24" height="24" aria-hidden="true" />
           </button>
           <div class="pd-m-topbar__author">
             <UserAvatar
@@ -864,6 +895,7 @@ onBeforeUnmount(() => {
           </div>
           <MarkdownContainer
             :markdown-content="post.Content || 'loading'"
+            group-images
             open-links-in-new-tab
             :extra-mention-users="extraMentionUsers"
           />
@@ -944,7 +976,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="pd-m-actionbar__pill"
-              @click="overlayCompose = !overlayCompose"
+              @click="toggleOverlayCompose"
             >
               <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
               说点什么…
@@ -1414,19 +1446,20 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--color-hr);
 }
 
-/* 圆形返回钮：有历史则 back，否则回首页（复用 closeOverlay 兜底） */
+/* 圆形返回钮：有历史则 back，否则回首页（复用 closeOverlay 兜底）。
+   统一全站沉浸头返回钮规格 = 40px 透明圆钮（基准 = 搜索页），原为 32px 灰底实心 */
 .pd-m-topbar__back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   margin: 0;
   padding: 0;
   border-radius: var(--radius-full);
-  background: var(--color-tag-bg);
+  background: transparent;
   color: var(--color-text);
   transition: background 0.15s ease;
 
@@ -1509,6 +1542,8 @@ onBeforeUnmount(() => {
   max-width: none;
   margin: 0;
   padding: calc(var(--layout-header-h, 44px) + 10px + env(safe-area-inset-top, 0px)) 16px calc(var(--pd-bottom-h, 88px) + 12px + env(safe-area-inset-bottom, 0px));
+  /* 正文图集通栏出血（与分区线 -16px 同规格），图贴住屏幕两缘 */
+  --md-gallery-bleed: 16px;
 }
 
 /* 大屏手机/小平板（移动分支渲染的宽度区间）：正文限宽居中，避免一行拉满难读 */
@@ -1519,16 +1554,16 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 标题：22px/800 重字重 */
+/* 标题：正文级粗体（对齐主流社区移动端规格，22px 大标题在窄屏压迫感过强） */
 .pd-m-titlewrap {
   margin: 2px 0 10px;
 }
 
 .pd-m-title {
   margin: 0;
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.4;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
@@ -1665,6 +1700,14 @@ onBeforeUnmount(() => {
   :deep(.basic-info__icon) {
     width: 18px;
     height: 18px;
+    /* BasicInfo 默认把统计图标涂主色蓝，底栏整排蓝图标主色密度过高；
+       中性化与信息流卡片脚部一致（!important 压其 scoped 平级规则，先例见 comment-ui.scss） */
+    color: var(--color-text-secondary) !important;
+  }
+
+  /* 点赞命中仍走点缀红（上条中性化会连 liked 一起压，这里捞回） */
+  :deep(.basic-info__stat--liked .basic-info__icon) {
+    color: var(--color-like) !important;
   }
 
   :deep(.basic-info__stat) {
