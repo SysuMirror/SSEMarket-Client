@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useSlots, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { levelClassHandler, levelNameHandler } from '@/utils/level'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
+import { levelClassHandler, levelNameHandler, levelShortHandler, levelToneHandler } from '@/utils/level'
 import UserIdentityIcon from './UserIdentityIcon.vue'
 
 const props = withDefaults(
@@ -107,8 +107,12 @@ function onProfileKeydown(event: KeyboardEvent) {
         <span
           v-if="props.userScore"
           class="user-level w-fit whitespace-nowrap text-3"
-          :class="levelClassHandler(props.userScore)"
-        >{{ levelNameHandler(props.userScore) }}
+          :class="props.size === 'compact'
+            ? `lv-tone-${levelToneHandler(props.userScore)}`
+            : levelClassHandler(props.userScore)"
+        >{{ props.size === 'compact'
+          ? levelShortHandler(props.userScore)
+          : levelNameHandler(props.userScore) }}
         </span>
         <span class="user-name w-fit whitespace-nowrap text-5">{{ props.userName
         }}</span>
@@ -152,16 +156,14 @@ function onProfileKeydown(event: KeyboardEvent) {
     }
 
     .user-level {
-      font-size: 0.6875rem;
-      line-height: 1.2;
-      overflow: hidden;
-
-      /* 评论区紧凑布局：Lv7/Lv8 倒影会与下方内容重叠 */
-      &.level-7::before,
-      &.level-8::before {
-        display: none;
-        content: none;
-      }
+      /* 评论区降噪：短标签药丸（lv-tone-* 与信息流徽章同款），
+         替换称号彩虹字与 Lv6 以上倒影，楼层层级信息不再抢戏 */
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+      font-size: 0.625rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 2px;
     }
   }
 }
