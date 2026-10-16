@@ -174,32 +174,25 @@
   }
 }
 
-/* 商品卡：向信息流卡片看齐（封面圆角 12 + 标题两行 + 红色加粗价格 + 卖家行）
-   轻卡片：无边框、静置近无影，hover 才浮起 */
+/* 商品卡：与信息流裸卡同构（图裸露圆角、文字直接排在图下、无容器底）
+   静置无底无影，hover 仅图片微放大 */
 .shop-product-card {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 8px;
   border-radius: var(--radius-lg);
-  background: var(--shop-card);
   text-decoration: none;
   color: inherit;
-  box-shadow: var(--color-card-shadow);
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+
+  &:active {
+    opacity: 0.82;
+  }
 }
 
-/* 悬停浮起仅在支持 hover 的指针设备生效 */
+/* 悬停微放大仅在支持 hover 的指针设备生效（裸卡不浮起） */
 @media (hover: hover) {
-  .shop-product-card:hover:not(.shop-product-card--sold) {
-    transform: translateY(-2px);
-    box-shadow: var(--color-card-hover-shadow);
-  }
-
   .shop-product-card:hover:not(.shop-product-card--sold) .shop-product-card__cover img {
     transform: scale(1.03);
   }
@@ -259,7 +252,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px 4px 2px;
+  /* 裸卡形态：标题紧贴封面下缘，与信息流卡同构 */
+  padding: 6px 2px 0;
 }
 
 .shop-product-card__name {
@@ -333,8 +327,6 @@
 
 /* 已售出：整体压暗，不参与浮起 */
 .shop-product-card--sold {
-  background: var(--shop-card);
-  border-color: var(--shop-border);
   opacity: 0.72;
 }
 

@@ -455,17 +455,17 @@ watch(() => route.path, () => {
 }
 
 /* 商品卡网格：响应式自动填充（240 起），窄屏兜底 min(240px, 100%) 防溢出；
-   移动端保持双列 */
+   间距对齐信息流节奏（移动端列 8 行 10），移动端保持双列 */
 .shop-page__list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 @media screen and (max-width: 560px) {
   .shop-page__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 10px 8px;
   }
 }
 
