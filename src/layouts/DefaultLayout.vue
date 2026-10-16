@@ -398,7 +398,9 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   }
 }
 
-/* 发帖 / 小秋：主区域不滚动，子页面内部滚动 */
+/* 发帖 / 小秋：主区域不滚动，子页面内部滚动。
+   小秋移动端沉浸时（app-main--immersive 同挂）主区顶到屏幕顶，
+   由页内顶栏自带上边距 + 安全区接管 */
 .root.root--layout-fill > .app-main.app-main--layout-fill {
   flex: 1 1 0;
   min-height: 0;
@@ -408,10 +410,23 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   max-height: calc(100dvh - var(--layout-header-h));
 }
 
+.root.root--layout-fill > .app-main.app-main--layout-fill.app-main--immersive {
+  margin-top: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
 @media screen and (max-width: 768px) {
   .root.root--layout-fill > .app-main.app-main--layout-fill {
     height: calc(100dvh - var(--layout-header-h));
     max-height: calc(100dvh - var(--layout-header-h));
+  }
+
+  /* 沉浸变体不受高度压缩影响（写在媒体查询内压过上方移动端规则） */
+  .root.root--layout-fill > .app-main.app-main--layout-fill.app-main--immersive {
+    margin-top: 0;
+    height: 100dvh;
+    max-height: 100dvh;
   }
 }
 

@@ -32,6 +32,15 @@ const isPC = inject<Ref<boolean>>('isPC', ref(false))
 /** PC 会话侧栏开合：默认关闭（对齐主流 AI 对话页），左上角开关切换 */
 const sidebarDesktop = ref(false)
 
+/** 沉浸头部返回钮：有上级历史则返回（通常是发起跳转的页面），直链进入回首页 */
+function backFromXiaoQiu() {
+  const state = window.history.state as { back?: string } | null
+  if (state?.back)
+    router.back()
+  else
+    router.replace({ path: '/' })
+}
+
 function toggleDesktopSidebar() {
   if (isPC.value)
     sidebarDesktop.value = !sidebarDesktop.value
@@ -632,6 +641,16 @@ function onDraftUpdate(updated: TimelinePostDraft) {
       <div class="chat-column">
         <header class="top-bar">
           <div class="brand">
+            <!-- 移动端沉浸接管全局顶栏后，返回上级的出口（直链进入回首页） -->
+            <button
+              v-if="!isPC"
+              type="button"
+              class="icon-back"
+              aria-label="返回"
+              @click="backFromXiaoQiu"
+            >
+              <Icon icon="tabler:chevron-left" width="24" height="24" aria-hidden="true" />
+            </button>
             <button
               type="button"
               class="icon-menu"
@@ -981,6 +1000,26 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 .icon-menu:hover {
   background: var(--color-hover);
   color: var(--color-text);
+}
+
+/* 移动端沉浸返回钮：全站沉浸头统一规格（40px 透明圆钮 + 24px 图标） */
+.icon-back {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  margin: 0 0 0 -8px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+
+  &:active {
+    background: var(--color-hover);
+  }
 }
 
 .top-actions {
@@ -1439,6 +1478,15 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 
   .ghost-btn {
     padding: 8px 11px;
+  }
+
+  /* 沉浸接管全局顶栏：本头贴住屏幕顶部，补安全区上留白 */
+  .top-bar {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+
+  .icon-back {
+    display: inline-flex;
   }
 
   /* 触屏无键盘，「Enter 发送 / Shift+Enter 换行」快捷键提示行整体隐藏 */

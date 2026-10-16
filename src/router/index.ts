@@ -192,7 +192,9 @@ const router = createRouter({
         {
           path: 'smart-xiaoqiu',
           name: 'SmartXiaoQiu',
-          meta: { layoutFill: true },
+          // 移动端沉浸：页面自带顶栏（头像、状态、动作），全局顶栏再叠一条
+          // 属双层导航；PC 端不受影响（isImmersive 仅移动端成立）
+          meta: { layoutFill: true, immersive: true },
           component: () => import('@/views/SmartXiaoQiuView.vue'),
         },
         {
