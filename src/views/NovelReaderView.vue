@@ -13,6 +13,8 @@ import {
 } from '@/api/novel'
 import { showMsg } from '@/components/MessageBox'
 import NovelCommentCard from '@/components/novel/NovelCommentCard.vue'
+import PageSkeleton from '@/components/PageSkeleton.vue'
+import PresenceBadge from '@/components/PresenceBadge.vue'
 import { useUserStore } from '@/store/userStore'
 import { novelBookPath } from '@/utils/novelRoute'
 import { formatNovelTime, formatWordCount, novelParagraphExcerpt, novelParagraphImage } from '@/utils/novelText'
@@ -745,6 +747,9 @@ onUnmounted(() => {
         <span class="novel-reader__dot">·</span>
         <span>{{ detail.chapter.commentNum }}条段评</span>
       </p>
+      <div class="novel-reader__presence">
+        <PresenceBadge scene="novel" :target-id="detail.novelID" label="正在读本书" compact />
+      </div>
 
       <p
         v-for="p in paragraphs"
@@ -759,8 +764,7 @@ onUnmounted(() => {
           class="novel-reader__para-img"
           :src="p.imageURL"
           :alt="`第 ${p.index + 1} 段配图`"
-          loading="lazy"
-          decoding="async"
+          loading="lazy" decoding="async"
           @click.stop="openLightbox(p.imageURL)"
         >
         <span v-else class="novel-reader__para-text">{{ p.text }}</span>
@@ -891,7 +895,7 @@ onUnmounted(() => {
 
       <Transition name="novel-lightbox">
         <div v-if="lightboxURL" class="novel-reader__lightbox" @click="lightboxURL = ''">
-          <img class="novel-reader__lightbox-img" :src="lightboxURL" alt="正文配图">
+          <img class="novel-reader__lightbox-img" :src="lightboxURL" alt="正文配图" decoding="async">
           <span class="novel-reader__lightbox-tip">点击任意处关闭 · Esc</span>
         </div>
       </Transition>
@@ -1006,7 +1010,10 @@ onUnmounted(() => {
   </div>
 
   <div v-else class="novel-reader__loading">
-    {{ loading ? '加载中…' : '章节不存在' }}
+    <PageSkeleton v-if="loading" variant="reader" :count="16" />
+    <template v-else>
+      章节不存在
+    </template>
   </div>
 </template>
 
@@ -1119,6 +1126,17 @@ onUnmounted(() => {
 .novel-reader__dot {
   margin: 0 4px;
   opacity: 0.6;
+}
+
+.novel-reader__presence {
+  /* 阅读器有褐/夜间主题，把徽标的 chat-* 变量映射到当前主题的 color-* 变量 */
+  --chat-bg-highlight: var(--color-bg);
+  --chat-border: var(--color-border);
+  --chat-text: var(--color-text);
+  --chat-text-secondary: var(--color-text-secondary);
+  --chat-text-tips: var(--color-text-muted);
+
+  margin: -8px 0 18px;
 }
 
 /* 正文只负责选中：拖选 / 长按出「复制 · 发段评」菜单，段落本身不再是按钮。 */
