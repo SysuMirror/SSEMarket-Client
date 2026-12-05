@@ -18,8 +18,8 @@ async function updatePassword(email: string, password1: string, password2: strin
       },
       body: {
         email,
-        password: setPassword(password1, '16bit secret key'),
-        password2: setPassword(password2, '16bit secret key'),
+        password: setPassword(password1),
+        password2: setPassword(password2),
         valiCode,
       },
     }, false)
