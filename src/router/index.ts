@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
-import { isAdminPath } from '@/utils/adminAccess'
+import { isAdminPath, isBootstrapAdminEmail } from '@/utils/adminAccess'
 import { installRouteScrollMemory } from '@/utils/routeScroll'
 import { setTitle } from '@/utils/title'
 
@@ -405,6 +405,19 @@ router.beforeEach(async (to, from, next) => {
     // 管理台只校验管理台 JWT：不读取用户 token，不刷新用户 token，也不跳转用户登录页。
     const { useAdminAuthStore } = await import('@/store/adminAuthStore')
     const adminStore = useAdminAuthStore()
+    if (!adminStore.token.value) {
+      const { isLogin, userInfo } = useUserStore()
+      if (isLogin.value && isBootstrapAdminEmail(userInfo.email)) {
+        try {
+          const { exchangeAdminSession } = await import('@/api/admin')
+          const session = await exchangeAdminSession()
+          adminStore.setSession(session.token, session.admin)
+        }
+        catch {
+          // 换取失败时仍走独立管理台登录页，避免阻塞普通用户。
+        }
+      }
+    }
     if (!adminStore.token.value) {
       next({ path: '/admin/login', query: { redirect: to.fullPath } })
       return

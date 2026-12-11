@@ -1,4 +1,5 @@
 import { useUserStore } from '@/store/userStore'
+import { getApiBaseURL } from '@/utils/apiBase'
 import { requestFunc } from '../req'
 
 /**
@@ -15,7 +16,7 @@ import { requestFunc } from '../req'
  * GET  /skins/share/:token       分享链接预览（公开）
  */
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 export interface UserSkin {
   skinID: number

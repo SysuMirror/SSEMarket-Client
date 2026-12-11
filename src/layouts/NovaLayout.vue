@@ -96,11 +96,8 @@ onMounted(() => {
     <aside class="nova-sidebar">
       <div class="nova-sidebar__head">
         <RouterLink to="/" class="nova-brand" @click="navOpen = false">
-          <span class="nova-brand__mark">S</span>
-          <span>
-            <span class="nova-brand__name">软工集市</span>
-            <span class="nova-brand__sub">Nova Experience</span>
-          </span>
+          <span class="nova-brand__mark"><Icon icon="tabler:box" width="22" height="22" /></span>
+          <span class="nova-brand__name">软工集市</span>
         </RouterLink>
         <button
           class="nova-collapse-btn"
@@ -159,16 +156,9 @@ onMounted(() => {
       </nav>
 
       <div class="nova-sidebar__footer">
-        <div class="nova-version-card">
-          <div class="nova-version-card__top">
-            <span>Nova 抢先体验</span>
-            <Icon icon="tabler:sparkles" width="16" height="16" />
-          </div>
-          <p>旧版功能完整保留，可随时切回。新版会逐步承接更多页面。</p>
-          <button type="button" style="border:0;background:transparent;color:var(--nova-accent);font-size:11px;font-weight:700;cursor:pointer" @click="previewOld">
-            返回旧版 →
-          </button>
-        </div>
+        <button type="button" style="border:0;background:transparent;color:var(--nova-muted);font-size:11px;cursor:pointer" @click="previewOld">
+          返回旧版 →
+        </button>
       </div>
     </aside>
 

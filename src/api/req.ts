@@ -1,9 +1,10 @@
+import { ssoTry, waitSsoProbeSettled } from '@/api/sso/sso'
 import { showMsg } from '@/components/MessageBox'
 import router from '@/router'
 import { useUserStore } from '@/store/userStore'
-import { ssoTry, waitSsoProbeSettled } from '@/api/sso/sso'
+import { getApiBaseURL } from '@/utils/apiBase'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 let refreshPromise: Promise<void> | null = null
 

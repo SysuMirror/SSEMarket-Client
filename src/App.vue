@@ -24,6 +24,7 @@ import { getInfo, getSelfAllInfo } from './api/info/getInfo'
 import { ssoTry } from './api/sso/sso'
 import router from './router'
 import { useUserStore } from './store/userStore'
+import '@/assets/xiaoqiu.css'
 
 const { setUserInfo, userInfo, token, refreshToken, setToken, setRefreshToken } = useUserStore()
 const { refreshThemeState } = useSkin()

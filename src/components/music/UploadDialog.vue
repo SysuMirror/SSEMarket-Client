@@ -6,6 +6,7 @@ import { publishMusic } from '@/api/music/controlMusic'
 import { readAudioDuration, uploadMusic } from '@/api/music/uploadMusic'
 import defaultCover from '@/assets/music-default-cover.svg'
 import { showMsg } from '@/components/MessageBox'
+import { getApiBaseURL } from '@/utils/apiBase'
 
 const emit = defineEmits<{
   published: [music: MusicSummary]
@@ -40,7 +41,7 @@ const realCoverSrc = computed(() => {
   if (coverPreviewURL.value)
     return coverPreviewURL.value
   if (music.value?.hasCover)
-    return `${import.meta.env.VITE_API_BASE_URL}/music/cover/${music.value.musicID}`
+    return `${getApiBaseURL()}/music/cover/${music.value.musicID}`
   return defaultCover
 })
 

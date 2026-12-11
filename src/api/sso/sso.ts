@@ -1,7 +1,8 @@
 import { setPassword } from '@/api/LoginAndRegister/utils'
 import { requestFunc } from '@/api/req'
+import { getApiBaseURL } from '@/utils/apiBase'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 export interface SsoExchangeResult {
   type: 'login' | 'bind_needed' | 'bound'
@@ -48,12 +49,12 @@ export function ssoLoginURL(): string {
   return `${apiUrl}/sso/login`
 }
 
-export type SsoTryResult =
-  | { state: 'ok', token: string, refresh_token: string }
+export type SsoTryResult
+  = | { state: 'ok', token: string, refresh_token: string }
   /** 401：无共享会话 / 会话已失效（如其他平台已登出） —— 本地会话应作废。 */
-  | { state: 'unauthorized' }
+    | { state: 'unauthorized' }
   /** 503 / 超时 / 网络错误：unisso 不可达 —— 不能把故障当登出，保留本地会话。 */
-  | { state: 'unavailable' }
+    | { state: 'unavailable' }
 
 type SsoProbeListener = (result: SsoTryResult) => void
 
@@ -149,16 +150,19 @@ export function waitSsoProbeSettled(timeoutMs = 10000): Promise<SsoTryResult | n
     return Promise.resolve(probeSettledResult)
   return new Promise((resolve) => {
     let done = false
+    let off: () => void = () => {}
+    let timer: ReturnType<typeof setTimeout> | undefined
     const finish = (result: SsoTryResult | null) => {
       if (done)
         return
       done = true
       off()
-      clearTimeout(timer)
+      if (timer)
+        clearTimeout(timer)
       resolve(result)
     }
-    const off = onSsoProbeSettled(result => finish(result))
-    const timer = setTimeout(() => finish(null), timeoutMs)
+    off = onSsoProbeSettled(result => finish(result))
+    timer = setTimeout(() => finish(null), timeoutMs)
   })
 }
 

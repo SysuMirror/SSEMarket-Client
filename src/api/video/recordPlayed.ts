@@ -1,5 +1,7 @@
+import { getApiBaseURL } from '@/utils/apiBase'
+
 async function recordVideoPlayed(id: number): Promise<void> {
-  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/auth/videos/${id}/played`, {
+  const response = await fetch(`${getApiBaseURL()}/auth/videos/${id}/played`, {
     method: 'POST',
   })
   if (!response.ok)

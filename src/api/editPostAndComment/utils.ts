@@ -1,7 +1,8 @@
 import { Upload } from 'tus-js-client'
 import { useUserStore } from '@/store/userStore'
+import { getApiBaseURL } from '@/utils/apiBase'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 // 与图床 resumable 配置对齐：单文件上限 150MB、分片 2MB
 const MAX_ATTACHMENT_BYTES = 150 * 1024 * 1024
@@ -176,7 +177,7 @@ async function uploadFile(file: File): Promise<FileInfo> {
     throw new Error('Authentication token is missing.')
   }
   if (!(file instanceof File)) {
-    throw new Error('Invalid file object')
+    throw new TypeError('Invalid file object')
   }
   // 前置校验：与图床侧规则对齐，空文件/超限文件直接拦截，不发起上传会话
   if (file.size === 0) {
