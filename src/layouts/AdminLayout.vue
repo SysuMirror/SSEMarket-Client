@@ -2,16 +2,16 @@
 import { Icon } from '@iconify/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { adminLogout } from '@/api/admin'
 import { confirmDialog } from '@/components/ConfirmDialog'
 import { showMsg } from '@/components/MessageBox'
 import { useAdminAuthStore } from '@/store/adminAuthStore'
+import { useUserStore } from '@/store/userStore'
 import '@/assets/admin.css'
 
 const route = useRoute()
 const router = useRouter()
 const { admin, clearSession } = useAdminAuthStore()
-const baseUrl = import.meta.env.BASE_URL
+const { userInfo } = useUserStore()
 const brandLogoUrl = `${import.meta.env.BASE_URL}android-chrome-512x512.png`
 const mobileOpen = ref(false)
 const loggingOut = ref(false)
@@ -32,7 +32,8 @@ const navigation = [
 const currentTitle = computed(() => {
   return navigation.find(item => item.path === route.path)?.title || '管理控制台'
 })
-const adminName = computed(() => admin.value?.name || admin.value?.email || '管理员')
+const adminName = computed(() => userInfo.name || admin.value?.name || admin.value?.email || '管理员')
+const adminEmail = computed(() => userInfo.email || admin.value?.email || '')
 const initial = computed(() => adminName.value.trim().slice(0, 1).toUpperCase() || 'A')
 
 watch(() => route.path, () => {
@@ -40,21 +41,13 @@ watch(() => route.path, () => {
 })
 
 async function logout() {
-  if (!await confirmDialog({ title: '退出管理台', message: '退出会同时结束当前 UniSSO 共享会话，确定继续吗？', confirmText: '退出登录', danger: true }))
+  if (!await confirmDialog({ title: '退出管理台', message: '只退出管理台，站点登录状态会保留。', confirmText: '退出管理台' }))
     return
   loggingOut.value = true
-  try {
-    await adminLogout()
-  }
-  catch {
-    // 本地退出不依赖管理台接口成功。
-  }
-  finally {
-    clearSession()
-    loggingOut.value = false
-    showMsg('已退出管理台', 'success')
-    await router.replace('/admin/login')
-  }
+  clearSession()
+  loggingOut.value = false
+  showMsg('已退出管理台', 'success')
+  await router.replace('/')
 }
 </script>
 
@@ -91,10 +84,13 @@ async function logout() {
       </nav>
       <div class="admin-sidebar__footer">
         <div class="admin-identity">
-          <span class="admin-identity__avatar">{{ initial }}</span>
+          <span class="admin-identity__avatar">
+            <img v-if="userInfo.avatarURL" :src="userInfo.avatarURL" :alt="adminName">
+            <span v-else>{{ initial }}</span>
+          </span>
           <span class="admin-identity__text">
             <strong>{{ adminName }}</strong>
-            <span>{{ admin?.email || '已认证管理员' }}</span>
+            <span>{{ adminEmail || '已认证管理员' }}</span>
           </span>
         </div>
         <button
@@ -123,11 +119,11 @@ async function logout() {
           {{ currentTitle }}
         </div>
         <div class="admin-topbar__actions">
-          <span class="admin-table__muted admin-topbar__email">{{ admin?.email }}</span>
-          <a class="admin-btn admin-btn--ghost admin-btn--sm" :href="baseUrl">
+          <span class="admin-table__muted admin-topbar__email">{{ adminEmail }}</span>
+          <RouterLink class="admin-btn admin-btn--ghost admin-btn--sm" to="/">
             <Icon icon="tabler:external-link" width="15" height="15" aria-hidden="true" />
             返回站点
-          </a>
+          </RouterLink>
         </div>
       </header>
       <div class="admin-content">

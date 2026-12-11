@@ -92,6 +92,14 @@ function onCoverError(post: Post) {
   failedCovers.value = new Set([...failedCovers.value, post.PostID])
 }
 
+function coverColor(post: Post) {
+  let hash = 0
+  for (const char of String(post.PostID))
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  const hue = hash % 360
+  return `linear-gradient(135deg, hsl(${hue} 38% 90%), hsl(${(hue + 28) % 360} 32% 84%))`
+}
+
 function compact(value: number) {
   if (value >= 10_000)
     return `${(value / 10_000).toFixed(1)}w`
@@ -158,7 +166,7 @@ onBeforeUnmount(() => observer?.disconnect())
     <div v-if="error" class="redbook-state">
       {{ error }}
     </div>
-    <div v-else-if="loading && !loaded" ref="gridEl" class="redbook-grid" aria-busy="true">
+    <div v-else-if="!loaded && !error" ref="gridEl" class="redbook-grid" aria-busy="true">
       <div v-for="n in 6" :key="n" class="redbook-card redbook-card--skeleton">
         <span class="redbook-skeleton redbook-skeleton--cover" />
         <span class="redbook-skeleton" />
@@ -176,7 +184,7 @@ onBeforeUnmount(() => observer?.disconnect())
         :style="{ '--reveal-delay': `${Math.min(index, 8) * 40}ms` }"
         @click="openPost(post)"
       >
-        <div class="redbook-card__cover">
+        <div class="redbook-card__cover" :style="coverOf(post) && !failedCovers.has(post.PostID) ? undefined : { background: coverColor(post) }">
           <img v-if="coverOf(post) && !failedCovers.has(post.PostID)" :src="coverOf(post)" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
           <span v-else class="redbook-card__cover-text">{{ post.Title.slice(0, 18) }}</span>
           <span v-if="post.IsPinned" class="redbook-card__pin"><Icon icon="tabler:pin-filled" width="11" height="11" />置顶</span>
@@ -264,12 +272,17 @@ onBeforeUnmount(() => observer?.disconnect())
   display: inline-block;
   width: 100%;
   overflow: hidden;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
   break-inside: avoid;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: 14px;
   background: var(--color-card);
   cursor: pointer;
+  transition:
+    opacity 460ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 460ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background 160ms ease,
+    border-color 160ms ease;
   opacity: 0;
   transform: translateY(14px);
   transition:
@@ -292,19 +305,14 @@ onBeforeUnmount(() => observer?.disconnect())
   aspect-ratio: 4 / 3;
 }
 
-.redbook-card:nth-child(4n + 2) {
-  translate: 0 24px;
-}
-.redbook-card:nth-child(4n + 3) {
-  translate: 0 8px;
-}
-.redbook-card:nth-child(4n + 4) {
-  translate: 0 36px;
-}
-
 .redbook-card.is-visible {
   opacity: 1;
   transform: none;
+}
+
+.redbook-card:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--color-card) 88%, var(--accent) 12%);
 }
 
 .redbook-card__cover {
@@ -504,16 +512,6 @@ onBeforeUnmount(() => observer?.disconnect())
   .redbook-card {
     margin-bottom: 9px;
     border-radius: 12px;
-  }
-
-  .redbook-card:nth-child(4n + 2) {
-    translate: 0 8px;
-  }
-  .redbook-card:nth-child(4n + 3) {
-    translate: none;
-  }
-  .redbook-card:nth-child(4n + 4) {
-    translate: 0 12px;
   }
 
   .redbook-card__body {

@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
 import PostAudioButton from '@/components/PostAudioButton.vue'
+import PostImageStrip from '@/components/PostImageStrip.vue'
 import { useUserStore } from '@/store/userStore'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
@@ -19,7 +20,6 @@ const total = ref(0)
 const loading = ref(false)
 const loaded = ref(false)
 const error = ref('')
-const failedImages = ref<Set<string>>(new Set())
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const todayText = computed(() => new Intl.DateTimeFormat('zh-CN', {
@@ -116,27 +116,6 @@ function excerpt(post: Post) {
     .trim()
 }
 
-function imagesOf(post: Post) {
-  const urls: string[] = []
-  for (const raw of (post.Photos || '').split(/[,，]/)) {
-    const url = raw.trim()
-    if (/^https?:\/\//.test(url))
-      urls.push(url)
-  }
-  const content = post.Content || ''
-  for (const pattern of [/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/g, /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi]) {
-    for (let match = pattern.exec(content); match; match = pattern.exec(content)) {
-      if (!urls.includes(match[1]))
-        urls.push(match[1])
-    }
-  }
-  return urls.slice(0, 3)
-}
-
-function onImageError(url: string) {
-  failedImages.value = new Set([...failedImages.value, url])
-}
-
 function compactNumber(value: number) {
   if (value >= 10_000)
     return `${(value / 10_000).toFixed(1)}w`
@@ -229,7 +208,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
             重新加载
           </button>
         </div>
-        <div v-else-if="loading && !loaded" class="nova-post-list">
+        <div v-else-if="!loaded && !error" class="nova-post-list">
           <div v-for="n in 4" :key="n" class="nova-skeleton-card">
             <span class="nova-skeleton-line" />
             <span class="nova-skeleton-line" />
@@ -266,17 +245,7 @@ onBeforeUnmount(() => revealObserver?.disconnect())
             <p class="nova-post-card__excerpt">
               {{ excerpt(post) || '点击查看这条讨论。' }}
             </p>
-            <div v-if="imagesOf(post).length" class="nova-post-card__images">
-              <span
-                v-for="url in imagesOf(post)"
-                :key="url"
-                class="nova-post-card__image"
-                :class="{ 'nova-post-card__image--failed': failedImages.has(url) }"
-              >
-                <img v-if="!failedImages.has(url)" :src="url" :alt="post.Title" loading="lazy" @error="onImageError(url)">
-                <Icon v-else icon="tabler:photo-off" width="22" height="22" />
-              </span>
-            </div>
+            <PostImageStrip :post="post" />
             <div v-if="post.HotComment" class="nova-post-card__comment">
               <span class="nova-post-card__comment-name">{{ post.HotComment.userName }}</span>
               <span class="nova-post-card__comment-text">{{ post.HotComment.content }}</span>
@@ -332,29 +301,6 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 .nova-post-card__audio {
   display: inline-flex;
   margin-left: auto;
-}
-
-.nova-post-card__images {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin: 12px 0;
-}
-
-.nova-post-card__image {
-  display: grid;
-  aspect-ratio: 1;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--nova-surface-2);
-  color: var(--nova-muted);
-}
-
-.nova-post-card__image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .nova-post-card__comment {

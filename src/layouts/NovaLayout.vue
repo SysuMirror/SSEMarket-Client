@@ -164,6 +164,12 @@ onMounted(() => {
     </aside>
 
     <div class="nova-main">
+      <div class="nova-side-decoration nova-side-decoration--left" aria-hidden="true">
+        <span>SSE MARKET</span>
+      </div>
+      <div class="nova-side-decoration nova-side-decoration--right" aria-hidden="true">
+        <span>SSE MARKET</span>
+      </div>
       <header class="nova-topbar">
         <button class="nova-icon-btn nova-menu-btn" aria-label="打开导航" @click="navOpen = true">
           <Icon icon="tabler:menu-2" width="20" height="20" />

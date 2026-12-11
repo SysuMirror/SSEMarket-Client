@@ -57,9 +57,9 @@ function sendPartition(p: string) {
 <style scoped lang="scss">
 .picker {
   width: 100%;
-  max-width: 720px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 6px 10px 12px;
+  padding: 8px 0 24px;
   box-sizing: border-box;
   color: var(--chat-text, var(--color-text));
 }
@@ -75,17 +75,17 @@ function sendPartition(p: string) {
 .picker__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 16px;
   width: 100%;
 }
 
-@media screen and (min-width: 520px) {
+@media screen and (min-width: 640px) {
   .picker__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media screen and (min-width: 840px) {
+@media screen and (min-width: 980px) {
   .picker__grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -106,6 +106,7 @@ function sendPartition(p: string) {
 
   &:hover {
     border-color: var(--chat-border-strong, #cbd5e1);
+    background: color-mix(in srgb, var(--chat-bg-highlight, #fff) 90%, var(--chat-accent, #2c3d56) 10%);
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
   }
 }
@@ -115,8 +116,8 @@ function sendPartition(p: string) {
   align-items: center;
   justify-content: center;
   width: 100%;
-  aspect-ratio: 5 / 3;
-  max-height: 88px;
+  min-height: 120px;
+  aspect-ratio: 16 / 10;
   background: var(--chat-bg-main, #f1f5f9);
 }
 
@@ -187,7 +188,7 @@ function sendPartition(p: string) {
 }
 
 .picker-card__body {
-  padding: 8px 10px 10px;
+  padding: 14px 15px 16px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -195,8 +196,8 @@ function sendPartition(p: string) {
 }
 
 .picker-card__name {
-  margin: 0 0 4px;
-  font-size: 0.875rem;
+  margin: 0 0 6px;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.3;
   color: var(--chat-text, var(--color-text));

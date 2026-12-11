@@ -18,6 +18,7 @@ const checking = ref(true)
 const error = ref('')
 const redirectTo = computed(() => safeAdminRedirect(route.query.redirect))
 const baseUrl = import.meta.env.BASE_URL
+const brandLogoUrl = `${import.meta.env.BASE_URL}android-chrome-512x512.png`
 
 async function finishLogin(result: { token: string, admin: Parameters<typeof setSession>[1] }) {
   setSession(result.token, result.admin)
@@ -87,7 +88,7 @@ onMounted(silentLogin)
       <aside class="admin-auth-aside">
         <div>
           <div class="admin-auth-brand">
-            <span class="admin-brand-mark">S</span>
+            <span class="admin-brand-mark"><img :src="brandLogoUrl" alt="软工集市"></span>
             <span>SSE Market · Admin</span>
           </div>
           <h1>让社区运营更清晰、更可控。</h1>

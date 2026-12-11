@@ -505,16 +505,17 @@ onMounted(() => {
 
 .music-tabs {
   display: flex;
-  gap: 5px;
+  gap: 20px;
   width: fit-content;
   max-width: 100%;
   margin: 20px 0 22px;
-  padding: 5px;
+  padding: 0;
   overflow-x: auto;
-  border: 1px solid var(--music-line);
-  border-radius: 15px;
-  background: var(--music-surface);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.025);
+  border: 0;
+  border-bottom: 1px solid var(--music-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   scrollbar-width: none;
 }
 
@@ -525,9 +526,10 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 9px 16px;
+  padding: 9px 2px;
   border: 0;
-  border-radius: 11px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--music-muted);
   font-size: 13px;
@@ -550,9 +552,10 @@ onMounted(() => {
 }
 
 .music-tabs__item--active {
-  background: var(--music-accent);
-  color: var(--music-accent-ink) !important;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--music-accent) 20%, transparent);
+  border-bottom-color: var(--music-accent);
+  background: transparent;
+  color: var(--music-ink) !important;
+  box-shadow: none;
 }
 
 .music-tabs__lock {
