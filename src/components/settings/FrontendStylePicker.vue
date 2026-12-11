@@ -100,11 +100,13 @@ const { style, setStyle } = useFrontendStyleStore()
   width: 54px;
   height: 42px;
   flex: 0 0 54px;
+  align-content: start;
+  grid-auto-rows: 4px;
   gap: 3px;
   padding: 5px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: 7px;
-  background: var(--color-card);
+  background: var(--color-bg);
 }
 
 .frontend-style-option__preview--minimal {
@@ -113,16 +115,39 @@ const { style, setStyle } = useFrontendStyleStore()
 
 .frontend-style-option__preview--redbook {
   grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: 14px;
 }
 
 .frontend-style-option__preview i {
   display: block;
   border-radius: 2px;
-  background: var(--color-border);
+  background: var(--color-border-strong);
 }
 
 .frontend-style-option__preview--minimal i:nth-child(1) {
   width: 70%;
+  background: var(--accent);
+}
+
+.frontend-style-option__preview--minimal i:nth-child(2) {
+  width: 92%;
+}
+
+.frontend-style-option__preview--minimal i:nth-child(3) {
+  width: 54%;
+}
+
+.frontend-style-option__preview--redbook i:nth-child(1) {
+  background: #dbeafe;
+}
+.frontend-style-option__preview--redbook i:nth-child(2) {
+  background: #fce7f3;
+}
+.frontend-style-option__preview--redbook i:nth-child(3) {
+  background: #fef3c7;
+}
+.frontend-style-option__preview--redbook i:nth-child(4) {
+  background: #dcfce7;
 }
 
 .frontend-style-option__copy {
