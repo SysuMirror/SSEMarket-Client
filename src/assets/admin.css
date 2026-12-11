@@ -68,16 +68,18 @@
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
-  border-radius: 10px;
-  color: var(--color-button);
-  background: var(--accent);
-  font-size: 15px;
-  font-weight: 800;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.admin-brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .admin-auth-aside .admin-brand-mark {
-  color: var(--accent);
-  background: var(--color-button);
+  background: transparent;
 }
 
 .admin-auth-aside h1 {

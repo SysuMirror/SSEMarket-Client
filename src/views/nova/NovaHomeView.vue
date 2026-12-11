@@ -19,6 +19,7 @@ const total = ref(0)
 const loading = ref(false)
 const loaded = ref(false)
 const error = ref('')
+const failedImages = ref<Set<string>>(new Set())
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const todayText = computed(() => new Intl.DateTimeFormat('zh-CN', {
@@ -115,6 +116,27 @@ function excerpt(post: Post) {
     .trim()
 }
 
+function imagesOf(post: Post) {
+  const urls: string[] = []
+  for (const raw of (post.Photos || '').split(/[,，]/)) {
+    const url = raw.trim()
+    if (/^https?:\/\//.test(url))
+      urls.push(url)
+  }
+  const content = post.Content || ''
+  for (const pattern of [/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/g, /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi]) {
+    for (let match = pattern.exec(content); match; match = pattern.exec(content)) {
+      if (!urls.includes(match[1]))
+        urls.push(match[1])
+    }
+  }
+  return urls.slice(0, 3)
+}
+
+function onImageError(url: string) {
+  failedImages.value = new Set([...failedImages.value, url])
+}
+
 function compactNumber(value: number) {
   if (value >= 10_000)
     return `${(value / 10_000).toFixed(1)}w`
@@ -141,12 +163,8 @@ function setupReveal() {
     return
   }
   revealObserver ??= new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting)
-        continue
-      entry.target.classList.add('is-visible')
-      revealObserver?.unobserve(entry.target)
-    }
+    for (const entry of entries)
+      entry.target.classList.toggle('is-visible', entry.isIntersecting)
   }, { threshold: 0.08, rootMargin: '0px 0px -36px' })
   cards.forEach(card => revealObserver!.observe(card))
 }
@@ -172,8 +190,13 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           <Icon icon="tabler:sparkles" width="14" height="14" />
           {{ todayText }}
         </span>
-        <h1>{{ greeting }}，{{ userInfo.name || '同学' }}。<br>今天，<em>集市</em>里发生了什么？</h1>
-        <p>课程经验、校园信息、技术分享与生活碎片，都在这里。新版保留了全部旧版能力，只把信息整理得更清楚一点。</p>
+        <p class="nova-hero__greeting">
+          {{ greeting }}，{{ userInfo.name || '同学' }}。
+        </p>
+        <h1>今天，<em>集市</em>里发生了什么？</h1>
+        <p class="nova-hero__desc">
+          课程经验、校园信息、技术分享与生活碎片，都在这里。新版保留了全部旧版能力，只把信息整理得更清楚一点。
+        </p>
       </div>
     </section>
 
@@ -243,6 +266,22 @@ onBeforeUnmount(() => revealObserver?.disconnect())
             <p class="nova-post-card__excerpt">
               {{ excerpt(post) || '点击查看这条讨论。' }}
             </p>
+            <div v-if="imagesOf(post).length" class="nova-post-card__images">
+              <span
+                v-for="url in imagesOf(post)"
+                :key="url"
+                class="nova-post-card__image"
+                :class="{ 'nova-post-card__image--failed': failedImages.has(url) }"
+              >
+                <img v-if="!failedImages.has(url)" :src="url" :alt="post.Title" loading="lazy" @error="onImageError(url)">
+                <Icon v-else icon="tabler:photo-off" width="22" height="22" />
+              </span>
+            </div>
+            <div v-if="post.HotComment" class="nova-post-card__comment">
+              <span class="nova-post-card__comment-name">{{ post.HotComment.userName }}</span>
+              <span class="nova-post-card__comment-text">{{ post.HotComment.content }}</span>
+              <span class="nova-post-card__comment-like"><Icon icon="tabler:heart" width="12" height="12" />{{ post.HotComment.likeNum }}</span>
+            </div>
             <div class="nova-post-card__bottom">
               <span v-if="post.Tag" class="nova-tag">
                 <Icon icon="tabler:tag" width="11" height="11" />
@@ -293,6 +332,64 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 .nova-post-card__audio {
   display: inline-flex;
   margin-left: auto;
+}
+
+.nova-post-card__images {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.nova-post-card__image {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--nova-surface-2);
+  color: var(--nova-muted);
+}
+
+.nova-post-card__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.nova-post-card__comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-left: 2px solid var(--nova-line-strong);
+  background: var(--nova-surface-2);
+  color: var(--nova-ink-soft);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.nova-post-card__comment-name {
+  flex: 0 0 auto;
+  color: var(--nova-muted);
+  font-weight: 700;
+}
+
+.nova-post-card__comment-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nova-post-card__comment-like {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  color: var(--nova-muted);
 }
 
 @media (max-width: 680px) {

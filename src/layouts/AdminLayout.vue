@@ -12,6 +12,7 @@ const route = useRoute()
 const router = useRouter()
 const { admin, clearSession } = useAdminAuthStore()
 const baseUrl = import.meta.env.BASE_URL
+const brandLogoUrl = `${import.meta.env.BASE_URL}android-chrome-512x512.png`
 const mobileOpen = ref(false)
 const loggingOut = ref(false)
 
@@ -68,7 +69,7 @@ async function logout() {
     />
     <aside class="admin-sidebar" :class="{ 'admin-sidebar--open': mobileOpen }">
       <router-link to="/admin" class="admin-brand">
-        <span class="admin-brand-mark">S</span>
+        <span class="admin-brand-mark"><img :src="brandLogoUrl" alt="软工集市"></span>
         <span>
           SSE Market
           <small>Admin Console</small>
