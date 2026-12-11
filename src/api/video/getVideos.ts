@@ -1,4 +1,5 @@
 import type { PublicVideo } from '@/types/video'
+import { getApiBaseURL } from '@/utils/apiBase'
 
 export interface VideoPage {
   list: PublicVideo[]
@@ -14,7 +15,7 @@ interface ApiResponse<T> {
 }
 
 async function requestVideo<T>(path: string): Promise<T> {
-  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${path}`)
+  const response = await fetch(`${getApiBaseURL()}${path}`)
   if (!response.ok)
     throw new Error('网络错误')
   const payload = (await response.json()) as ApiResponse<T>

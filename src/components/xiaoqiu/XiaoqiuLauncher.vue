@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import { computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useNovaAccess } from '@/utils/novaAccess'
+import { openXiaoqiuNewTab } from '@/utils/xiaoqiu'
 
 const route = useRoute()
-const router = useRouter()
 const { allowed, experiences, features } = useNovaAccess()
 const avatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
 
@@ -18,7 +18,7 @@ const hidden = computed(() =>
 )
 
 function open() {
-  router.push('/smart-xiaoqiu')
+  openXiaoqiuNewTab()
 }
 
 onMounted(() => {

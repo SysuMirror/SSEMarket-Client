@@ -1,3 +1,4 @@
+import { getApiBaseURL } from '@/utils/apiBase'
 import { requestFunc } from '../req'
 
 /**
@@ -11,7 +12,7 @@ import { requestFunc } from '../req'
  * 图片全部是图床返回的绝对 http(s) 地址，前端原样使用。
  */
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 export interface Badge {
   badgeID: number

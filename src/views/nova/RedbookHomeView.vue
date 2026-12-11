@@ -1,0 +1,491 @@
+<script setup lang="ts">
+import type { Post } from '@/types/post'
+import { Icon } from '@iconify/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { getPosts } from '@/api/browse/getPost'
+import PostAudioButton from '@/components/PostAudioButton.vue'
+import { useUserStore } from '@/store/userStore'
+
+type FeedTab = 'latest' | 'hot' | 'featured'
+
+const router = useRouter()
+const { userInfo } = useUserStore()
+const activeTab = ref<FeedTab>('latest')
+const posts = ref<Post[]>([])
+const pinned = ref<Post[]>([])
+const total = ref(0)
+const loading = ref(false)
+const loaded = ref(false)
+const error = ref('')
+const gridEl = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
+
+const allPosts = computed(() => [...pinned.value, ...posts.value])
+const tabs: { key: FeedTab, label: string }[] = [
+  { key: 'latest', label: '推荐' },
+  { key: 'hot', label: '热门' },
+  { key: 'featured', label: '精华' },
+]
+
+async function loadFeed(reset = true) {
+  if (loading.value)
+    return
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await getPosts({
+      limit: 20,
+      offset: reset ? 0 : posts.value.length,
+      partition: activeTab.value === 'featured' ? '精华帖' : '主页',
+      searchsort: 'home',
+      searchinfo: '',
+      userTelephone: userInfo.phone,
+      tag: '',
+      orderBy: activeTab.value === 'hot' ? 'like_desc' : 'time_desc',
+    })
+    if (reset) {
+      pinned.value = activeTab.value === 'featured' ? [] : result.pinned
+      posts.value = result.posts
+    }
+    else {
+      posts.value.push(...result.posts)
+    }
+    total.value = result.total
+    loaded.value = true
+  }
+  catch {
+    error.value = '内容加载失败，请稍后重试。'
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function selectTab(tab: FeedTab) {
+  if (activeTab.value === tab)
+    return
+  activeTab.value = tab
+  void loadFeed(true)
+}
+
+function coverOf(post: Post) {
+  return (post.Photos || '').split(/[,，]/).find(item => /^https?:\/\//.test(item.trim()))?.trim() || ''
+}
+
+function excerpt(post: Post) {
+  return (post.Content || '').replace(/<[^>]+>/g, ' ').replace(/[#>*_`~-]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function compact(value: number) {
+  if (value >= 10_000)
+    return `${(value / 10_000).toFixed(1)}w`
+  if (value >= 1_000)
+    return `${(value / 1_000).toFixed(1)}k`
+  return String(value || 0)
+}
+
+function openPost(post: Post) {
+  router.push(`/postdetail/${post.PostID}`)
+}
+
+function setupReveal() {
+  if (!gridEl.value)
+    return
+  const cards = Array.from(gridEl.value.querySelectorAll<HTMLElement>('.redbook-card:not(.is-visible)'))
+  if (!cards.length)
+    return
+  if (typeof IntersectionObserver === 'undefined') {
+    cards.forEach(card => card.classList.add('is-visible'))
+    return
+  }
+  observer ??= new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting)
+        continue
+      entry.target.classList.add('is-visible')
+      observer?.unobserve(entry.target)
+    }
+  }, { threshold: 0.06, rootMargin: '0px 0px -30px' })
+  cards.forEach(card => observer!.observe(card))
+}
+
+watch(allPosts, async () => {
+  await nextTick()
+  setupReveal()
+}, { deep: true })
+
+onMounted(async () => {
+  await loadFeed(true)
+  setupReveal()
+})
+
+onBeforeUnmount(() => observer?.disconnect())
+</script>
+
+<template>
+  <div class="redbook-home">
+    <header class="redbook-header">
+      <div>
+        <span class="redbook-header__eyebrow">发现集市</span>
+        <h1>今天看点有意思的</h1>
+      </div>
+      <div class="redbook-tabs" role="tablist" aria-label="内容排序">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          :class="{ 'redbook-tabs__item--active': activeTab === tab.key }"
+          :aria-selected="activeTab === tab.key"
+          @click="selectTab(tab.key)"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
+    </header>
+
+    <div v-if="error" class="redbook-state">
+      {{ error }}
+    </div>
+    <div v-else-if="loading && !loaded" ref="gridEl" class="redbook-grid" aria-busy="true">
+      <div v-for="n in 6" :key="n" class="redbook-card redbook-card--skeleton">
+        <span class="redbook-skeleton redbook-skeleton--cover" />
+        <span class="redbook-skeleton" />
+        <span class="redbook-skeleton redbook-skeleton--short" />
+      </div>
+    </div>
+    <div v-else-if="!allPosts.length" class="redbook-state">
+      还没有内容，去发布第一条吧。
+    </div>
+    <div v-else ref="gridEl" class="redbook-grid">
+      <article
+        v-for="(post, index) in allPosts"
+        :key="post.PostID"
+        class="redbook-card"
+        :style="{ '--reveal-delay': `${Math.min(index, 8) * 40}ms` }"
+        @click="openPost(post)"
+      >
+        <div class="redbook-card__cover">
+          <img v-if="coverOf(post)" :src="coverOf(post)" :alt="post.Title" loading="lazy">
+          <span v-else class="redbook-card__cover-text">{{ post.Title.slice(0, 18) }}</span>
+          <span v-if="post.IsPinned" class="redbook-card__pin"><Icon icon="tabler:pin-filled" width="11" height="11" />置顶</span>
+        </div>
+        <div class="redbook-card__body">
+          <h2>{{ post.Title }}</h2>
+          <p>{{ excerpt(post) || '点击查看这条讨论。' }}</p>
+          <div class="redbook-card__meta">
+            <span class="redbook-card__author">
+              <i>{{ post.UserName?.slice(0, 1) || '同' }}</i>
+              {{ post.UserName }}
+            </span>
+            <span class="redbook-card__like"><Icon icon="tabler:heart" width="13" height="13" />{{ compact(post.Like) }}</span>
+          </div>
+          <div class="redbook-card__audio" @click.stop>
+            <PostAudioButton :post-id="post.PostID" compact />
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <button v-if="loaded && posts.length < total" class="redbook-load-more" type="button" :disabled="loading" @click="loadFeed(false)">
+      {{ loading ? '加载中…' : '加载更多' }}
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.redbook-home {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.redbook-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.redbook-header__eyebrow {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.redbook-header h1 {
+  margin: 7px 0 0;
+  color: var(--color-text);
+  font-size: clamp(24px, 3vw, 34px);
+  letter-spacing: -0.04em;
+}
+
+.redbook-tabs {
+  display: flex;
+  gap: 16px;
+}
+
+.redbook-tabs button {
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.redbook-tabs button.redbook-tabs__item--active {
+  border-bottom-color: var(--accent);
+  color: var(--color-text);
+}
+
+.redbook-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.redbook-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-card);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 460ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 460ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.redbook-card.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.redbook-card__cover {
+  position: relative;
+  display: grid;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-button-bg-secondary);
+}
+
+.redbook-card__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.redbook-card__cover-text {
+  max-width: 86%;
+  color: var(--accent);
+  font-size: clamp(17px, 2vw, 24px);
+  font-weight: 850;
+  line-height: 1.35;
+  text-align: center;
+  letter-spacing: -0.03em;
+}
+
+.redbook-card__pin {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #334155;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.redbook-card__body {
+  position: relative;
+  padding: 12px;
+}
+
+.redbook-card h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 7px;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.redbook-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.redbook-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 34px;
+}
+
+.redbook-card__author {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.redbook-card__author i {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-button-bg-secondary);
+  color: var(--accent);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.redbook-card__like {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--color-text-muted);
+  font-size: 9px;
+}
+
+.redbook-card__audio {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+.redbook-card--skeleton {
+  display: flex;
+  min-height: 280px;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  opacity: 1;
+  transform: none;
+}
+
+.redbook-skeleton {
+  display: block;
+  height: 10px;
+  margin: 0 12px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-button-bg-secondary),
+    var(--color-border),
+    var(--color-button-bg-secondary)
+  );
+  background-size: 200% 100%;
+  animation: redbook-shimmer 1.4s infinite linear;
+}
+
+.redbook-skeleton--cover {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  border-radius: 0;
+}
+
+.redbook-skeleton--short {
+  width: 55%;
+}
+
+@keyframes redbook-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.redbook-state {
+  padding: 60px 20px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.redbook-load-more {
+  display: block;
+  margin: 26px auto 0;
+  padding: 9px 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+@media (max-width: 980px) {
+  .redbook-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .redbook-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .redbook-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .redbook-card {
+    border-radius: 12px;
+  }
+
+  .redbook-card__body {
+    padding: 9px;
+  }
+
+  .redbook-card h2 {
+    font-size: 13px;
+  }
+
+  .redbook-card__audio {
+    position: static;
+    margin-top: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .redbook-card {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+</style>

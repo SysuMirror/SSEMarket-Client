@@ -524,9 +524,7 @@ body.dark-mode .nova-shell {
 }
 
 .nova-hero h1 em {
-  background: linear-gradient(100deg, var(--nova-accent), #58e0f8);
-  background-clip: text;
-  color: transparent;
+  color: var(--nova-accent);
   font-style: normal;
 }
 
@@ -1210,21 +1208,21 @@ body.dark-mode .nova-shell {
 
 /* Join-style minimal pass: transparent surfaces, thin rules, no SaaS cards/shadows. */
 .nova-shell {
-  --nova-bg: #fafafa;
-  --nova-surface: #ffffff;
-  --nova-surface-2: #f5f5f5;
-  --nova-surface-3: #eeeeee;
-  --nova-ink: #171717;
-  --nova-ink-soft: #5f6368;
-  --nova-muted: #9aa0a6;
-  --nova-line: #e8e8e8;
-  --nova-line-strong: #d8d8d8;
-  --nova-accent: #3370ff;
-  --nova-accent-hover: #171717;
-  --nova-accent-ink: #171717;
-  --nova-accent-tint: transparent;
+  --nova-bg: var(--color-bg, #f5f6f7);
+  --nova-surface: var(--color-card, #ffffff);
+  --nova-surface-2: var(--color-button-bg-secondary, #f1f5f9);
+  --nova-surface-3: #e2e8f0;
+  --nova-ink: var(--color-text, #1e293b);
+  --nova-ink-soft: var(--color-text-secondary, #475569);
+  --nova-muted: var(--color-text-muted, #94a3b8);
+  --nova-line: var(--color-border, rgba(71, 85, 105, 0.12));
+  --nova-line-strong: var(--color-border-strong, rgba(71, 85, 105, 0.2));
+  --nova-accent: var(--accent, #2c3d56);
+  --nova-accent-hover: var(--accent-hover, #3d5170);
+  --nova-accent-ink: var(--color-button, #ffffff);
+  --nova-accent-tint: var(--accent-soft, rgba(44, 61, 86, 0.08));
   --nova-shadow: none;
-  --nova-shadow-lg: 0 12px 34px rgba(0, 0, 0, 0.08);
+  --nova-shadow-lg: 0 12px 34px rgba(15, 23, 42, 0.08);
   --nova-radius-sm: 8px;
   --nova-radius: 10px;
   --nova-radius-lg: 12px;
@@ -1232,19 +1230,19 @@ body.dark-mode .nova-shell {
 }
 
 body.dark-mode .nova-shell {
-  --nova-bg: #111111;
-  --nova-surface: #171717;
-  --nova-surface-2: #202020;
-  --nova-surface-3: #292929;
-  --nova-ink: #f2f2f2;
-  --nova-ink-soft: #bdbdbd;
-  --nova-muted: #777777;
-  --nova-line: #2c2c2c;
-  --nova-line-strong: #3a3a3a;
-  --nova-accent: #6f9bff;
-  --nova-accent-hover: #ffffff;
-  --nova-accent-ink: #171717;
-  --nova-accent-tint: transparent;
+  --nova-bg: var(--color-bg, #0f172a);
+  --nova-surface: var(--color-card, #1e293b);
+  --nova-surface-2: var(--color-button-bg-secondary, #1e293b);
+  --nova-surface-3: #334155;
+  --nova-ink: var(--color-text, #e2e8f0);
+  --nova-ink-soft: var(--color-text-secondary, #cbd5e1);
+  --nova-muted: var(--color-text-muted, #64748b);
+  --nova-line: var(--color-border, rgba(148, 163, 184, 0.16));
+  --nova-line-strong: var(--color-border-strong, rgba(148, 163, 184, 0.24));
+  --nova-accent: var(--accent, #94a3b8);
+  --nova-accent-hover: var(--accent-hover, #cbd5e1);
+  --nova-accent-ink: var(--color-button, #0f172a);
+  --nova-accent-tint: var(--accent-soft, rgba(148, 163, 184, 0.1));
 }
 
 .nova-sidebar {
@@ -1273,7 +1271,16 @@ body.dark-mode .nova-shell {
   border: 1px solid var(--nova-line-strong);
   background: transparent;
   box-shadow: none;
-  color: var(--nova-ink);
+  color: var(--nova-accent);
+}
+
+.nova-brand__name {
+  display: block;
+  font-size: 17px;
+  font-style: italic;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  transform: skewX(-6deg);
 }
 
 .nova-brand__mark::after {
@@ -1386,7 +1393,7 @@ body.dark-mode .nova-shell {
 
 .nova-hero {
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: 1fr;
   padding: 26px 0 30px;
   border: 0;
   border-radius: 0;
@@ -1417,9 +1424,10 @@ body.dark-mode .nova-shell {
 }
 
 .nova-home-grid {
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 48px;
-  margin-top: 0;
+  max-width: 880px;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0 auto;
 }
 
 .nova-section-head h2 {
@@ -1459,6 +1467,20 @@ body.dark-mode .nova-shell {
   border-color: var(--nova-line);
   background: transparent;
   box-shadow: none;
+  transform: none;
+}
+
+.nova-post-card {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 480ms var(--nova-ease),
+    transform 480ms var(--nova-ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.nova-post-card.is-visible {
+  opacity: 1;
   transform: none;
 }
 

@@ -1,6 +1,7 @@
 import type { FeatureFlagList } from '@/api/admin/types'
+import { getApiBaseURL } from '@/utils/apiBase'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 /** 公开功能开关：不携带用户或管理台令牌。 */
 export async function getPublicFeatures(): Promise<FeatureFlagList> {

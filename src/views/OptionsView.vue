@@ -1,23 +1,24 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import type { AllInfo } from '@/api/info/getInfo'
+import type { RecommendationMode, RecommendationSettings } from '@/api/recommendation'
 import { computed, inject, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSelfAllInfo, isEmailNotificationBlocked, normalizeAllInfo } from '@/api/info/getInfo'
 import { setCustomTitle, updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
 import { changeEmail } from '@/api/LoginAndRegister/changeEmail'
 import { updatePassword } from '@/api/LoginAndRegister/forgetPwd'
-import type { RecommendationMode, RecommendationSettings } from '@/api/recommendation'
-import { getRecommendationSettings, setRecommendationMode } from '@/api/recommendation'
 import { sendCode } from '@/api/LoginAndRegister/utils'
+import { getRecommendationSettings, setRecommendationMode } from '@/api/recommendation'
 import { ssoBindStart, ssoLogout, ssoStatus, ssoUnbind } from '@/api/sso/sso'
 import ApiTokenPanel from '@/components/ApiTokenPanel.vue'
 import { confirmDialog } from '@/components/ConfirmDialog'
 import { showMsg } from '@/components/MessageBox'
 import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsRow, SettingsToggle } from '@/components/settings'
+import FrontendStylePicker from '@/components/settings/FrontendStylePicker.vue'
 import SkinSettings from '@/components/skin/SkinSettings.vue'
-import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { usePWA } from '@/composables/usePWA'
+import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -566,6 +567,8 @@ onMounted(() => {
       @avatar-error="onAvatarError"
       @edit-profile="onEditProfile"
     />
+
+    <FrontendStylePicker />
 
     <SettingsGroup title="下载 App">
       <SettingsRow

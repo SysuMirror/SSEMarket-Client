@@ -29,5 +29,16 @@ app.use(router)
 
 app.mount('#app')
 
+// 小秋始终新标签页打开，避免打断当前阅读/编辑状态。
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement | null
+  const link = target?.closest?.('a[href*="smart-xiaoqiu"]') as HTMLAnchorElement | null
+  if (!link || link.target === '_blank' || event.defaultPrevented)
+    return
+  event.preventDefault()
+  event.stopPropagation()
+  window.open(link.href, '_blank', 'noopener,noreferrer')
+}, true)
+
 // 公开功能开关不阻塞首屏；失败时保持安全默认值（全部关闭）。
 void useFeatureFlagStore().refresh().catch(() => {})

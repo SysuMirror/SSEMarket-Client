@@ -41,10 +41,10 @@ function dismiss() {
     <span class="nova-invite__icon"><Icon icon="tabler:sparkles" width="17" height="17" /></span>
     <div class="nova-invite__text">
       <b>正在预览旧版</b>
-      <span>你的账号已获得 Nova 新版体验资格。</span>
+      <span>你的账号已获得新版体验资格。</span>
     </div>
     <button class="nova-invite__cta" type="button" style="border:0;cursor:pointer" @click="experiences.useNovaExperience()">
-      返回 Nova
+      返回新版
     </button>
     <button class="nova-invite__close" type="button" aria-label="关闭新版提示" @click="dismiss">
       <Icon icon="tabler:x" width="15" height="15" />

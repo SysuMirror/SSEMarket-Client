@@ -19,6 +19,7 @@ import type {
   MutedUserList,
 } from './types'
 import { setPassword } from '@/api/LoginAndRegister/utils'
+import { requestFunc } from '@/api/req'
 import { AdminApiError, adminRequest } from './client'
 
 export * from './client'
@@ -39,6 +40,20 @@ export function adminSsoTry() {
     method: 'POST',
     body: JSON.stringify({}),
   }, { auth: false, timeoutMs: 12000 })
+}
+
+export async function exchangeAdminSession(): Promise<AdminSession> {
+  const response = await requestFunc('/auth/admin/from-user', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: {},
+  }, true)
+  if (!response)
+    throw new AdminApiError('无法连接管理台', 0)
+  const payload = await response.json().catch(() => null) as { code?: number, data?: AdminSession, msg?: string } | null
+  if (!response.ok || payload?.code !== 200 || !payload.data)
+    throw new AdminApiError(payload?.msg || '当前账号无法进入管理台', response.status, payload?.code ?? null, payload)
+  return payload.data
 }
 
 export function adminLogout() {

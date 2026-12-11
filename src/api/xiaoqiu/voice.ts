@@ -1,7 +1,8 @@
 import { ensureAccessToken, requestFunc } from '@/api/req'
 import { useUserStore } from '@/store/userStore'
+import { getApiBaseURL } from '@/utils/apiBase'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 export interface VoiceOptionVoice {
   id: number

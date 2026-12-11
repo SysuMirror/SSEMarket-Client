@@ -1,3 +1,4 @@
+import { getApiBaseURL } from '@/utils/apiBase'
 import {
   clearPersistedAdminSession,
   notifyAdminUnauthorized,
@@ -48,7 +49,7 @@ export async function adminRequest<T>(
   init: RequestInit = {},
   options: AdminRequestOptions = {},
 ): Promise<T> {
-  const apiBase = import.meta.env?.VITE_API_BASE_URL || ''
+  const apiBase = getApiBaseURL()
   const query = options.query
   const queryString = query
     ? new URLSearchParams(

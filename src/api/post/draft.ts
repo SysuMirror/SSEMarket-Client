@@ -1,8 +1,9 @@
 import type { PostDraftPayload } from '@/composables/useOpsAgentStream'
 import { useUserStore } from '@/store/userStore'
+import { getApiBaseURL } from '@/utils/apiBase'
 import { requestFunc } from '../req'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 export interface DraftSubmitResult {
   ok: boolean

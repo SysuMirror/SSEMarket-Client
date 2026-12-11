@@ -173,7 +173,10 @@ export function useXiaoqiuChat() {
     }
     catch (cause) {
       console.error('[xiaoqiu] bootstrap failed', cause)
-      error.value = cause instanceof Error ? cause.message : '小秋暂时无法连接，请稍后重试。'
+      if (cause instanceof OpsAgentRequestError && cause.httpStatus === 404)
+        error.value = '小秋服务暂未连接，请检查部署路由或稍后重试。'
+      else
+        error.value = cause instanceof Error ? cause.message : '小秋暂时无法连接，请稍后重试。'
     }
   }
 

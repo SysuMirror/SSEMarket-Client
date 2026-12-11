@@ -1,6 +1,7 @@
 import type { ActiveCustomSkin } from '@/api/skin/userSkin'
-import { useUserStore } from '@/store/userStore'
 import { normalizeActiveCustomSkin } from '@/api/skin/userSkin'
+import { useUserStore } from '@/store/userStore'
+import { getApiBaseURL } from '@/utils/apiBase'
 import { requestFunc } from '../req'
 
 /**
@@ -15,7 +16,7 @@ import { requestFunc } from '../req'
  * - <skinID>：强制使用该皮肤（活动结束后也可手动保留）。
  */
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 export type ThemeMode = 'auto' | 'default' | (string & {})
 export type ThemeBackgroundSource = 'default' | 'custom'

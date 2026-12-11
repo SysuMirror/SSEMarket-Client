@@ -1,7 +1,8 @@
 import { useUserStore } from '@/store/userStore'
+import { getApiBaseURL } from '@/utils/apiBase'
 import { ensureAccessToken } from '../req'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 async function fetchPreviewResponse(resumeID: number): Promise<Response | null> {
   const ok = await ensureAccessToken()

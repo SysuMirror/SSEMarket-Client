@@ -5,10 +5,11 @@ import type {
   NovelListQuery,
 } from './types'
 import { useUserStore } from '@/store/userStore'
+import { getApiBaseURL } from '@/utils/apiBase'
 import { requestFunc } from '../req'
 import { novelPostJSON, novelPostRaw, num, str } from './request'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+const apiUrl = getApiBaseURL()
 
 export function normalizeNovelItem(raw: Record<string, unknown>): NovelItem {
   const latestAt = raw.latestChapterAt ?? raw.LatestChapterAt

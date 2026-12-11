@@ -4,10 +4,11 @@ import { computed, ref } from 'vue'
 import { reportMusicPlayed } from '@/api/music/controlMusic'
 import { getMusicList } from '@/api/music/getMusicList'
 import defaultCover from '@/assets/music-default-cover.svg'
-
 import { showMsg } from '@/components/MessageBox'
 
-const apiUrl = import.meta.env.VITE_API_BASE_URL
+import { getApiBaseURL } from '@/utils/apiBase'
+
+const apiUrl = getApiBaseURL()
 
 /** 文件/封面 URL 统一由前端拼接（后端只发 musicID 与 hasCover） */
 function musicFileURL(musicID: number): string {
