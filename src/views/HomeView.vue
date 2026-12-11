@@ -13,6 +13,7 @@ import {
   watch,
 } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import NovaInviteBanner from '@/components/nova/NovaInviteBanner.vue'
 import PostList from '@/components/PostList.vue'
 import PresenceBadge from '@/components/PresenceBadge.vue'
 import FestivalBanner from '@/components/skin/FestivalBanner.vue'
@@ -180,10 +181,13 @@ watch(() => route.query.refresh, async (newRefresh) => {
 
 <template>
   <div class="home-page">
+    <NovaInviteBanner />
     <FestivalBanner />
     <header class="home-page__toolbar" aria-label="主页与排序">
       <div class="home-page__title-row">
-        <h1 class="home-page__title">主页</h1>
+        <h1 class="home-page__title">
+          主页
+        </h1>
         <span
           v-if="feedMode === 'recommend' && !featuredOnly"
           class="home-page__rec-badge"

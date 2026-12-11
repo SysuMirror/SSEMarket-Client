@@ -1,9 +1,10 @@
 import { createApp } from 'vue'
 
 import App from './App.vue'
-import router from './router'
-import { clearStaleNewSSEServiceWorker } from './utils/clearStaleServiceWorker'
 import { initSkin } from './composables/useSkin'
+import router from './router'
+import { useFeatureFlagStore } from './store/featureFlagStore'
+import { clearStaleNewSSEServiceWorker } from './utils/clearStaleServiceWorker'
 import './assets/main.css'
 import './assets/xq-overlay.css'
 import './assets/mode.css'
@@ -27,3 +28,6 @@ const app = createApp(App)
 app.use(router)
 
 app.mount('#app')
+
+// 公开功能开关不阻塞首屏；失败时保持安全默认值（全部关闭）。
+void useFeatureFlagStore().refresh().catch(() => {})

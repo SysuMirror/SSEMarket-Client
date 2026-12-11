@@ -1,30 +1,51 @@
 <script setup lang="ts">
 import {
+  computed,
   onBeforeMount,
   onUnmounted,
   ref,
+  watch,
 } from 'vue'
-import { getInfo, getSelfAllInfo } from './api/info/getInfo'
-import { reportDailyVisit } from './api/coin/coin'
-import { ssoTry } from './api/sso/sso'
-import router from './router'
-import { useUserStore } from './store/userStore'
-
-import TitleCustomizeModal from '@/components/TitleCustomizeModal.vue'
 import NowPlayingOverlay from '@/components/music/NowPlayingOverlay.vue'
 import PlayerBar from '@/components/music/PlayerBar.vue'
 import PlaylistDrawer from '@/components/music/PlaylistDrawer.vue'
 import FestivalSplash from '@/components/skin/FestivalSplash.vue'
-import SkinShareAddDialog from '@/components/skin/SkinShareAddDialog.vue'
 import SkinBackground from '@/components/skin/SkinBackground.vue'
+
 import SkinDecorLayer from '@/components/skin/SkinDecorLayer.vue'
+import SkinShareAddDialog from '@/components/skin/SkinShareAddDialog.vue'
+import TitleCustomizeModal from '@/components/TitleCustomizeModal.vue'
+import XiaoqiuLauncher from '@/components/xiaoqiu/XiaoqiuLauncher.vue'
 import { useSkin } from '@/composables/useSkin'
+import { useExperienceStore } from '@/store/experienceStore'
+import { isAdminPath } from '@/utils/adminAccess'
+import { reportDailyVisit } from './api/coin/coin'
+import { getInfo, getSelfAllInfo } from './api/info/getInfo'
+import { ssoTry } from './api/sso/sso'
+import router from './router'
+import { useUserStore } from './store/userStore'
 
 const { setUserInfo, userInfo, token, refreshToken, setToken, setRefreshToken } = useUserStore()
 const { refreshThemeState } = useSkin()
+const experienceStore = useExperienceStore()
 
 const isUserReady = ref(false)
 const showTitleModal = ref(false)
+
+function initialAppPath() {
+  const base = import.meta.env.BASE_URL || '/'
+  const normalizedBase = base.endsWith('/') ? base.slice(0, -1) : base
+  const path = window.location.pathname
+  const inBase = normalizedBase && (path === normalizedBase || path.startsWith(`${normalizedBase}/`))
+  return (inBase ? path.slice(normalizedBase.length) : path) || '/'
+}
+
+const routePath = ref(initialAppPath())
+const isAdminRoute = computed(() => isAdminPath(routePath.value))
+const isXiaoqiuRoute = computed(() => routePath.value === '/smart-xiaoqiu')
+watch(() => router.currentRoute.value.path, (path) => {
+  routePath.value = path
+})
 
 // 满级且未自定义称号时,弹强制自定义弹窗
 async function checkCustomTitleModal() {
@@ -47,7 +68,8 @@ function onTitleSaved() {
  * @description 离开页面时，如果localStorage.rememberMe不存在，删除token
  */
 function handleBeforeUnload() {
-  localStorage.removeItem('token')
+  if (!isAdminRoute.value)
+    localStorage.removeItem('token')
 }
 
 /**
@@ -61,6 +83,12 @@ function reportVisitIfLoggedIn() {
 }
 
 onBeforeMount(async () => {
+  // 管理台使用独立 JWT 和布局，完全跳过用户 SSO、用户资料、皮肤与每日访问 bootstrap。
+  if (isAdminRoute.value) {
+    isUserReady.value = true
+    return
+  }
+
   window.addEventListener('beforeunload', handleBeforeUnload)
   // 旧版本曾把邮箱密码留在 localStorage 做自动登录；统一登录后该分支已删除，清理残留。
   localStorage.removeItem('email')
@@ -117,6 +145,8 @@ onBeforeMount(async () => {
       new Promise(resolve => setTimeout(resolve, 900)),
     ])
     isUserReady.value = true
+    if (token.value)
+      void experienceStore.refresh().catch(() => {})
     void checkCustomTitleModal()
   }
 })
@@ -127,14 +157,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <SkinBackground />
-  <SkinDecorLayer />
   <router-view v-if="isUserReady" />
-  <TitleCustomizeModal v-if="showTitleModal" @saved="onTitleSaved" />
-  <!-- 全局音乐播放器：跨路由续播，挂在 router-view 之外 -->
-  <PlayerBar />
-  <NowPlayingOverlay />
-  <PlaylistDrawer />
-  <FestivalSplash />
-  <SkinShareAddDialog />
+  <XiaoqiuLauncher v-if="!isAdminRoute" />
+  <template v-if="!isAdminRoute && !isXiaoqiuRoute">
+    <SkinBackground />
+    <SkinDecorLayer />
+    <TitleCustomizeModal v-if="showTitleModal" @saved="onTitleSaved" />
+    <!-- 全局音乐播放器：跨路由续播，挂在 router-view 之外 -->
+    <PlayerBar />
+    <NowPlayingOverlay />
+    <PlaylistDrawer />
+    <FestivalSplash />
+    <SkinShareAddDialog />
+  </template>
 </template>

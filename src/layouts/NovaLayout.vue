@@ -1,0 +1,216 @@
+<script setup lang="ts">
+import { Icon } from '@iconify/vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useExperienceStore } from '@/store/experienceStore'
+import { useFeatureFlagStore } from '@/store/featureFlagStore'
+import { useUserStore } from '@/store/userStore'
+import '@/assets/nova.css'
+
+const route = useRoute()
+const router = useRouter()
+const { userInfo, isLogin } = useUserStore()
+const features = useFeatureFlagStore()
+const experiences = useExperienceStore()
+
+const navOpen = ref(false)
+const searchText = ref('')
+
+const navItems = computed(() => {
+  const items = [
+    { label: '首页', icon: 'tabler:home', to: '/', exact: true },
+    { label: '分区', icon: 'tabler:layout-grid', to: '/partitions' },
+    { label: '排行榜', icon: 'tabler:chart-bar', to: '/ranking' },
+  ]
+  if (features.isEnabled('xiaoqiu.enabled')) {
+    items.push({ label: '小秋', icon: 'tabler:sparkles', to: '/smart-xiaoqiu' })
+  }
+  if (features.isEnabled('music.enabled')) {
+    items.push({ label: '音乐', icon: 'tabler:music', to: '/music' })
+  }
+  if (features.isEnabled('shop.enabled')) {
+    items.push({ label: '商城', icon: 'tabler:shopping-bag', to: '/shop' })
+  }
+  items.push(
+    { label: '简历', icon: 'tabler:file-text', to: '/resume' },
+    { label: '工作台', icon: 'tabler:apps', to: '/workbench' },
+  )
+  return items
+})
+
+const mobileItems = computed(() => {
+  const items = [
+    { label: '首页', icon: 'tabler:home', to: '/', exact: true },
+    { label: '分区', icon: 'tabler:layout-grid', to: '/partitions' },
+  ]
+  items.push(features.isEnabled('xiaoqiu.enabled')
+    ? { label: '小秋', icon: 'tabler:sparkles', to: '/smart-xiaoqiu' }
+    : { label: '工作台', icon: 'tabler:apps', to: '/workbench' })
+  items.push(
+    { label: '消息', icon: 'tabler:message', to: '/messages' },
+    { label: '我的', icon: 'tabler:user', to: '/options' },
+  )
+  return items
+})
+
+const isHome = computed(() => route.name === 'Home')
+const isBootstrapAdmin = computed(() => userInfo.email.trim().toLowerCase() === 'ssemarket@163.com')
+const avatarText = computed(() => userInfo.name.trim().slice(0, 1) || '同')
+
+function isActive(item: { to: string, exact?: boolean }) {
+  if (item.exact)
+    return route.path === item.to || route.path === `${item.to}/`
+  return route.path === item.to || route.path.startsWith(`${item.to}/`)
+}
+
+function submitSearch() {
+  const keyword = searchText.value.trim()
+  if (!keyword)
+    return
+  router.push({ path: '/search', query: { sinfo: keyword } })
+  navOpen.value = false
+}
+
+function go(path: string) {
+  router.push(path)
+  navOpen.value = false
+}
+
+function previewOld() {
+  experiences.useOldExperience()
+  navOpen.value = false
+  if (route.path !== '/')
+    router.push('/')
+}
+
+onMounted(() => {
+  void features.refresh()
+})
+</script>
+
+<template>
+  <div class="nova-shell" :class="{ 'nova-shell--nav-open': navOpen }">
+    <button class="nova-mobile-scrim" aria-label="关闭导航" @click="navOpen = false" />
+
+    <aside class="nova-sidebar">
+      <RouterLink to="/" class="nova-brand" @click="navOpen = false">
+        <span class="nova-brand__mark">S</span>
+        <span>
+          <span class="nova-brand__name">软工集市</span>
+          <span class="nova-brand__sub">Nova Experience</span>
+        </span>
+      </RouterLink>
+
+      <nav class="nova-nav" aria-label="新版主导航">
+        <span class="nova-nav__label">探索集市</span>
+        <RouterLink
+          v-for="item in navItems"
+          :key="item.to"
+          class="nova-nav__item"
+          :class="{ 'nova-nav__item--active': isActive(item) }"
+          :to="item.to"
+          @click="navOpen = false"
+        >
+          <span class="nova-nav__icon"><Icon :icon="item.icon" width="19" height="19" /></span>
+          <span>{{ item.label }}</span>
+          <span v-if="item.to === '/smart-xiaoqiu'" class="nova-nav__badge">AI</span>
+        </RouterLink>
+
+        <span class="nova-nav__label">个人</span>
+        <RouterLink
+          class="nova-nav__item"
+          :class="{ 'nova-nav__item--active': isActive({ to: '/messages' }) }"
+          to="/messages"
+          @click="navOpen = false"
+        >
+          <span class="nova-nav__icon"><Icon icon="tabler:message" width="19" height="19" /></span>
+          <span>消息中心</span>
+        </RouterLink>
+        <RouterLink
+          class="nova-nav__item"
+          :class="{ 'nova-nav__item--active': isActive({ to: '/options' }) }"
+          to="/options"
+          @click="navOpen = false"
+        >
+          <span class="nova-nav__icon"><Icon icon="tabler:settings" width="19" height="19" /></span>
+          <span>设置</span>
+        </RouterLink>
+        <RouterLink
+          v-if="isBootstrapAdmin"
+          class="nova-nav__item"
+          to="/admin"
+        >
+          <span class="nova-nav__icon"><Icon icon="tabler:shield" width="19" height="19" /></span>
+          <span>平台管理</span>
+        </RouterLink>
+      </nav>
+
+      <div class="nova-sidebar__footer">
+        <div class="nova-version-card">
+          <div class="nova-version-card__top">
+            <span>Nova 抢先体验</span>
+            <Icon icon="tabler:sparkles" width="16" height="16" />
+          </div>
+          <p>旧版功能完整保留，可随时切回。新版会逐步承接更多页面。</p>
+          <button type="button" style="border:0;background:transparent;color:var(--nova-accent);font-size:11px;font-weight:700;cursor:pointer" @click="previewOld">
+            返回旧版 →
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="nova-main">
+      <header class="nova-topbar">
+        <button class="nova-icon-btn nova-menu-btn" aria-label="打开导航" @click="navOpen = true">
+          <Icon icon="tabler:menu-2" width="20" height="20" />
+        </button>
+
+        <form class="nova-search" @submit.prevent="submitSearch">
+          <Icon icon="tabler:search" width="18" height="18" />
+          <input v-model="searchText" aria-label="搜索集市" placeholder="搜索帖子、课程、同学…">
+          <kbd>Enter</kbd>
+        </form>
+
+        <div class="nova-topbar__actions">
+          <RouterLink v-if="isBootstrapAdmin" class="nova-btn nova-btn--ghost" to="/admin">
+            <Icon icon="tabler:shield" width="16" height="16" />
+            <span>管理后台</span>
+          </RouterLink>
+          <RouterLink class="nova-btn nova-btn--primary" to="/post">
+            <Icon icon="tabler:plus" width="17" height="17" />
+            <span>发布帖子</span>
+          </RouterLink>
+          <RouterLink class="nova-user" to="/options" :aria-label="isLogin ? '个人设置' : '登录'">
+            <span class="nova-user__avatar">
+              <img v-if="userInfo.avatarURL" :src="userInfo.avatarURL" alt="">
+              <span v-else>{{ avatarText }}</span>
+            </span>
+            <span class="nova-user__meta">
+              <span class="nova-user__name">{{ isLogin ? userInfo.name : '未登录' }}</span>
+              <span class="nova-user__role">{{ isLogin ? '集市成员' : '点击登录' }}</span>
+            </span>
+          </RouterLink>
+        </div>
+      </header>
+
+      <main class="nova-content" :class="{ 'nova-content--embedded': !isHome }">
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" />
+        </RouterView>
+      </main>
+    </div>
+
+    <nav class="nova-mobile-nav" aria-label="新版移动导航">
+      <a
+        v-for="item in mobileItems"
+        :key="item.to"
+        :class="{ 'nova-mobile-nav__item--active': isActive(item) }"
+        :href="item.to"
+        @click.prevent="go(item.to)"
+      >
+        <Icon :icon="item.icon" width="20" height="20" />
+        <span>{{ item.label }}</span>
+      </a>
+    </nav>
+  </div>
+</template>

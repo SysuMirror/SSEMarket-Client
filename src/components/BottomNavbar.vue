@@ -2,6 +2,8 @@
 import { Icon } from '@iconify/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useUserStore } from '@/store/userStore'
+import { isBootstrapAdminEmail } from '@/utils/adminAccess'
 import { handleHomeNavClick } from '@/utils/scrollHome'
 
 const { noticeNum = 0, chatNum = 0 } = defineProps<{
@@ -10,6 +12,8 @@ const { noticeNum = 0, chatNum = 0 } = defineProps<{
 }>()
 
 const route = useRoute()
+const { userInfo, isLogin } = useUserStore()
+const canOpenAdmin = computed(() => isLogin.value && isBootstrapAdminEmail(userInfo.email))
 const path = computed(() => route.path)
 
 const isHome = computed(() => path.value === '/' || path.value === '/partition' || path.value.startsWith('/partition/'))
@@ -155,6 +159,9 @@ onUnmounted(() => {
             </RouterLink>
             <RouterLink class="bottom-nav__drop-link" role="menuitem" to="/feedback" @click="closeMyMenu">
               反馈
+            </RouterLink>
+            <RouterLink v-if="canOpenAdmin" class="bottom-nav__drop-link" role="menuitem" to="/admin/login" @click="closeMyMenu">
+              管理台
             </RouterLink>
           </div>
         </Transition>

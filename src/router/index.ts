@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
+import { isAdminPath } from '@/utils/adminAccess'
 import { installRouteScrollMemory } from '@/utils/routeScroll'
 import { setTitle } from '@/utils/title'
 
@@ -10,12 +11,12 @@ const router = createRouter({
     {
       path: '/',
       name: 'Default',
-      component: () => import('@/layouts/DefaultLayout.vue'),
+      component: () => import('@/layouts/ExperienceLayout.vue'),
       children: [
         {
           path: '',
           name: 'Home',
-          component: () => import('@/views/HomeView.vue'),
+          component: () => import('@/layouts/ExperienceHomeView.vue'),
         },
         {
           path: 'course',
@@ -218,12 +219,6 @@ const router = createRouter({
           props: true,
         },
         {
-          path: 'smart-xiaoqiu',
-          name: 'SmartXiaoQiu',
-          meta: { layoutFill: true },
-          component: () => import('@/views/SmartXiaoQiuView.vue'),
-        },
-        {
           path: 'shop',
           name: 'ShopLayout',
           component: () => import('@/layouts/ShopLayout.vue'),
@@ -257,6 +252,86 @@ const router = createRouter({
           component: () => import('@/views/WorkbenchView.vue'),
         },
 
+      ],
+    },
+    {
+      path: '/smart-xiaoqiu',
+      name: 'SmartXiaoQiu',
+      meta: { title: '小秋', immersive: true },
+      component: () => import('@/views/SmartXiaoQiuView.vue'),
+    },
+    {
+      path: '/admin/login',
+      name: 'AdminLogin',
+      meta: { title: '管理台登录', adminPublic: true },
+      component: () => import('@/views/admin/AdminLoginView.vue'),
+    },
+    {
+      path: '/admin',
+      name: 'Admin',
+      component: () => import('@/layouts/AdminLayout.vue'),
+      redirect: '/admin/overview',
+      children: [
+        {
+          path: 'overview',
+          name: 'AdminOverview',
+          meta: { title: '运营概览' },
+          component: () => import('@/views/admin/AdminOverviewView.vue'),
+        },
+        {
+          path: 'features',
+          name: 'AdminFeatures',
+          meta: { title: '功能开关' },
+          component: () => import('@/views/admin/AdminFeaturesView.vue'),
+        },
+        {
+          path: 'experiences',
+          name: 'AdminExperiences',
+          meta: { title: '新前端体验' },
+          component: () => import('@/views/admin/AdminExperiencesView.vue'),
+        },
+        {
+          path: 'users',
+          name: 'AdminUsers',
+          meta: { title: '用户管理' },
+          component: () => import('@/views/admin/AdminUsersView.vue'),
+        },
+        {
+          path: 'posts',
+          name: 'AdminPosts',
+          meta: { title: '帖子管理' },
+          component: () => import('@/views/admin/AdminPostsView.vue'),
+        },
+        {
+          path: 'moderation',
+          name: 'AdminModeration',
+          meta: { title: '举报与反馈' },
+          component: () => import('@/views/admin/AdminModerationView.vue'),
+        },
+        {
+          path: 'admins',
+          name: 'AdminAdmins',
+          meta: { title: '管理员' },
+          component: () => import('@/views/admin/AdminAdminsView.vue'),
+        },
+        {
+          path: 'keys',
+          name: 'AdminKeys',
+          meta: { title: '邀请码' },
+          component: () => import('@/views/admin/AdminKeysView.vue'),
+        },
+        {
+          path: 'voice',
+          name: 'AdminVoice',
+          meta: { title: 'Voice Studio' },
+          component: () => import('@/views/admin/AdminVoiceView.vue'),
+        },
+        {
+          path: 'audit-logs',
+          name: 'AdminAuditLogs',
+          meta: { title: '操作日志' },
+          component: () => import('@/views/admin/AdminAuditLogsView.vue'),
+        },
       ],
     },
     {
@@ -320,6 +395,43 @@ const { isLogin, refreshToken, setToken, setRefreshToken } = useUserStore()
 installRouteScrollMemory(router)
 
 router.beforeEach(async (to, from, next) => {
+  if (isAdminPath(to.path)) {
+    setTitle((to.meta.title as string | undefined) || (to.name as string | undefined) || '管理台')
+    if (to.path === '/admin/login') {
+      next()
+      return
+    }
+
+    // 管理台只校验管理台 JWT：不读取用户 token，不刷新用户 token，也不跳转用户登录页。
+    const { useAdminAuthStore } = await import('@/store/adminAuthStore')
+    const adminStore = useAdminAuthStore()
+    if (!adminStore.token.value) {
+      next({ path: '/admin/login', query: { redirect: to.fullPath } })
+      return
+    }
+    try {
+      const { getAdminInfo } = await import('@/api/admin')
+      const info = await getAdminInfo()
+      adminStore.setAdmin(info.admin)
+    }
+    catch (error) {
+      const status = error && typeof error === 'object' && 'status' in error
+        ? Number((error as { status?: unknown }).status)
+        : 0
+      const code = error && typeof error === 'object' && 'code' in error
+        ? Number((error as { code?: unknown }).code)
+        : 0
+      if (status === 401 || code === 401 || !adminStore.token.value) {
+        adminStore.clearSession()
+        next({ path: '/admin/login', query: { redirect: to.fullPath } })
+        return
+      }
+      // 网络抖动不清管理台会话，页面内会展示可重试的错误。
+    }
+    next()
+    return
+  }
+
   if (to.path.startsWith('/auth')) {
     next()
     setTitle(to.name as string)

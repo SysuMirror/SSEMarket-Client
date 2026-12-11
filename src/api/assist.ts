@@ -1,5 +1,5 @@
-import { assistBaseUrl } from '@/config/assist'
 import type { PendingAssist } from '@/store/postAssistStore'
+import { assistBaseUrl } from '@/config/assist'
 
 export interface AssistReference {
   postID: number
@@ -87,17 +87,31 @@ export async function fetchAssistMatch(pending: PendingAssist, signal?: AbortSig
 /**
  * 获取已保存的 AI 回答（帖子详情页置顶展示）。
  */
-export async function fetchAssistPost(postID: number): Promise<AssistPostData | null> {
+export async function fetchAssistPost(
+  postID: number,
+  options: { signal?: AbortSignal, throwOnError?: boolean } = {},
+): Promise<AssistPostData | null> {
   try {
-    const res = await fetch(`${assistBaseUrl()}/post/${postID}`, { method: 'GET' })
-    if (!res.ok)
+    const res = await fetch(`${assistBaseUrl()}/post/${postID}`, {
+      method: 'GET',
+      signal: options.signal,
+    })
+    if (!res.ok) {
+      if (options.throwOnError)
+        throw new Error(`AI 解读读取失败（${res.status}）`)
       return null
+    }
     const json = await res.json() as AssistPostResponse
-    if (!json.ok || !json.data)
+    if (!json.ok || !json.data) {
+      if (options.throwOnError)
+        throw new Error(json.error || 'AI 解读暂时不可用')
       return null
+    }
     return json.data
   }
-  catch {
+  catch (error) {
+    if (options.throwOnError)
+      throw error
     return null
   }
 }

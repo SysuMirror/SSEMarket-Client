@@ -1,8 +1,9 @@
 <script lang="ts" setup>
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import ModeButton from '@/components/ModeButton.vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
 import { useUserStore } from '@/store/userStore'
+import { isBootstrapAdminEmail } from '@/utils/adminAccess'
 
 defineProps<{
   unreadNoticeNum: number
@@ -10,7 +11,8 @@ defineProps<{
 }>()
 
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
-const { userInfo } = useUserStore()
+const { userInfo, isLogin } = useUserStore()
+const canOpenAdmin = computed(() => isLogin.value && isBootstrapAdminEmail(userInfo.email))
 const {
   onSearchInput,
   search,
@@ -190,6 +192,9 @@ const {
         >
           {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
         </div>
+      </router-link>
+      <router-link v-if="canOpenAdmin" to="/admin/login">
+        管理台
       </router-link>
       <router-link to="/options">
         {{ userInfo.name }}
