@@ -57,6 +57,7 @@ const mobileItems = computed(() => {
 const isHome = computed(() => route.name === 'Home')
 const isBootstrapAdmin = computed(() => userInfo.email.trim().toLowerCase() === 'ssemarket@163.com')
 const avatarText = computed(() => userInfo.name.trim().slice(0, 1) || '同')
+const brandLogoUrl = `${import.meta.env.BASE_URL}android-chrome-512x512.png`
 
 function isActive(item: { to: string, exact?: boolean }) {
   if (item.exact)
@@ -96,7 +97,7 @@ onMounted(() => {
     <aside class="nova-sidebar">
       <div class="nova-sidebar__head">
         <RouterLink to="/" class="nova-brand" @click="navOpen = false">
-          <span class="nova-brand__mark"><Icon icon="tabler:box" width="22" height="22" /></span>
+          <span class="nova-brand__mark"><img class="nova-brand__logo" :src="brandLogoUrl" alt="软工集市"></span>
           <span class="nova-brand__name">软工集市</span>
         </RouterLink>
         <button

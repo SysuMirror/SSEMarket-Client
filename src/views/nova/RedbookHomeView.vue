@@ -19,6 +19,7 @@ const loading = ref(false)
 const loaded = ref(false)
 const error = ref('')
 const gridEl = ref<HTMLElement | null>(null)
+const failedCovers = ref<Set<number>>(new Set())
 let observer: IntersectionObserver | null = null
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
@@ -70,11 +71,25 @@ function selectTab(tab: FeedTab) {
 }
 
 function coverOf(post: Post) {
-  return (post.Photos || '').split(/[,，]/).find(item => /^https?:\/\//.test(item.trim()))?.trim() || ''
+  const fromPhotos = (post.Photos || '').split(/[,，]/).find(item => /^https?:\/\//.test(item.trim()))?.trim()
+  if (fromPhotos)
+    return fromPhotos
+  const match = (post.Content || '').match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/)
+  return match?.[1] || ''
 }
 
 function excerpt(post: Post) {
-  return (post.Content || '').replace(/<[^>]+>/g, ' ').replace(/[#>*_`~-]/g, ' ').replace(/\s+/g, ' ').trim()
+  return (post.Content || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#>*_`~-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function onCoverError(post: Post) {
+  failedCovers.value = new Set([...failedCovers.value, post.PostID])
 }
 
 function compact(value: number) {
@@ -100,12 +115,8 @@ function setupReveal() {
     return
   }
   observer ??= new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting)
-        continue
-      entry.target.classList.add('is-visible')
-      observer?.unobserve(entry.target)
-    }
+    for (const entry of entries)
+      entry.target.classList.toggle('is-visible', entry.isIntersecting)
   }, { threshold: 0.06, rootMargin: '0px 0px -30px' })
   cards.forEach(card => observer!.observe(card))
 }
@@ -166,7 +177,7 @@ onBeforeUnmount(() => observer?.disconnect())
         @click="openPost(post)"
       >
         <div class="redbook-card__cover">
-          <img v-if="coverOf(post)" :src="coverOf(post)" :alt="post.Title" loading="lazy">
+          <img v-if="coverOf(post) && !failedCovers.has(post.PostID)" :src="coverOf(post)" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
           <span v-else class="redbook-card__cover-text">{{ post.Title.slice(0, 18) }}</span>
           <span v-if="post.IsPinned" class="redbook-card__pin"><Icon icon="tabler:pin-filled" width="11" height="11" />置顶</span>
         </div>
@@ -244,14 +255,17 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 .redbook-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  column-count: 4;
+  column-gap: 16px;
 }
 
 .redbook-card {
   position: relative;
+  display: inline-block;
+  width: 100%;
   overflow: hidden;
+  margin-bottom: 16px;
+  break-inside: avoid;
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-card);
@@ -262,6 +276,30 @@ onBeforeUnmount(() => observer?.disconnect())
     opacity 460ms cubic-bezier(0.2, 0.7, 0.2, 1),
     transform 460ms cubic-bezier(0.2, 0.7, 0.2, 1);
   transition-delay: var(--reveal-delay, 0ms);
+  vertical-align: top;
+}
+
+.redbook-card:nth-child(4n + 1) .redbook-card__cover {
+  aspect-ratio: 4 / 5;
+}
+.redbook-card:nth-child(4n + 2) .redbook-card__cover {
+  aspect-ratio: 1 / 1;
+}
+.redbook-card:nth-child(4n + 3) .redbook-card__cover {
+  aspect-ratio: 3 / 4;
+}
+.redbook-card:nth-child(4n + 4) .redbook-card__cover {
+  aspect-ratio: 4 / 3;
+}
+
+.redbook-card:nth-child(4n + 2) {
+  translate: 0 24px;
+}
+.redbook-card:nth-child(4n + 3) {
+  translate: 0 8px;
+}
+.redbook-card:nth-child(4n + 4) {
+  translate: 0 36px;
 }
 
 .redbook-card.is-visible {
@@ -447,7 +485,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 @media (max-width: 980px) {
   .redbook-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-count: 3;
   }
 }
 
@@ -459,12 +497,23 @@ onBeforeUnmount(() => observer?.disconnect())
   }
 
   .redbook-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
+    column-count: 2;
+    column-gap: 9px;
   }
 
   .redbook-card {
+    margin-bottom: 9px;
     border-radius: 12px;
+  }
+
+  .redbook-card:nth-child(4n + 2) {
+    translate: 0 8px;
+  }
+  .redbook-card:nth-child(4n + 3) {
+    translate: none;
+  }
+  .redbook-card:nth-child(4n + 4) {
+    translate: 0 12px;
   }
 
   .redbook-card__body {
