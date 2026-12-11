@@ -1,21 +1,18 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
-import { useExperienceStore } from '@/store/experienceStore'
-import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { useUserStore } from '@/store/userStore'
+import { useNovaAccess } from '@/utils/novaAccess'
 
-const { isLogin, userInfo } = useUserStore()
-const experiences = useExperienceStore()
-const features = useFeatureFlagStore()
+const { isLogin } = useUserStore()
+const { allowed, experiences, features } = useNovaAccess()
 const dismissed = ref(false)
 
 const visible = computed(() =>
   isLogin.value
   && experiences.forceOld.value
   && !dismissed.value
-  && features.isEnabled('nova.enabled')
-  && (experiences.hasExperience('nova') || userInfo.email.trim().toLowerCase() === 'ssemarket@163.com'),
+  && allowed.value,
 )
 
 onMounted(async () => {

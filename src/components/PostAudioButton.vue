@@ -39,9 +39,11 @@ const buttonLabel = computed(() => {
     return '正在合成语音…'
   if (playing.value)
     return '停止朗读'
+  if (!available.value)
+    return options.value?.configured ? '管理员尚未开放可用音色' : '管理员尚未配置语音服务'
   if (error.value)
     return '朗读失败，点击重试'
-  return available.value ? '朗读这篇帖子' : '朗读功能暂不可用'
+  return '朗读这篇帖子'
 })
 
 function readSavedVoice() {
@@ -77,7 +79,7 @@ async function loadOptions() {
     options.value = result
     syncSelectedVoice()
     if (!available.value)
-      error.value = '帖子朗读暂未开放'
+      error.value = result.configured ? '管理员尚未开放可用音色' : '管理员尚未配置语音服务'
   }
   catch (cause) {
     if (mounted)
@@ -257,7 +259,7 @@ onBeforeUnmount(() => {
         <Icon v-else-if="error" icon="tabler:speaker-off" width="17" height="17" />
         <Icon v-else icon="tabler:volume" width="18" height="18" />
         <span v-if="!compact" class="post-audio__label">
-          {{ loading ? '准备中' : playing ? '停止朗读' : error ? '重试' : '听帖子' }}
+          {{ loading ? '准备中' : playing ? '停止朗读' : error && available ? '重试' : '听帖子' }}
         </span>
       </button>
       <button

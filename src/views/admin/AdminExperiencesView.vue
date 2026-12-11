@@ -4,6 +4,8 @@ import { onMounted, reactive, ref } from 'vue'
 import {
   deleteAdminExperience,
   getAdminExperienceGrants,
+  getAdminFeatures,
+  updateAdminFeature,
   upsertAdminExperience,
 } from '@/api/admin'
 import AdminEmptyState from '@/components/admin/AdminEmptyState.vue'
@@ -17,14 +19,17 @@ const loading = ref(true)
 const saving = ref(false)
 const busyId = ref<number | null>(null)
 const error = ref('')
+const fullRollout = ref(false)
+const rolloutSaving = ref(false)
 const form = reactive({ userId: '', experience: 'nova', enabled: true, note: '' })
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const result = await getAdminExperienceGrants()
+    const [result, featureResult] = await Promise.all([getAdminExperienceGrants(), getAdminFeatures()])
     grants.value = result.grants || []
+    fullRollout.value = featureResult.features.some(item => item.key === 'nova.full_rollout' && item.enabled)
   }
   catch (err) {
     error.value = err instanceof Error ? err.message : '体验授权加载失败'
@@ -64,6 +69,35 @@ async function save() {
   }
 }
 
+async function toggleFullRollout() {
+  if (rolloutSaving.value)
+    return
+  const next = !fullRollout.value
+  if (!await confirmDialog({
+    title: next ? '开启 Nova 全量发版' : '关闭 Nova 全量发版',
+    message: next
+      ? '开启后所有用户都会进入 Nova 新版和新版小秋，逐用户灰度授权将不再生效。确定继续吗？'
+      : '关闭后恢复逐用户灰度，只有被授权的用户和管理员能看到新版。',
+    confirmText: next ? '确认全量发布' : '恢复灰度',
+    danger: !next,
+  })) {
+    return
+  }
+  rolloutSaving.value = true
+  error.value = ''
+  try {
+    await updateAdminFeature('nova.full_rollout', { enabled: next })
+    fullRollout.value = next
+    showMsg(next ? 'Nova 已全量发布' : 'Nova 已恢复灰度', 'success')
+  }
+  catch (err) {
+    error.value = err instanceof Error ? err.message : '全量发版设置失败'
+  }
+  finally {
+    rolloutSaving.value = false
+  }
+}
+
 async function revoke(grant: ExperienceGrant) {
   if (!await confirmDialog({
     title: '吊销体验权限',
@@ -94,8 +128,26 @@ onMounted(load)
   <div>
     <AdminPageHeader
       title="新前端体验"
-      description="按用户授权保留版本体验。当前开放 `nova`；授权与全站功能开关相互独立。"
+      description="Nova 新版与新版小秋一起灰度；可逐用户授权，也可一键全量发布。"
     />
+
+    <section class="admin-card">
+      <header class="admin-card__header">
+        <div>
+          <h2>全量发版</h2>
+          <p>开启后所有用户进入 Nova 新版与新版小秋；关闭后恢复逐用户灰度。</p>
+        </div>
+        <span class="admin-badge" :class="fullRollout ? 'admin-badge--success' : 'admin-badge--neutral'">
+          {{ fullRollout ? '全量模式' : '灰度模式' }}
+        </span>
+      </header>
+      <div class="admin-card__body">
+        <label class="admin-checkbox">
+          <input type="checkbox" :checked="fullRollout" :disabled="rolloutSaving" @change="toggleFullRollout">
+          {{ fullRollout ? '关闭全量发版，恢复灰度' : '开启全量发版' }}
+        </label>
+      </div>
+    </section>
 
     <section class="admin-card">
       <header class="admin-card__header">
@@ -104,7 +156,7 @@ onMounted(load)
           <p>相同用户与体验再次提交会更新启用状态和备注</p>
         </div>
       </header>
-      <form class="admin-form-grid admin-card__body" @submit.prevent="save">
+      <form class="admin-card__body admin-form-grid" @submit.prevent="save">
         <label class="admin-field">
           <span>用户 ID *</span>
           <input v-model="form.userId" class="admin-input" type="number" min="1" placeholder="例如 1024" required>

@@ -26,19 +26,19 @@ const emit = defineEmits<{
   (e: 'imageAction', action: 'redo' | 'tweak', item: TimelineImage): void
 }>()
 
-const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.png`
+const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
 
 /**
  * 时间序过程流（2026-11-01 用户改判 WorkBuddy 式）：步骤/旁白/生图卡/草稿按**到达顺序**
  * 交错渲染、来一条渲一条，不再"工具聚一桶、思考吊桶后"。pending=还没被后段顶掉的
  * assistant 段，回合收尾时：除最后一段（升格主气泡）外全部降为旁白行。
  */
-type FlowSeg =
-  | { t: 'step'; id: string; step: TimelineStep }
-  | { t: 'image'; id: string; image: TimelineImage }
-  | { t: 'draft'; id: string; draft: TimelinePostDraft }
-  | { t: 'aside'; id: string; aside: TimelineAssistant }
-  | { t: 'pending'; id: string; asst: TimelineAssistant }
+type FlowSeg
+  = | { t: 'step', id: string, step: TimelineStep }
+    | { t: 'image', id: string, image: TimelineImage }
+    | { t: 'draft', id: string, draft: TimelinePostDraft }
+    | { t: 'aside', id: string, aside: TimelineAssistant }
+    | { t: 'pending', id: string, asst: TimelineAssistant }
 
 interface TimelineTurn {
   id: string
@@ -474,8 +474,9 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   height: 36px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--xq-surface);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .agent-content {
