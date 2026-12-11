@@ -7,6 +7,7 @@ import SkinNavIcon from '@/components/skin/SkinNavIcon.vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
 import { useSkin } from '@/composables/useSkin'
 import { useUserStore } from '@/store/userStore'
+import { isBootstrapAdminEmail } from '@/utils/adminAccess'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 
 const props = defineProps<{
@@ -21,7 +22,8 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
-const { userInfo } = useUserStore()
+const { userInfo, isLogin } = useUserStore()
+const canOpenAdmin = computed(() => isLogin.value && isBootstrapAdminEmail(userInfo.email))
 const {
   onSearchInput,
   search,
@@ -161,6 +163,10 @@ function goBack() {
           <SkinNavIcon v-if="skinNavActive" name="resume" />
           <Icon v-else icon="tabler:file-cv" class="sidebar-resume-icon" width="22" height="22" aria-hidden="true" />
           <span>简历专区</span>
+        </router-link>
+        <router-link v-if="canOpenAdmin" to="/admin/login">
+          <Icon icon="tabler:shield-check" class="sidebar-resume-icon" width="22" height="22" aria-hidden="true" />
+          <span>管理台</span>
         </router-link>
         <router-link to="/options">
           <div class="user-avatar-icon">

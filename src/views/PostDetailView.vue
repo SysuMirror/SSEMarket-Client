@@ -11,18 +11,21 @@ import { fetchAssistPost } from '@/api/assist'
 import { getCommentsByPostID } from '@/api/browse/getComment'
 
 import { getPostByID } from '@/api/browse/getPost'
-import { reportRecommendationRead } from '@/api/recommendation'
 import { getDigestPref } from '@/api/digestPref'
 import { getLotteryDetail } from '@/api/lottery/lottery'
+import { reportRecommendationRead } from '@/api/recommendation'
 import DetailCard from '@/components/card/DetailCard.vue'
 import CommentSortSwitch from '@/components/CommentSortSwitch.vue'
 import { showImg } from '@/components/ImageShower'
 import LotteryDetailBox from '@/components/LotteryDetailBox.vue'
 import { showMsg } from '@/components/MessageBox'
 import PageSkeleton from '@/components/PageSkeleton.vue'
+import PostAudioButton from '@/components/PostAudioButton.vue'
+import PostInsightsCard from '@/components/PostInsightsCard.vue'
 import PresenceBadge from '@/components/PresenceBadge.vue'
 import { loadStaffAliases } from '@/composables/useStaffAliases'
 import { isDigestPrefEnabled } from '@/config/digestPref'
+import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
@@ -40,6 +43,7 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const { userInfo } = userStore
+const features = useFeatureFlagStore()
 
 const post = ref<Post>()
 const postLoaded = ref(false)
@@ -56,6 +60,9 @@ const showDigestPrefModal = ref(false)
  * 这里无留底就什么都不显示，绝不现场触发生成。
  */
 async function resolveAssistForPost(p: Post): Promise<void> {
+  // 新版解读由 PostInsightsCard 自行按功能开关加载；旧版卡片与读取逻辑保持原样。
+  if (features.isEnabled('post.ai.enabled'))
+    return
   try {
     const saved = await fetchAssistPost(p.PostID)
     if (saved)
@@ -227,9 +234,13 @@ onMounted(async () => {
       @info-change="infoChange"
       @watch-change="(w) => { if (post) post.IsWatched = w }"
     />
+    <div v-if="post" class="post-detail__audio">
+      <PostAudioButton :post-id="post.PostID" />
+    </div>
     <div v-if="post" class="post-detail__presence">
       <PresenceBadge scene="post" :target-id="post.PostID" label="正在看本帖" />
     </div>
+    <PostInsightsCard v-if="post" :post-id="post.PostID" />
     <section v-if="post && lottery" class="lottery-detail-wrap">
       <LotteryDetailBox
         :post-i-d="post.PostID"
@@ -238,7 +249,7 @@ onMounted(async () => {
       />
     </section>
     <AiPostDetailCard
-      v-if="post && aiAssistData"
+      v-if="post && aiAssistData && !features.isEnabled('post.ai.enabled')"
       :data="aiAssistData"
       :post-id="post.PostID"
     />
@@ -276,6 +287,15 @@ onMounted(async () => {
 </template>
 
 <style scoped lang="scss">
+.post-detail__audio {
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 93.75%;
+  max-width: 100%;
+  margin: 8px auto 0;
+}
+
 .post-detail__presence {
   display: flex;
   justify-content: flex-end;
