@@ -122,7 +122,7 @@ async function logout() {
           {{ currentTitle }}
         </div>
         <div class="admin-topbar__actions">
-          <span class="admin-topbar__email admin-table__muted">{{ admin?.email }}</span>
+          <span class="admin-table__muted admin-topbar__email">{{ admin?.email }}</span>
           <a class="admin-btn admin-btn--ghost admin-btn--sm" :href="baseUrl">
             <Icon icon="tabler:external-link" width="15" height="15" aria-hidden="true" />
             返回站点

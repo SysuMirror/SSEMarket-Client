@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useFeatureFlagStore } from '@/store/featureFlagStore'
+import { useNovaAccess } from '@/utils/novaAccess'
 
 const route = useRoute()
 const router = useRouter()
-const features = useFeatureFlagStore()
+const { allowed, experiences, features } = useNovaAccess()
 const avatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
 
 const hidden = computed(() =>
   !features.isEnabled('xiaoqiu.enabled')
+  || !allowed.value
+  || experiences.forceOld.value
   || route.path.startsWith('/admin')
   || route.path === '/smart-xiaoqiu',
 )
@@ -18,6 +20,11 @@ const hidden = computed(() =>
 function open() {
   router.push('/smart-xiaoqiu')
 }
+
+onMounted(() => {
+  void features.refresh()
+  void experiences.refresh()
+})
 </script>
 
 <template>

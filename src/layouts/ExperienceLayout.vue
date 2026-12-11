@@ -2,20 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import NovaLayout from '@/layouts/NovaLayout.vue'
-import { useExperienceStore } from '@/store/experienceStore'
-import { useFeatureFlagStore } from '@/store/featureFlagStore'
-import { useUserStore } from '@/store/userStore'
+import { useNovaAccess } from '@/utils/novaAccess'
 
-const { userInfo } = useUserStore()
-const experiences = useExperienceStore()
-const features = useFeatureFlagStore()
+const { allowed, experiences, features } = useNovaAccess()
 const settled = ref(false)
 
-const novaAllowed = computed(() =>
-  features.isEnabled('nova.enabled')
-  && !experiences.forceOld.value
-  && (experiences.hasExperience('nova') || userInfo.email.trim().toLowerCase() === 'ssemarket@163.com'),
-)
+const novaAllowed = computed(() => allowed.value && !experiences.forceOld.value)
 
 onMounted(async () => {
   await Promise.race([

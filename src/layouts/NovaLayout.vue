@@ -14,6 +14,7 @@ const features = useFeatureFlagStore()
 const experiences = useExperienceStore()
 
 const navOpen = ref(false)
+const collapsed = ref(false)
 const searchText = ref('')
 
 const navItems = computed(() => {
@@ -89,17 +90,28 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="nova-shell" :class="{ 'nova-shell--nav-open': navOpen }">
+  <div class="nova-shell" :class="{ 'nova-shell--nav-open': navOpen, 'nova-shell--collapsed': collapsed }">
     <button class="nova-mobile-scrim" aria-label="关闭导航" @click="navOpen = false" />
 
     <aside class="nova-sidebar">
-      <RouterLink to="/" class="nova-brand" @click="navOpen = false">
-        <span class="nova-brand__mark">S</span>
-        <span>
-          <span class="nova-brand__name">软工集市</span>
-          <span class="nova-brand__sub">Nova Experience</span>
-        </span>
-      </RouterLink>
+      <div class="nova-sidebar__head">
+        <RouterLink to="/" class="nova-brand" @click="navOpen = false">
+          <span class="nova-brand__mark">S</span>
+          <span>
+            <span class="nova-brand__name">软工集市</span>
+            <span class="nova-brand__sub">Nova Experience</span>
+          </span>
+        </RouterLink>
+        <button
+          class="nova-collapse-btn"
+          type="button"
+          :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
+          :title="collapsed ? '展开侧边栏' : '收起侧边栏'"
+          @click="collapsed = !collapsed"
+        >
+          <Icon :icon="collapsed ? 'tabler:layout-sidebar-right-expand' : 'tabler:layout-sidebar-left-collapse'" width="17" height="17" />
+        </button>
+      </div>
 
       <nav class="nova-nav" aria-label="新版主导航">
         <span class="nova-nav__label">探索集市</span>
@@ -109,6 +121,7 @@ onMounted(() => {
           class="nova-nav__item"
           :class="{ 'nova-nav__item--active': isActive(item) }"
           :to="item.to"
+          :title="item.label"
           @click="navOpen = false"
         >
           <span class="nova-nav__icon"><Icon :icon="item.icon" width="19" height="19" /></span>

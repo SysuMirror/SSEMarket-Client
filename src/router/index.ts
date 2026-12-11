@@ -258,7 +258,7 @@ const router = createRouter({
       path: '/smart-xiaoqiu',
       name: 'SmartXiaoQiu',
       meta: { title: '小秋', immersive: true },
-      component: () => import('@/views/SmartXiaoQiuView.vue'),
+      component: () => import('@/views/XiaoqiuExperienceView.vue'),
     },
     {
       path: '/admin/login',
