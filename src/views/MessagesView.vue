@@ -17,7 +17,7 @@ const { noticeNum } = useNoticeStore()
 const { chatNum } = useChat()
 
 const activeTab = computed<MessageTab>(() => (
-  route.query.tab === 'chat' ? 'chat' : 'notice'
+  route.query.tab === 'notice' ? 'notice' : 'chat'
 ))
 
 const unreadNotice = computed(() => noticeNum.unreadTotalNum || 0)
@@ -48,46 +48,61 @@ watch(
     <header class="msg-hub__head">
       <div class="msg-hub__head-row">
         <div class="msg-hub__title-row">
-          <Icon icon="tabler:messages" class="msg-hub__title-icon" width="24" height="24" aria-hidden="true" />
-          <div class="msg-hub__title-text">
-            <h1 class="msg-hub__title">
-              消息
-            </h1>
-            <p class="msg-hub__subtitle">
-              互动通知与私信
-            </p>
-          </div>
+          <h1 class="msg-hub__title">
+            消息
+          </h1>
           <span v-if="totalUnread > 0" class="msg-hub__total-badge">
             {{ totalUnread > 99 ? '99+' : totalUnread }}
           </span>
         </div>
-
-        <div class="msg-hub__tabs" role="tablist" aria-label="消息类型">
-          <button
-            type="button"
-            role="tab"
-            class="msg-hub__tab"
-            :class="{ 'msg-hub__tab--active': activeTab === 'notice' }"
-            :aria-selected="activeTab === 'notice'"
-            @click="switchTab('notice')"
-          >
-            <Icon icon="tabler:bell" width="18" height="18" aria-hidden="true" />
-            <span>互动通知</span>
-            <span v-if="unreadNotice > 0" class="msg-hub__tab-badge">{{ unreadNotice > 99 ? '99+' : unreadNotice }}</span>
+        <div class="msg-hub__actions">
+          <button type="button" aria-label="搜索消息">
+            <Icon icon="tabler:search" width="20" height="20" />
           </button>
-          <button
-            type="button"
-            role="tab"
-            class="msg-hub__tab"
-            :class="{ 'msg-hub__tab--active': activeTab === 'chat' }"
-            :aria-selected="activeTab === 'chat'"
-            @click="switchTab('chat')"
-          >
-            <Icon icon="tabler:message-circle" width="18" height="18" aria-hidden="true" />
-            <span>私信</span>
-            <span v-if="unreadChat > 0" class="msg-hub__tab-badge">{{ unreadChat > 99 ? '99+' : unreadChat }}</span>
+          <button type="button" aria-label="发起会话">
+            <Icon icon="tabler:plus" width="20" height="20" />
           </button>
         </div>
+      </div>
+
+      <div class="msg-quick">
+        <button type="button" @click="switchTab('notice')">
+          <span class="msg-quick__icon msg-quick__icon--like"><Icon icon="tabler:heart-filled" width="22" height="22" /></span>
+          <span>赞和收藏</span>
+        </button>
+        <button type="button" @click="switchTab('notice')">
+          <span class="msg-quick__icon msg-quick__icon--follow"><Icon icon="tabler:user-plus" width="22" height="22" /></span>
+          <span>新增关注</span>
+        </button>
+        <button type="button" @click="switchTab('notice')">
+          <span class="msg-quick__icon msg-quick__icon--comment"><Icon icon="tabler:message-circle" width="22" height="22" /></span>
+          <span>评论和@</span>
+        </button>
+      </div>
+
+      <div class="msg-hub__tabs" role="tablist" aria-label="消息类型">
+        <button
+          type="button"
+          role="tab"
+          class="msg-hub__tab"
+          :class="{ 'msg-hub__tab--active': activeTab === 'notice' }"
+          :aria-selected="activeTab === 'notice'"
+          @click="switchTab('notice')"
+        >
+          互动通知
+          <span v-if="unreadNotice > 0" class="msg-hub__tab-badge">{{ unreadNotice > 99 ? '99+' : unreadNotice }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="msg-hub__tab"
+          :class="{ 'msg-hub__tab--active': activeTab === 'chat' }"
+          :aria-selected="activeTab === 'chat'"
+          @click="switchTab('chat')"
+        >
+          私信
+          <span v-if="unreadChat > 0" class="msg-hub__tab-badge">{{ unreadChat > 99 ? '99+' : unreadChat }}</span>
+        </button>
       </div>
     </header>
 
@@ -291,6 +306,127 @@ watch(
 
   .msg-hub__tab span:not(.msg-hub__tab-badge) {
     font-size: 13px;
+  }
+}
+
+/* Xiaohongshu-style message center. */
+.msg-hub {
+  max-width: none;
+  background: transparent;
+}
+
+.msg-hub__head {
+  padding: 18px 22px 0;
+  border: 0;
+  background: transparent;
+}
+
+.msg-hub__head-row {
+  min-height: 42px;
+}
+
+.msg-hub__title {
+  font-size: 22px;
+  font-weight: 750;
+}
+
+.msg-hub__actions {
+  display: flex;
+  gap: 14px;
+}
+
+.msg-hub__actions button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--chat-text);
+  cursor: pointer;
+}
+
+.msg-quick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 20px 0 18px;
+  border-bottom: 1px solid var(--chat-border);
+}
+
+.msg-quick button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--chat-text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.msg-quick__icon {
+  display: grid;
+  width: 50px;
+  height: 50px;
+  place-items: center;
+  border-radius: 16px;
+}
+
+.msg-quick__icon--like {
+  background: #ffe8ec;
+  color: #f43f5e;
+}
+.msg-quick__icon--follow {
+  background: #e8f1ff;
+  color: #3b82f6;
+}
+.msg-quick__icon--comment {
+  background: #e7f8ef;
+  color: #10b981;
+}
+
+.msg-hub__tabs {
+  gap: 26px;
+  border-bottom: 1px solid var(--chat-border);
+}
+
+.msg-hub__tab {
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--chat-text-secondary);
+  font-size: 14px;
+}
+
+.msg-hub__tab--active {
+  border-bottom-color: var(--chat-text);
+  background: transparent;
+  color: var(--chat-text);
+}
+
+.msg-hub__body {
+  border: 0;
+  background: transparent;
+}
+
+@media screen and (max-width: 768px) {
+  .msg-hub__head {
+    padding: 12px 16px 0;
+  }
+
+  .msg-quick {
+    padding: 16px 0 14px;
+  }
+
+  .msg-quick__icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
   }
 }
 </style>

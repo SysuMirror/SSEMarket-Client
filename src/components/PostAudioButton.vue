@@ -254,10 +254,10 @@ onBeforeUnmount(() => {
         :aria-busy="loading"
         @click="togglePlayback"
       >
-        <Icon v-if="loading" icon="tabler:loader-2" class="post-audio__spin" width="17" height="17" />
-        <Icon v-else-if="playing" icon="tabler:player-stop-filled" width="16" height="16" />
-        <Icon v-else-if="error" icon="tabler:speaker-off" width="17" height="17" />
-        <Icon v-else icon="tabler:volume" width="18" height="18" />
+        <span v-if="loading" class="post-audio__spin" aria-hidden="true" />
+        <svg v-else-if="playing" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+        <svg v-else-if="error" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="m16 9 5 6m0-6-5 6" /></svg>
+        <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" /></svg>
         <span v-if="!compact" class="post-audio__label">
           {{ loading ? '准备中' : playing ? '停止朗读' : error && available ? '重试' : '听帖子' }}
         </span>
@@ -448,6 +448,12 @@ onBeforeUnmount(() => {
 }
 
 .post-audio__spin {
+  display: block;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
   animation: post-audio-spin 900ms linear infinite;
 }
 

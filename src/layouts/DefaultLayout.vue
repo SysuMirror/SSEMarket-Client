@@ -13,6 +13,7 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 
 import { getRecommendationSettings } from '@/api/recommendation'
+import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
 import { useChat } from '@/composables/useChat'
 import { usePresence } from '@/composables/usePresence'
 import { usePWA } from '@/composables/usePWA'
@@ -20,7 +21,6 @@ import { useNewPostsStore } from '@/store/newPostsStore'
 import { useNoticeStore } from '@/store/noticeStore'
 import { useUserStore } from '@/store/userStore'
 import { showSnackbar } from '@/utils/snackbar'
-import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
 
 const BottomNavbar = defineAsyncComponent(
   () => import('@/components/BottomNavbar.vue'),
@@ -217,11 +217,13 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
         <template v-if="!isPC && isHomePage">
           <PartitionList />
         </template>
-        <router-view v-slot="{ Component }">
-          <KeepAlive include="HomeView,PartitionView,SearchView,CourseView,SaveView,HistoryView">
-            <component :is="Component" :key="route.path" />
-          </KeepAlive>
-        </router-view>
+        <slot>
+          <router-view v-slot="{ Component }">
+            <KeepAlive include="HomeView,PartitionView,SearchView,CourseView,SaveView,HistoryView">
+              <component :is="Component" :key="route.path" />
+            </KeepAlive>
+          </router-view>
+        </slot>
       </div>
     </main>
     <IWikiFloatingEntry v-if="!layoutFill && !isAnyInputFocused" />

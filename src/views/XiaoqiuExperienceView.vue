@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { useNovaAccess } from '@/utils/novaAccess'
 import LegacySmartXiaoQiuView from '@/views/LegacySmartXiaoQiuView.vue'
 import XiaoqiuV2View from '@/views/xiaoqiu/XiaoqiuV2View.vue'
@@ -22,5 +23,7 @@ onMounted(async () => {
     正在准备小秋…
   </div>
   <XiaoqiuV2View v-else-if="useV2" />
-  <LegacySmartXiaoQiuView v-else />
+  <DefaultLayout v-else>
+    <LegacySmartXiaoQiuView />
+  </DefaultLayout>
 </template>

@@ -110,6 +110,7 @@ function excerpt(post: Post) {
   return (post.Content || '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\([^)]*\)/gi, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_`~-]/g, ' ')
     .replace(/\s+/g, ' ')
