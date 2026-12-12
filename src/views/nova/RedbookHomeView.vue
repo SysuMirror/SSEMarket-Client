@@ -74,7 +74,9 @@ function coverOf(post: Post) {
   const fromPhotos = (post.Photos || '').split(/[,，]/).find(item => /^https?:\/\//.test(item.trim()))?.trim()
   if (fromPhotos)
     return fromPhotos
-  const match = (post.Content || '').match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/)
+  const content = post.Content || ''
+  const match = content.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/)
+    || content.match(/\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\((https?:\/\/[^)\s]+)\)/i)
   return match?.[1] || ''
 }
 
@@ -502,6 +504,11 @@ onBeforeUnmount(() => observer?.disconnect())
     align-items: flex-start;
     flex-direction: column;
     gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .redbook-header > div:first-child {
+    display: none;
   }
 
   .redbook-grid {

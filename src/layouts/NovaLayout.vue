@@ -39,20 +39,13 @@ const navItems = computed(() => {
   return items
 })
 
-const mobileItems = computed(() => {
-  const items = [
-    { label: '首页', icon: 'tabler:home', to: '/', exact: true },
-    { label: '分区', icon: 'tabler:layout-grid', to: '/partitions' },
-  ]
-  items.push(features.isEnabled('xiaoqiu.enabled')
-    ? { label: '小秋', icon: 'tabler:sparkles', to: '/smart-xiaoqiu' }
-    : { label: '工作台', icon: 'tabler:apps', to: '/workbench' })
-  items.push(
-    { label: '消息', icon: 'tabler:message', to: '/messages' },
-    { label: '我的', icon: 'tabler:user', to: '/options' },
-  )
-  return items
-})
+const mobileItems = computed(() => [
+  { label: '首页', icon: 'tabler:home', to: '/', exact: true },
+  { label: '分区', icon: 'tabler:layout-grid', to: '/partitions' },
+  { label: '发布', icon: 'tabler:plus', to: '/post', center: true },
+  { label: '消息', icon: 'tabler:message', to: '/messages' },
+  { label: '我的', icon: 'tabler:user', to: '/options' },
+])
 
 const isHome = computed(() => route.name === 'Home')
 const isBootstrapAdmin = computed(() => userInfo.email.trim().toLowerCase() === 'ssemarket@163.com')
@@ -70,11 +63,6 @@ function submitSearch() {
   if (!keyword)
     return
   router.push({ path: '/search', query: { sinfo: keyword } })
-  navOpen.value = false
-}
-
-function go(path: string) {
-  router.push(path)
   navOpen.value = false
 }
 
@@ -211,16 +199,20 @@ onMounted(() => {
     </div>
 
     <nav class="nova-mobile-nav" aria-label="新版移动导航">
-      <a
-        v-for="item in mobileItems"
-        :key="item.to"
-        :class="{ 'nova-mobile-nav__item--active': isActive(item) }"
-        :href="item.to"
-        @click.prevent="go(item.to)"
-      >
-        <Icon :icon="item.icon" width="20" height="20" />
-        <span>{{ item.label }}</span>
-      </a>
+      <template v-for="item in mobileItems" :key="item.to">
+        <span v-if="item.center" class="nova-mobile-nav__spacer" />
+        <RouterLink
+          v-else
+          :to="item.to"
+          :class="{ 'nova-mobile-nav__item--active': isActive(item) }"
+        >
+          <Icon :icon="item.icon" width="20" height="20" />
+          <span>{{ item.label }}</span>
+        </RouterLink>
+      </template>
     </nav>
+    <RouterLink class="nova-mobile-publish" to="/post" aria-label="发布帖子">
+      <Icon icon="tabler:plus" width="24" height="24" />
+    </RouterLink>
   </div>
 </template>

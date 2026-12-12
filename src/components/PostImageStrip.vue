@@ -15,7 +15,7 @@ function extractUrls(post: Post) {
       urls.push(url)
   }
   const content = post.Content || ''
-  for (const pattern of [/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi]) {
+  for (const pattern of [/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, /\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\((https?:\/\/[^)]+)\)/gi, /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi]) {
     for (let match = pattern.exec(content); match; match = pattern.exec(content)) {
       const url = match[1].trim()
       if (!urls.includes(url))

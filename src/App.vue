@@ -19,6 +19,7 @@ import XiaoqiuLauncher from '@/components/xiaoqiu/XiaoqiuLauncher.vue'
 import { useSkin } from '@/composables/useSkin'
 import { useExperienceStore } from '@/store/experienceStore'
 import { isAdminPath } from '@/utils/adminAccess'
+import { useNovaAccess } from '@/utils/novaAccess'
 import { reportDailyVisit } from './api/coin/coin'
 import { getInfo, getSelfAllInfo } from './api/info/getInfo'
 import { ssoTry } from './api/sso/sso'
@@ -29,6 +30,7 @@ import '@/assets/xiaoqiu.css'
 const { setUserInfo, userInfo, token, refreshToken, setToken, setRefreshToken } = useUserStore()
 const { refreshThemeState } = useSkin()
 const experienceStore = useExperienceStore()
+const { allowed: novaAllowed, experiences: novaExperiences } = useNovaAccess()
 
 const isUserReady = ref(false)
 const showTitleModal = ref(false)
@@ -44,6 +46,7 @@ function initialAppPath() {
 const routePath = ref(initialAppPath())
 const isAdminRoute = computed(() => isAdminPath(routePath.value))
 const isXiaoqiuRoute = computed(() => routePath.value === '/smart-xiaoqiu')
+const isXiaoqiuImmersive = computed(() => isXiaoqiuRoute.value && novaAllowed.value && !novaExperiences.forceOld.value)
 watch(() => router.currentRoute.value.path, (path) => {
   routePath.value = path
 })
@@ -160,7 +163,7 @@ onUnmounted(() => {
 <template>
   <router-view v-if="isUserReady" />
   <XiaoqiuLauncher v-if="!isAdminRoute" />
-  <template v-if="!isAdminRoute && !isXiaoqiuRoute">
+  <template v-if="!isAdminRoute && !isXiaoqiuImmersive">
     <SkinBackground />
     <SkinDecorLayer />
     <TitleCustomizeModal v-if="showTitleModal" @saved="onTitleSaved" />

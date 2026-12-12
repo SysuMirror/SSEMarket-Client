@@ -188,6 +188,9 @@ onBeforeUnmount(() => {
 
     <main class="xq-main">
       <header class="xq-topbar">
+        <RouterLink class="xq-icon-btn xq-topbar__back" to="/" aria-label="返回主站">
+          <Icon icon="tabler:arrow-left" width="19" height="19" />
+        </RouterLink>
         <button class="xq-icon-btn xq-topbar__menu" type="button" aria-label="打开会话列表" @click="sidebarOpen = true">
           <Icon icon="tabler:sidebar-open" width="20" height="20" />
         </button>

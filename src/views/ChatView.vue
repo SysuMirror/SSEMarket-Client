@@ -147,6 +147,10 @@ function scrollHistory() {
   })
 }
 
+function insertEmoji() {
+  draft.value += '😊'
+}
+
 function sendMessage() {
   if (draft.value === '') {
     return
@@ -225,6 +229,19 @@ function threadHeadSub() {
   if (current.threadAnonymous)
     return '匿名通道'
   return current.intro || ''
+}
+
+function contactTime(value?: string) {
+  if (!value)
+    return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime()))
+    return ''
+  const now = new Date()
+  const sameDay = date.toDateString() === now.toDateString()
+  if (sameDay)
+    return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return `${date.getMonth() + 1}-${date.getDate()}`
 }
 
 function getTimeShow(idx: number) {
@@ -351,7 +368,6 @@ watch([isMobile, mobilePane], () => {
               :alt="contactDisplayName(entry)"
               :no-profile-link="contactProfileBlocked(entry)"
             />
-            <span v-if="entry.unRead" class="contact-row__badge">{{ entry.unRead > 99 ? '99+' : entry.unRead }}</span>
           </div>
           <div class="contact-row__meta">
             <div class="contact-row__name">
@@ -360,6 +376,10 @@ watch([isMobile, mobilePane], () => {
             <div class="contact-row__preview">
               {{ entry.lastMessagePreview || entry.intro }}
             </div>
+          </div>
+          <div class="contact-row__side">
+            <span class="contact-row__time">{{ contactTime(entry.lastMessageAt) }}</span>
+            <span v-if="entry.unRead" class="contact-row__badge">{{ entry.unRead > 99 ? '99+' : entry.unRead }}</span>
           </div>
         </div>
         <div v-if="!contacts.length" class="contact-empty">
@@ -468,6 +488,14 @@ watch([isMobile, mobilePane], () => {
               maxlength="8000"
               @keydown="handleDraftKeyDown"
             />
+            <button
+              type="button"
+              class="thread-composer__emoji"
+              aria-label="插入表情"
+              @click="insertEmoji"
+            >
+              <Icon icon="tabler:mood-smile" width="20" height="20" />
+            </button>
             <button
               type="button"
               class="thread-composer__send"
@@ -1080,6 +1108,186 @@ watch([isMobile, mobilePane], () => {
 
   &::-webkit-scrollbar-track {
     background: transparent;
+  }
+}
+
+/* Xiaohongshu-style message list + chat thread. */
+.chat-page,
+.chat-page--embedded {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  background: transparent;
+}
+
+.contact-aside {
+  border: 0;
+  border-right: 1px solid var(--chat-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.contact-row {
+  min-height: 76px;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--chat-border);
+  border-radius: 0;
+  background: transparent;
+  transition: background 140ms ease;
+
+  &:hover,
+  &--active {
+    background: var(--chat-bg-highlight);
+  }
+}
+
+.contact-row__avatar,
+.contact-row__avatar-wrap {
+  width: 48px;
+  height: 48px;
+  flex-basis: 48px;
+}
+
+.contact-row__meta {
+  gap: 5px;
+}
+
+.contact-row__name {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.contact-row__preview {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.contact-row__side {
+  display: flex;
+  min-width: 42px;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.contact-row__time {
+  color: var(--chat-text-secondary);
+  font-size: 10px;
+}
+
+.contact-row__badge {
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chat-thread {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.thread-head {
+  min-height: 64px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--chat-border);
+  background: transparent;
+}
+
+.thread-head__avatar {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+}
+
+.thread-head__name {
+  font-size: 15px;
+}
+
+.thread-body {
+  padding: 20px 22px;
+  background: transparent;
+}
+
+.thread-bubble--peer {
+  border-radius: 4px 16px 16px 16px;
+  background: var(--chat-bg-highlight);
+}
+
+.thread-bubble--self {
+  border-radius: 16px 4px 16px 16px;
+}
+
+.thread-composer {
+  padding: 10px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--chat-border);
+  background: transparent;
+}
+
+.thread-composer__bar {
+  min-height: 44px;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--chat-border-strong);
+  border-radius: 999px;
+  background: var(--chat-bg-main);
+}
+
+.thread-composer__input {
+  min-height: 32px;
+  font-size: 15px;
+}
+
+.thread-composer__emoji {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--chat-text-secondary);
+  cursor: pointer;
+}
+
+.thread-composer__send {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+}
+
+@media screen and (max-width: 768px) {
+  .contact-row {
+    min-height: 78px;
+    padding: 13px 16px;
+  }
+
+  .thread-head {
+    min-height: 58px;
+    padding: 8px 12px;
+  }
+
+  .thread-body {
+    padding: 16px 13px;
+  }
+
+  .thread-composer {
+    padding-right: 10px;
+    padding-left: 10px;
   }
 }
 </style>
