@@ -130,7 +130,10 @@ function openPost(post: Post) {
 }
 
 const feedEl = ref<HTMLElement | null>(null)
+const loadMoreEl = ref<HTMLElement | null>(null)
 let revealObserver: IntersectionObserver | null = null
+let loadMoreObserver: IntersectionObserver | null = null
+const hasMore = computed(() => loaded.value && posts.value.length < total.value)
 
 function setupReveal() {
   if (!feedEl.value)
@@ -149,17 +152,32 @@ function setupReveal() {
   cards.forEach(card => revealObserver!.observe(card))
 }
 
+function setupLoadMore() {
+  if (!loadMoreEl.value || typeof IntersectionObserver === 'undefined')
+    return
+  loadMoreObserver ??= new IntersectionObserver((entries) => {
+    if (entries.some(entry => entry.isIntersecting) && hasMore.value && !loading.value)
+      void loadFeed(false)
+  }, { rootMargin: '0px 0px 700px 0px', threshold: 0 })
+  loadMoreObserver.observe(loadMoreEl.value)
+}
+
 watch(allPosts, async () => {
   await nextTick()
   setupReveal()
+  setupLoadMore()
 }, { deep: true })
 
 onMounted(async () => {
   await loadFeed(true)
   setupReveal()
+  setupLoadMore()
 })
 
-onBeforeUnmount(() => revealObserver?.disconnect())
+onBeforeUnmount(() => {
+  revealObserver?.disconnect()
+  loadMoreObserver?.disconnect()
+})
 </script>
 
 <template>
@@ -280,15 +298,18 @@ onBeforeUnmount(() => revealObserver?.disconnect())
           </article>
         </div>
 
-        <button
-          v-if="loaded && posts.length < total"
-          class="nova-btn nova-load-more"
-          type="button"
-          :disabled="loading"
-          @click="loadFeed(false)"
-        >
-          {{ loading ? '加载中…' : '加载更多讨论' }}
-        </button>
+        <div ref="loadMoreEl" class="nova-load-sentinel">
+          <button
+            v-if="hasMore"
+            class="nova-btn nova-load-more"
+            type="button"
+            :disabled="loading"
+            @click="loadFeed(false)"
+          >
+            {{ loading ? '加载中…' : '加载更多讨论' }}
+          </button>
+          <span v-else-if="loaded && posts.length">已经到底了</span>
+        </div>
       </section>
     </div>
   </div>
@@ -302,6 +323,14 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 .nova-post-card__audio {
   display: inline-flex;
   margin-left: auto;
+}
+
+.nova-load-sentinel {
+  display: grid;
+  min-height: 84px;
+  place-items: center;
+  color: var(--nova-muted);
+  font-size: 11px;
 }
 
 .nova-post-card__comment {

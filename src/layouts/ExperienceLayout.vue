@@ -5,6 +5,7 @@ import NovaLayout from '@/layouts/NovaLayout.vue'
 import { useNovaAccess } from '@/utils/novaAccess'
 
 const { allowed, experiences, features } = useNovaAccess()
+const brandLogoUrl = `${import.meta.env.BASE_URL}android-chrome-512x512.png`
 const settled = ref(false)
 
 const novaAllowed = computed(() => allowed.value && !experiences.forceOld.value)
@@ -20,7 +21,7 @@ onMounted(async () => {
 
 <template>
   <div v-if="!settled" class="experience-loading">
-    <span class="experience-loading__orb">S</span>
+    <img class="experience-loading__orb" :src="brandLogoUrl" alt="软工集市">
     <p>正在准备你的集市体验…</p>
   </div>
   <component :is="novaAllowed ? NovaLayout : DefaultLayout" v-else />
@@ -40,16 +41,10 @@ onMounted(async () => {
 }
 
 .experience-loading__orb {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  place-items: center;
-  border-radius: 15px;
-  background: linear-gradient(145deg, #1060f8, #38b0f8 58%, #58e0f8);
-  box-shadow: 0 14px 34px rgba(26, 124, 248, 0.24);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 900;
+  display: block;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
 }
 
 :global(body.dark-mode) .experience-loading {

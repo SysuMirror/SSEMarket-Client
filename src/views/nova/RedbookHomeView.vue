@@ -19,8 +19,11 @@ const loading = ref(false)
 const loaded = ref(false)
 const error = ref('')
 const gridEl = ref<HTMLElement | null>(null)
+const loadMoreEl = ref<HTMLElement | null>(null)
 const failedCovers = ref<Set<number>>(new Set())
 let observer: IntersectionObserver | null = null
+let loadMoreObserver: IntersectionObserver | null = null
+const hasMore = computed(() => loaded.value && posts.value.length < total.value)
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const tabs: { key: FeedTab, label: string }[] = [
@@ -131,17 +134,32 @@ function setupReveal() {
   cards.forEach(card => observer!.observe(card))
 }
 
+function setupLoadMore() {
+  if (!loadMoreEl.value || typeof IntersectionObserver === 'undefined')
+    return
+  loadMoreObserver ??= new IntersectionObserver((entries) => {
+    if (entries.some(entry => entry.isIntersecting) && hasMore.value && !loading.value)
+      void loadFeed(false)
+  }, { rootMargin: '0px 0px 700px 0px', threshold: 0 })
+  loadMoreObserver.observe(loadMoreEl.value)
+}
+
 watch(allPosts, async () => {
   await nextTick()
   setupReveal()
+  setupLoadMore()
 }, { deep: true })
 
 onMounted(async () => {
   await loadFeed(true)
   setupReveal()
+  setupLoadMore()
 })
 
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  loadMoreObserver?.disconnect()
+})
 </script>
 
 <template>
@@ -208,9 +226,12 @@ onBeforeUnmount(() => observer?.disconnect())
       </article>
     </div>
 
-    <button v-if="loaded && posts.length < total" class="redbook-load-more" type="button" :disabled="loading" @click="loadFeed(false)">
-      {{ loading ? '加载中…' : '加载更多' }}
-    </button>
+    <div ref="loadMoreEl" class="redbook-load-sentinel">
+      <button v-if="hasMore" class="redbook-load-more" type="button" :disabled="loading" @click="loadFeed(false)">
+        {{ loading ? '加载中…' : '加载更多' }}
+      </button>
+      <span v-else-if="loaded && posts.length">已经到底了</span>
+    </div>
   </div>
 </template>
 
@@ -479,6 +500,14 @@ onBeforeUnmount(() => observer?.disconnect())
   color: var(--color-text-muted);
   font-size: 12px;
   text-align: center;
+}
+
+.redbook-load-sentinel {
+  display: grid;
+  min-height: 90px;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-size: 11px;
 }
 
 .redbook-load-more {
