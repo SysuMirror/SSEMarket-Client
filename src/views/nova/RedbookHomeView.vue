@@ -11,19 +11,21 @@ type FeedTab = 'latest' | 'hot' | 'featured'
 
 const router = useRouter()
 const { userInfo } = useUserStore()
+const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
 const posts = ref<Post[]>([])
 const pinned = ref<Post[]>([])
-const total = ref(0)
+const offset = ref(0)
 const loading = ref(false)
 const loaded = ref(false)
+const hasMore = ref(false)
 const error = ref('')
+const loadMoreError = ref('')
 const gridEl = ref<HTMLElement | null>(null)
 const loadMoreEl = ref<HTMLElement | null>(null)
 const failedCovers = ref<Set<number>>(new Set())
 let observer: IntersectionObserver | null = null
 let loadMoreObserver: IntersectionObserver | null = null
-const hasMore = computed(() => loaded.value && posts.value.length < total.value)
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const tabs: { key: FeedTab, label: string }[] = [
@@ -37,10 +39,12 @@ async function loadFeed(reset = true) {
     return
   loading.value = true
   error.value = ''
+  loadMoreError.value = ''
+  const requestOffset = reset ? 0 : offset.value
   try {
     const result = await getPosts({
-      limit: 20,
-      offset: reset ? 0 : posts.value.length,
+      limit: PAGE_SIZE,
+      offset: requestOffset,
       partition: activeTab.value === 'featured' ? '精华帖' : '主页',
       searchsort: 'home',
       searchinfo: '',
@@ -51,19 +55,30 @@ async function loadFeed(reset = true) {
     if (reset) {
       pinned.value = activeTab.value === 'featured' ? [] : result.pinned
       posts.value = result.posts
+      offset.value = 0
     }
     else {
       posts.value.push(...result.posts)
     }
-    total.value = result.total
+    offset.value += result.posts.length
+    hasMore.value = result.posts.length >= PAGE_SIZE
     loaded.value = true
   }
-  catch {
-    error.value = '内容加载失败，请稍后重试。'
+  catch (cause) {
+    console.error('[redbook] load feed failed', cause)
+    if (reset)
+      error.value = '内容加载失败，请稍后重试。'
+    else
+      loadMoreError.value = '加载失败，点击重试'
   }
   finally {
     loading.value = false
   }
+}
+
+function retryLoadMore() {
+  loadMoreError.value = ''
+  void loadFeed(false)
 }
 
 function selectTab(tab: FeedTab) {
@@ -86,6 +101,7 @@ function coverOf(post: Post) {
 function excerpt(post: Post) {
   return (post.Content || '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\([^)]*\)/gi, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/[#>*_`~-]/g, ' ')
@@ -138,7 +154,7 @@ function setupLoadMore() {
   if (!loadMoreEl.value || typeof IntersectionObserver === 'undefined')
     return
   loadMoreObserver ??= new IntersectionObserver((entries) => {
-    if (entries.some(entry => entry.isIntersecting) && hasMore.value && !loading.value)
+    if (entries.some(entry => entry.isIntersecting) && hasMore.value && !loading.value && !loadMoreError.value)
       void loadFeed(false)
   }, { rootMargin: '0px 0px 700px 0px', threshold: 0 })
   loadMoreObserver.observe(loadMoreEl.value)
@@ -227,7 +243,10 @@ onBeforeUnmount(() => {
     </div>
 
     <div ref="loadMoreEl" class="redbook-load-sentinel">
-      <button v-if="hasMore" class="redbook-load-more" type="button" :disabled="loading" @click="loadFeed(false)">
+      <button v-if="loadMoreError" class="redbook-load-more" type="button" @click="retryLoadMore">
+        加载失败，点击重试
+      </button>
+      <button v-else-if="hasMore" class="redbook-load-more" type="button" :disabled="loading" @click="loadFeed(false)">
         {{ loading ? '加载中…' : '加载更多' }}
       </button>
       <span v-else-if="loaded && posts.length">已经到底了</span>

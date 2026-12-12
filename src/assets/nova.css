@@ -1272,11 +1272,16 @@ body.dark-mode .nova-shell {
     width: 48px;
     height: 48px;
     place-items: center;
+    border: 2px solid var(--nova-surface);
     border-radius: 50%;
-    background: var(--nova-accent);
-    box-shadow: 0 10px 22px color-mix(in srgb, var(--nova-accent) 28%, transparent);
-    color: var(--nova-accent-ink);
+    background: #1a7cf8;
+    box-shadow: 0 10px 22px rgba(26, 124, 248, 0.32);
+    color: #ffffff;
     transform: translateX(-50%);
+  }
+
+  .nova-mobile-publish:active {
+    background: #1060d8;
   }
 }
 
