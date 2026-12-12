@@ -13,13 +13,16 @@ type FeedTab = 'latest' | 'hot' | 'featured'
 const router = useRouter()
 const { userInfo } = useUserStore()
 
+const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
 const posts = ref<Post[]>([])
 const pinned = ref<Post[]>([])
-const total = ref(0)
+const offset = ref(0)
 const loading = ref(false)
 const loaded = ref(false)
+const hasMore = ref(false)
 const error = ref('')
+const loadMoreError = ref('')
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const todayText = computed(() => new Intl.DateTimeFormat('zh-CN', {
@@ -51,13 +54,14 @@ async function loadFeed(reset = true) {
     return
   loading.value = true
   error.value = ''
-  const offset = reset ? 0 : posts.value.length
+  loadMoreError.value = ''
+  const requestOffset = reset ? 0 : offset.value
   const partition = activeTab.value === 'featured' ? '精华帖' : '主页'
   const orderBy = activeTab.value === 'hot' ? 'like_desc' : 'time_desc'
   try {
     const result = await getPosts({
-      limit: 10,
-      offset,
+      limit: PAGE_SIZE,
+      offset: requestOffset,
       partition,
       searchsort: 'home',
       searchinfo: '',
@@ -68,19 +72,30 @@ async function loadFeed(reset = true) {
     if (reset) {
       pinned.value = activeTab.value === 'featured' ? [] : result.pinned
       posts.value = result.posts
+      offset.value = 0
     }
     else {
       posts.value.push(...result.posts)
     }
-    total.value = result.total
+    offset.value += result.posts.length
+    hasMore.value = result.posts.length >= PAGE_SIZE
     loaded.value = true
   }
-  catch {
-    error.value = '帖子加载失败，请稍后重试。'
+  catch (cause) {
+    console.error('[nova] load feed failed', cause)
+    if (reset)
+      error.value = '帖子加载失败，请稍后重试。'
+    else
+      loadMoreError.value = '加载失败，点击重试'
   }
   finally {
     loading.value = false
   }
+}
+
+function retryLoadMore() {
+  loadMoreError.value = ''
+  void loadFeed(false)
 }
 
 function selectTab(tab: FeedTab) {
@@ -133,7 +148,6 @@ const feedEl = ref<HTMLElement | null>(null)
 const loadMoreEl = ref<HTMLElement | null>(null)
 let revealObserver: IntersectionObserver | null = null
 let loadMoreObserver: IntersectionObserver | null = null
-const hasMore = computed(() => loaded.value && posts.value.length < total.value)
 
 function setupReveal() {
   if (!feedEl.value)
@@ -156,7 +170,7 @@ function setupLoadMore() {
   if (!loadMoreEl.value || typeof IntersectionObserver === 'undefined')
     return
   loadMoreObserver ??= new IntersectionObserver((entries) => {
-    if (entries.some(entry => entry.isIntersecting) && hasMore.value && !loading.value)
+    if (entries.some(entry => entry.isIntersecting) && hasMore.value && !loading.value && !loadMoreError.value)
       void loadFeed(false)
   }, { rootMargin: '0px 0px 700px 0px', threshold: 0 })
   loadMoreObserver.observe(loadMoreEl.value)
@@ -300,7 +314,15 @@ onBeforeUnmount(() => {
 
         <div ref="loadMoreEl" class="nova-load-sentinel">
           <button
-            v-if="hasMore"
+            v-if="loadMoreError"
+            class="nova-btn nova-load-more"
+            type="button"
+            @click="retryLoadMore"
+          >
+            加载失败，点击重试
+          </button>
+          <button
+            v-else-if="hasMore"
             class="nova-btn nova-load-more"
             type="button"
             :disabled="loading"
