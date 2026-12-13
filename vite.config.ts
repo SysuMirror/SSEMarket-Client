@@ -14,6 +14,8 @@ export default defineConfig({
   // agent=宿主网络 8100 稳定；Go 的 docker-proxy 回环发布已废（000），
   // 必须打桥接 IP，启动时以 VITE_GO_API_TARGET 注入（容器重建后 IP 会变，需重解析）
   server: {
+    // 允许通过 whistle 等代理以 ssemarket.cn 域名访问本地 dev（域名转发场景）
+    allowedHosts: ['ssemarket.cn'],
     proxy: {
       '/api/v1/agent': {
         target: 'http://127.0.0.1:8100',

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { StaffAlias } from '@/api/staff/staff'
 import type { Post } from '@/types/post'
 import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { sendComment } from '@/api/editPostAndComment/editComment'
@@ -8,24 +7,23 @@ import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
 import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import { showMsg } from '@/components/MessageBox'
 
-import { fetchThreadStaffAliases } from '@/composables/useStaffAliases'
 import { useUserStore } from '@/store/userStore'
 import { debounceAsync } from '@/utils/debounced'
 
 import { isPostOwner } from '@/utils/postOwner'
 
 import BasicInfo from '../BasicInfo.vue'
-import CoinThrowButton from '../CoinThrowButton.vue'
 import CommentToolbar from '../comment/CommentToolbar.vue'
-import StaffReplyToggle from '../comment/StaffReplyToggle.vue'
 import MarkdownContainer from '../MarkdownContainer.vue'
 import PostWatchButton from '../PostWatchButton.vue'
 import UserAvatar from '../UserAvatar.vue'
 import UserButton from '../UserButton.vue'
-import BasicCard from './BasicCard.vue'
+import VoteLink from '../VoteLink.vue'
 
-const { post } = defineProps<{
+const { post, region = 'all' } = defineProps<{
   post: Post
+  /** all：完整卡片（默认）；media：仅封面媒体；meta：作者/操作/正文/时间（弹层右栏） */
+  region?: 'all' | 'media' | 'meta'
 }>()
 
 const emits = defineEmits<{
@@ -40,18 +38,9 @@ const MarkdownEditor = defineAsyncComponent(
 )
 
 const commentButtonIsShow = ref(false)
+
 const commentContent = ref('')
 const commentSubmitting = ref(false)
-
-/* 「以职位身份回复」：仅被 @ 的开发人员会拿到非空 aliases（普通用户恒空，UI 不渲染） */
-const staffAliases = ref<StaffAlias[]>([])
-const staffReplyAs = ref(0)
-
-watch(commentButtonIsShow, async (open) => {
-  if (!open || staffAliases.value.length > 0)
-    return
-  staffAliases.value = await fetchThreadStaffAliases(Number(post.PostID))
-})
 
 const { userInfo } = useUserStore()
 
@@ -74,6 +63,16 @@ const extraMentionUsers = computed(() => {
   return list
 })
 
+const postTimeText = computed(() => {
+  return new Date(post.PostTime).toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+})
+
 const root = useTemplateRef('root')
 /**
  * @description 发送评论
@@ -84,12 +83,10 @@ async function sendCommentFunc() {
     commentContent.value,
     Number(post.PostID),
     userInfo.phone,
-    staffReplyAs.value,
   )
   if (res) {
     commentContent.value = ''
     commentButtonIsShow.value = false
-    staffReplyAs.value = 0
     return true
   }
   else {
@@ -110,7 +107,7 @@ async function submitComment() {
   try {
     const result = await sendCommentFunc()
     if (!result) {
-      showMsg('评论失败，请稍后再试')
+      showMsg('评论失败，请稍后再试', 'error')
       return
     }
     root.value?.dispatchEvent(new CustomEvent('comment-handle', {
@@ -132,14 +129,14 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy') {
           userInfo.phone,
         )
         if (!ok) {
-          showMsg(msg || '失败了:-(')
+          showMsg(msg || '失败了:-(', 'error')
           return
         }
         useCustomEvent('save', isSaved ?? !post.IsSaved)
       }
       catch (e) {
         console.error(e)
-        showMsg('失败了:-(')
+        showMsg('失败了:-(', 'error')
       }
       break
     }
@@ -159,7 +156,7 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy') {
         const nextPrivate = !post.IsPrivate
         await updatePostPrivacy(post.PostID, userInfo.phone, nextPrivate)
         useCustomEvent('privacy', nextPrivate)
-        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开')
+        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开', 'success')
       }
       catch (error) {
         console.error(error)
@@ -190,95 +187,103 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
 </script>
 
 <template>
-  <BasicCard class="detail-card w-15/16">
-    <div ref="root" class="detail-card__head">
-      <div class="detail-card__profile">
-        <UserAvatar
-          :src="post.UserAvatar"
-          :user-id="profileOwnerId"
-          :user-identity="post.UserIdentity"
-          :user-name="post.UserName"
-          :user-score="post.UserScore"
-          :user-title="post.UserTitle"
-        />
-      </div>
-      <UserButton
-        class="detail-card__toolbar"
-        compact
-        :is-saved="post.IsSaved"
-        :is-self="isSelf"
-        :is-private="!!post.IsPrivate"
-        @user-action="handleUserActionDebounce"
-      />
-    </div>
-    <div class="extension-slot">
-      <slot name="right-extension" />
-    </div>
-    <div
-      class="card-title"
-    >
-      <span v-if="post.IsPrivate" class="detail-card__private-badge">仅自己可见</span>
-      <h2>
-        {{ post.Title || '' }}
-      </h2>
-    </div>
-    <MarkdownContainer
-      :markdown-content="post.Content || 'loading'"
-      :extra-mention-users="extraMentionUsers"
-    />
-    <template v-if="post.Photos">
-      <OldImages :photos="post.Photos" />
-    </template>
-    <BasicInfo
-      :time="post.PostTime"
-      :browse="post.Browse"
-      :comment="post.Comment"
-      :is-like="post.IsLiked"
-      :like="post.Like"
-      @like-change="like"
-    />
-    <!-- 原版的操作行：投币 | 码住 靠左、写评论靠右（描边药丸）。
-         投币排在最左，接在统计行的点赞之后，读起来是「点赞 → 投币 → 码住 → 评论」。 -->
-    <CommentToolbar
-      reply-label="写评论"
-      reply-align-end
-      reply-prominent
-      no-top-border
-      :reply-open="commentButtonIsShow"
-      :show-sub-toggle="false"
-      @toggle-reply="commentButtonIsShow = !commentButtonIsShow"
-    >
-      <template #leading>
-        <div class="detail-card__leading">
-          <CoinThrowButton
-            target-type="post"
-            :target-i-d="post.PostID"
-            :my-coins="post.MyCoins ?? 0"
-            :coin-num="post.Coin ?? 0"
-            :self="isSelf"
-            target-label="帖子"
-            variant="prominent"
-          />
-          <PostWatchButton
-            :post-i-d="post.PostID"
-            :watched="!!post.IsWatched"
-            variant="prominent"
-            @watched-change="(w) => emits('watchChange', w)"
+  <!-- region=all 时复用 card-root 全局卡片外观（与原 BasicCard 包裹等价） -->
+  <div
+    ref="root"
+    class="detail-card flex flex-col"
+    :class="region === 'all' ? 'card-root mx-a' : `detail-card--${region}`"
+  >
+    <!-- 作者行 + 管理操作（meta / all） -->
+    <template v-if="region !== 'media'">
+      <div class="detail-card__head">
+        <div class="detail-card__profile">
+          <UserAvatar
+            :src="post.UserAvatar"
+            :user-id="profileOwnerId"
+            :user-identity="post.UserIdentity"
+            :user-name="post.UserName"
+            :user-score="post.UserScore"
           />
         </div>
-      </template>
-    </CommentToolbar>
-    <div v-if="commentButtonIsShow" class="comment-compose max-w-full">
-      <StaffReplyToggle v-model="staffReplyAs" :aliases="staffAliases" />
-      <MarkdownEditor
-        v-model="commentContent"
-        compact
-        placeholder="写下你的评论…（@昵称+空格 可通知对方）"
-        :submit-busy="commentSubmitting"
-        @send="submitComment"
+        <UserButton
+          class="detail-card__toolbar"
+          compact
+          :is-saved="post.IsSaved"
+          :is-self="isSelf"
+          :is-private="!!post.IsPrivate"
+          @user-action="handleUserActionDebounce"
+        />
+      </div>
+      <div class="extension-slot">
+        <slot name="right-extension" />
+      </div>
+    </template>
+    <!-- 标题 + 正文 + 数据（all） -->
+    <template v-if="region === 'all'">
+      <div class="card-title">
+        <span v-if="post.IsPrivate" class="detail-card__private-badge">仅自己可见</span>
+        <h2>
+          {{ post.Title || '' }}
+        </h2>
+      </div>
+      <MarkdownContainer
+        :markdown-content="post.Content || 'loading'"
+        :extra-mention-users="extraMentionUsers"
       />
-    </div>
-  </BasicCard>
+      <template v-if="post.Photos">
+        <OldImages :photos="post.Photos" />
+      </template>
+      <BasicInfo :time="post.PostTime" :browse="post.Browse" :comment="post.Comment" :is-like="post.IsLiked" :like="post.Like" @like-change="like" />
+    </template>
+    <!-- 操作条 + 写评论（all）；弹层 meta 的操作收进弹层底部操作条 -->
+    <template v-if="region === 'all'">
+      <CommentToolbar
+        reply-label="写评论"
+
+        reply-align-end reply-prominent no-top-border
+        :reply-open="commentButtonIsShow"
+        :show-sub-toggle="false"
+        @toggle-reply="commentButtonIsShow = !commentButtonIsShow"
+      >
+        <template #leading>
+          <div class="detail-card__leading">
+            <PostWatchButton
+              :post-i-d="post.PostID"
+              :watched="!!post.IsWatched"
+              variant="prominent"
+              @watched-change="(w) => emits('watchChange', w)"
+            />
+            <VoteLink :post-i-d="post.PostID" variant="prominent" />
+          </div>
+        </template>
+      </CommentToolbar>
+      <div v-if="commentButtonIsShow" class="comment-compose max-w-full">
+        <MarkdownEditor
+          v-model="commentContent"
+          compact
+          placeholder="写下你的评论…（@昵称+空格 可通知对方）"
+          :submit-busy="commentSubmitting"
+          @send="submitComment"
+        />
+      </div>
+    </template>
+    <!-- 右栏：标题 + 正文 + 日期（meta） -->
+    <template v-if="region === 'meta'">
+      <div class="card-title">
+        <span v-if="post.IsPrivate" class="detail-card__private-badge">仅自己可见</span>
+        <h2>
+          {{ post.Title || '' }}
+        </h2>
+      </div>
+      <MarkdownContainer
+        :markdown-content="post.Content || 'loading'"
+        :extra-mention-users="extraMentionUsers"
+      />
+      <div class="detail-card__date">
+        {{ postTimeText }}
+      </div>
+    </template>
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -321,30 +326,72 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
   position: relative;
 }
 
+/* 标题：笔记式排版，大字号重字重 */
 .card-title {
   margin-top: 10px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.4;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
 }
 
+/* 私密徽标：主色系小胶囊 */
 .detail-card__private-badge {
   display: inline-flex;
   align-items: center;
-  margin-bottom: 6px;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm, 4px);
+  margin-bottom: 8px;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
 }
 
-/* 操作行左侧的投币 / 码住：紧凑横排，靠左侧起排（写评论由 CommentToolbar 推到右侧）。
-   窄屏放不下时整组换行，不会把写评论挤没。 */
+/* 正文与图片之后的留白，交给数据栏的分隔线收束 */
+.detail-card :deep(.basic-info) {
+  margin-top: 4px;
+}
+
 .detail-card__leading {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  flex-shrink: 0;
+}
+
+/* ===== 弹层分区模式 ===== */
+/* meta：右栏信息面板（作者行 + 码住/投票/写评论 + 标题正文 + 日期） */
+.detail-card--meta {
+  gap: 12px;
+  padding: 18px 20px 12px;
+  background: var(--color-card);
+}
+
+.detail-card--meta .detail-card__head {
+  margin-bottom: 0;
+}
+
+.detail-card--meta .detail-card__profile {
+  --userImage: 40px;
+}
+
+.detail-card--meta :deep(.user) {
+  --userImage: 40px;
+}
+
+.detail-card--meta :deep(.card-title) {
+  margin-top: 4px;
+}
+
+.detail-card--meta .detail-card__date {
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 </style>

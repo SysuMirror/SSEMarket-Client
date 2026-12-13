@@ -138,8 +138,6 @@ async function onFileChosen(event: Event) {
 </template>
 
 <style scoped lang="scss">
-$accent: #ec4141;
-
 .mpicker-mask {
   position: fixed;
   inset: 0;
@@ -147,18 +145,20 @@ $accent: #ec4141;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(0, 0, 0, 0.45);
 }
 
+/* 选曲弹窗：卡片底 + 大圆角 + 浮层阴影 */
 .mpicker {
   display: flex;
   flex-direction: column;
   width: min(420px, calc(100vw - 32px));
   max-height: min(560px, calc(100vh - 48px));
   max-height: min(560px, calc(100dvh - 48px));
-  background: var(--color-card, #fff);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 18%);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 
@@ -169,26 +169,31 @@ $accent: #ec4141;
   padding: 14px 16px;
   font-size: 15px;
   font-weight: 600;
-  color: $accent;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-hr);
+
+  > svg {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
 }
 
 .mpicker__close {
   margin-left: auto;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  padding: 6px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: transparent;
-  color: #64748b;
+  color: var(--color-text-secondary);
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    background: rgba(148, 163, 184, 0.18);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 }
 
@@ -196,20 +201,20 @@ $accent: #ec4141;
   flex: 1;
   min-height: 120px;
   overflow-y: auto;
-  padding: 12px 14px;
+  padding: 10px 12px;
 }
 
 .mpicker__section-title {
   padding: 2px 6px 8px;
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .mpicker__hint {
   padding: 28px 12px;
   text-align: center;
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--color-text-muted);
 }
 
 .mpicker__list {
@@ -225,13 +230,15 @@ $accent: #ec4141;
   width: 100%;
   padding: 8px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
   text-align: left;
+  transition: background 0.15s ease;
 
   &:hover {
-    background: rgba(236, 65, 65, 0.07);
+    /* 行 hover 用中性底色，与歌单页行 hover 同语言；主色留给「插入」提示 */
+    background: var(--color-hover);
 
     .mpicker__insert {
       opacity: 1;
@@ -242,9 +249,10 @@ $accent: #ec4141;
 .mpicker__cover {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   flex-shrink: 0;
+  background: var(--color-skeleton);
 }
 
 .mpicker__meta {
@@ -258,7 +266,7 @@ $accent: #ec4141;
 .mpicker__title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-text, #1f2328);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -266,7 +274,7 @@ $accent: #ec4141;
 
 .mpicker__artist {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -275,14 +283,14 @@ $accent: #ec4141;
 .mpicker__insert {
   font-size: 12px;
   font-weight: 600;
-  color: $accent;
+  color: var(--accent);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
 .mpicker__foot {
   padding: 12px 14px;
-  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  border-top: 1px solid var(--color-hr);
 }
 
 .mpicker__upload {
@@ -293,16 +301,17 @@ $accent: #ec4141;
   width: 100%;
   padding: 9px 12px;
   border: none;
-  border-radius: 10px;
-  background: $accent;
-  color: #fff;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--color-button);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background 0.15s ease;
 
   &:hover:not(:disabled) {
-    opacity: 0.9;
+    background: var(--accent-hover);
+    color: var(--color-button);
   }
 
   &:disabled {
@@ -327,14 +336,6 @@ $accent: #ec4141;
 
   .mpicker {
     transform: translateY(12px) scale(0.98);
-  }
-}
-
-@media screen and (prefers-reduced-motion: reduce) {
-  .mpicker-mask,
-  .mpicker {
-    animation: none;
-    transition: none !important;
   }
 }
 </style>

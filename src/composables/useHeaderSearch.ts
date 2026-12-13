@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchHotQueries } from '@/api/ragSearch'
+import { useUserStore } from '@/store/userStore'
 
 const isSmartSearchMode = ref(false)
 const hotQueries = ref<string[]>([])
@@ -131,7 +132,8 @@ export function useHeaderSearch(inputRef: Readonly<Ref<HTMLInputElement | null>>
   onMounted(() => {
     syncSearchInput()
     mountedCount += 1
-    if (!hotQueries.value.length)
+    // 未登录时热词接口必 401（还会触发全局"登录过期"提示），跳过拉取
+    if (!hotQueries.value.length && useUserStore().isLogin.value)
       void loadHotQueries()
     startHotQueryRolling()
   })
@@ -152,6 +154,7 @@ export function useHeaderSearch(inputRef: Readonly<Ref<HTMLInputElement | null>>
     showRollingPlaceholder,
     onSearchInput,
     searchPlaceholder,
+    searchPlaceholderCandidates: hotQueries,
     toggleSearchMode,
   }
 }

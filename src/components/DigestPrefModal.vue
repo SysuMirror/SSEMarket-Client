@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { Icon } from '@iconify/vue'
 import { ref } from 'vue'
 import { saveDigestPref } from '@/api/digestPref'
 import type { DigestPrefData } from '@/api/digestPref'
@@ -37,8 +38,8 @@ async function onSave() {
     <div class="dpref-box">
       <div class="dpref-head">
         <span>调整日报倾向</span>
-        <button class="dpref-x" type="button" @click="emit('close')">
-          ✕
+        <button class="dpref-x" type="button" aria-label="关闭" @click="emit('close')">
+          <Icon icon="tabler:x" width="16" height="16" aria-hidden="true" />
         </button>
       </div>
       <p v-if="meta.updated_by" class="dpref-meta">
@@ -69,120 +70,146 @@ async function onSave() {
         {{ saving ? '保存中…' : '保存' }}
       </button>
       <p class="dpref-hint">
-        ⓘ 倾向只是加分项：倾向话题当天没有高质量文章时，日报仍会选其他最高价值的一篇。
+        <Icon class="dpref-hint-icon" icon="tabler:info-circle" width="14" height="14" aria-hidden="true" />
+        倾向只是加分项：倾向话题当天没有高质量文章时，日报仍会选其他最高价值的一篇。
       </p>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* 遮罩：半透明黑白遮罩，亮暗通用；
+   z 需盖过沉浸详情页内的 fixed 顶/底条（z 1300），否则弹窗被两道横条压住 */
 .dpref-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.5);
-  z-index: 1000;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1450;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: dpref-fade 0.16s ease;
 }
+
+/* 弹层：卡片底 + xl 圆角 + 浮层阴影 + 极淡描边 */
 .dpref-box {
-  background: var(--color-card, #fff);
-  color: var(--chat-text, #1e293b);
-  /* 与投币弹窗 / 确认框同一套：圆角 12、留白 16–18 */
-  border-radius: 12px;
-  max-width: 420px;
+  background: var(--color-card);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  max-width: 460px;
   width: 100%;
-  padding: 16px 18px;
+  padding: 22px 24px;
   box-sizing: border-box;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
-  animation: dpref-pop 0.18s ease;
+  box-shadow: var(--shadow-float);
 }
+
 .dpref-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 10px;
 }
+
 .dpref-x {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: none;
   border: 0;
-  border-radius: 8px;
-  font-size: 14px;
+  border-radius: var(--radius-full);
   cursor: pointer;
-  color: var(--chat-text-tips, #94a3b8);
+  color: var(--color-text-muted);
 }
+
 .dpref-x:hover {
-  background: var(--chat-accent-soft, rgba(44, 61, 86, 0.08));
+  background: var(--color-hover);
+  color: var(--color-text);
 }
+
 .dpref-meta {
-  color: var(--chat-text-tips, #94a3b8);
+  color: var(--color-text-muted);
   font-size: 12px;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
 }
+
+/* 单选项：卡片式描边行，选中转主色系 */
 .dpref-opt {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0 0 8px;
   padding: 10px 12px;
-  border: 1px solid var(--chat-border-strong, rgba(71, 85, 105, 0.18));
-  border-radius: 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-size: 14px;
   transition:
     background 0.15s ease,
     border-color 0.15s ease;
 }
+
 .dpref-opt:hover {
-  background: var(--chat-accent-soft, rgba(44, 61, 86, 0.08));
+  background: var(--color-hover);
 }
+
 .dpref-opt:has(input:checked) {
-  border-color: var(--chat-accent);
-  background: var(--chat-accent-soft, rgba(44, 61, 86, 0.08));
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
+
 .dpref-opt input {
-  accent-color: var(--chat-accent);
+  accent-color: var(--accent);
   margin: 0;
   flex: 0 0 auto;
 }
+
+/* 输入框：标签底无边框，聚焦主色描边 */
 textarea {
   width: 100%;
   box-sizing: border-box;
   margin-top: 12px;
-  border: 1px solid var(--chat-border-strong, rgba(71, 85, 105, 0.18));
-  border-radius: 10px;
+  border: none;
+  border-radius: var(--radius-md);
   padding: 12px;
   font-size: 14px;
   font-family: inherit;
   line-height: 1.6;
   resize: vertical;
-  background: transparent;
-  color: var(--chat-text, #1e293b);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
 }
+
 textarea:focus {
   outline: none;
-  border-color: var(--chat-accent);
+  background: var(--color-card);
+  box-shadow: 0 0 0 1.5px var(--accent);
 }
+
 textarea:disabled {
   opacity: 0.55;
-  background: var(--chat-accent-soft, rgba(44, 61, 86, 0.08));
   cursor: not-allowed;
 }
+
+/* 移动端输入字号 ≥16px：iOS Safari 聚焦小于 16px 的输入框会强制放大整页 */
+@media (max-width: 768px) {
+  textarea {
+    font-size: 16px;
+  }
+}
+
 .dpref-counter {
   text-align: right;
-  color: var(--chat-text-tips, #94a3b8);
+  color: var(--color-text-muted);
   font-size: 12px;
   margin: 6px 0 16px;
 }
+
+/* 保存：实心主色胶囊 */
 .dpref-save {
   display: inline-flex;
   align-items: center;
@@ -193,55 +220,42 @@ textarea:disabled {
   font-weight: 600;
   letter-spacing: 0.04em;
   font-family: inherit;
-  color: var(--chat-unread-text, #fff);
-  background: var(--chat-accent);
-  border: 1px solid var(--chat-accent);
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(44, 61, 86, 0.22);
+  color: var(--color-button);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-full);
   cursor: pointer;
   transition:
-    filter 0.15s ease,
+    background 0.15s ease,
     box-shadow 0.15s ease;
 }
+
 .dpref-save:hover:not(:disabled),
 .dpref-save:focus-visible {
-  filter: brightness(1.08);
-  box-shadow: 0 3px 10px rgba(44, 61, 86, 0.28);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  box-shadow: none;
 }
+
 .dpref-save:disabled {
   opacity: 0.55;
   cursor: default;
 }
-body.dark-mode .dpref-save {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-}
-body.dark-mode .dpref-save:hover:not(:disabled),
-body.dark-mode .dpref-save:focus-visible {
-  filter: brightness(1.06);
-}
+
 .dpref-hint {
-  color: var(--chat-text-tips, #94a3b8);
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1.6;
-  margin: 12px 0 0;
+  margin: 14px 0 0;
   padding-top: 12px;
-  border-top: 1px solid var(--chat-border, rgba(71, 85, 105, 0.12));
+  border-top: 1px solid var(--color-hr);
 }
-@keyframes dpref-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes dpref-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-@media screen and (prefers-reduced-motion: reduce) {
-  .dpref-mask,
-  .dpref-box {
-    animation: none;
-  }
+
+.dpref-hint-icon {
+  flex-shrink: 0;
+  margin-top: 3px;
 }
 </style>

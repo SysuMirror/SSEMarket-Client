@@ -1,34 +1,25 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import type { AllInfo } from '@/api/info/getInfo'
-import type { RecommendationMode, RecommendationSettings } from '@/api/recommendation'
 import { computed, inject, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSelfAllInfo, isEmailNotificationBlocked, normalizeAllInfo } from '@/api/info/getInfo'
-import { setCustomTitle, updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
+import { updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
 import { changeEmail } from '@/api/LoginAndRegister/changeEmail'
 import { updatePassword } from '@/api/LoginAndRegister/forgetPwd'
 import { sendCode } from '@/api/LoginAndRegister/utils'
-import { getRecommendationSettings, setRecommendationMode } from '@/api/recommendation'
-import { ssoBindStart, ssoLogout, ssoStatus, ssoUnbind } from '@/api/sso/sso'
+import { ssoBindStart, ssoStatus, ssoUnbind } from '@/api/sso/sso'
 import ApiTokenPanel from '@/components/ApiTokenPanel.vue'
-import { confirmDialog } from '@/components/ConfirmDialog'
 import { showMsg } from '@/components/MessageBox'
-import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsRow, SettingsToggle } from '@/components/settings'
+import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsToggle } from '@/components/settings'
 import FrontendStylePicker from '@/components/settings/FrontendStylePicker.vue'
-import SkinSettings from '@/components/skin/SkinSettings.vue'
-import { usePWA } from '@/composables/usePWA'
-import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
-import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
-import { levelClassHandler, levelExpHandler, titleNameHandler } from '@/utils/level'
+import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 
 const router = useRouter()
 const isPC = inject('isPC', ref(false)) as Ref<boolean>
-const { setRecommendationModeEnabled } = useNewPostsStore()
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
-const { pwaExperienceEnabled } = usePWA()
 
 const allInfo = ref<AllInfo>({
   avatarURL: '',
@@ -66,50 +57,6 @@ const ssoBoundAt = ref('')
 const ssoUnbindPassword = ref('')
 const ssoBusy = ref(false)
 
-// 推荐流设置
-const recSettings = ref<RecommendationSettings | null>(null)
-const recSaving = ref(false)
-const recHint = computed(() => {
-  const s = recSettings.value
-  if (!s)
-    return '正在读取推荐设置…'
-  if (!s.available)
-    return '兴趣画像还在构建中，暂时按时间排序；构建完成后自动生效。'
-  if (s.effective === 'recommend')
-    return '当前：为你推荐（按浏览、点赞、评论等兴趣排序，优先展示没看过的帖子）。'
-  if (s.mode === 'off')
-    return '当前：按时间排序（你已关闭个性化推荐）。'
-  if (s.mode === 'auto' && s.grayMatched)
-    return '当前：按时间排序（已在灰度范围内，但尚未开启）。'
-  return '当前：按时间排序（默认）。开启后按你的兴趣推荐。'
-})
-
-async function loadRecommendationSettings() {
-  recSettings.value = await getRecommendationSettings()
-  if (recSettings.value)
-    setRecommendationModeEnabled(recSettings.value.effective === 'recommend' || recSettings.value.mode === 'on')
-}
-
-async function chooseRecMode(mode: RecommendationMode) {
-  if (recSaving.value || recSettings.value?.mode === mode)
-    return
-  recSaving.value = true
-  try {
-    const next = await setRecommendationMode(mode)
-    if (next) {
-      recSettings.value = next
-      // 开启为你推荐后不再提醒新帖；关掉后恢复轮询。
-      setRecommendationModeEnabled(next.effective === 'recommend' || next.mode === 'on')
-    }
-    else {
-      showMsg('保存推荐设置失败')
-    }
-  }
-  finally {
-    recSaving.value = false
-  }
-}
-
 // 表单本地草稿(展开时初始化,保存时写回 allInfo)
 const passwordForm = ref({ vcode: '', password1: '', password2: '' })
 const emailForm = ref({ newEmail: '', vcode: '' })
@@ -132,7 +79,7 @@ const expPercent = computed(() => {
 
 const nextLevelLabel = computed(() => {
   const s = allInfo.value?.score ?? 0
-  return titleNameHandler(Number.parseInt(levelExpHandler(s), 10), allInfo.value?.customTitle, allInfo.value?.name)
+  return levelNameHandler(Number.parseInt(levelExpHandler(s), 10))
 })
 
 watch(
@@ -175,22 +122,15 @@ async function persistUserInfoToServer(): Promise<void> {
     showMsg(res.msg)
 }
 
-const avatarUploading = ref(false)
-
 async function onUploadAvatar(e: Event) {
   const el = e.target as HTMLInputElement
-  if (avatarUploading.value)
-    return
   try {
     if (!allInfo.value)
       return
     const file = el.files?.[0]
     if (!file)
       return
-    avatarUploading.value = true
     const res = await uploadAvatar(file)
-    if (!res?.data?.avatar_url)
-      throw new Error('头像上传返回异常')
     allInfo.value.avatarURL = res.data.avatar_url
     try {
       await persistUserInfoToServer()
@@ -204,7 +144,6 @@ async function onUploadAvatar(e: Event) {
     showMsg('失败了:-(')
   }
   finally {
-    avatarUploading.value = false
     if (el)
       el.value = ''
   }
@@ -222,25 +161,6 @@ function onEditProfile() {
   nextTick(() => {
     accountGroupRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
-}
-
-function openMyBadges() {
-  if (allInfo.value.userID > 0)
-    void router.push({ name: 'UserProfile', params: { id: String(allInfo.value.userID) } })
-}
-
-/** 设置页下载入口：与个人主页按钮同口径，按当前设备给安装包。 */
-function handleDownloadApp() {
-  const target = resolveAppDownload()
-  if (!target.supported) {
-    showMsg(`暂未提供 ${target.label} 版 App，请继续使用网页版`, 'warning')
-    return
-  }
-  if (!target.url) {
-    showMsg('App 正在开发中，敬请期待')
-    return
-  }
-  triggerAppDownload(target.url)
 }
 
 function onUserNameOpenChange(open: boolean) {
@@ -276,34 +196,6 @@ async function saveUserIntro() {
   }
   catch {
     // 错误已在 persist 内提示
-  }
-}
-
-const titleOpen = ref(false)
-const titleDraft = ref('')
-const canCustomizeTitle = computed(() => (allInfo.value?.score ?? 0) >= 5000)
-
-function onTitleOpenChange(open: boolean) {
-  if (open)
-    titleDraft.value = allInfo.value?.customTitle ?? ''
-}
-
-async function saveTitle() {
-  if (!allInfo.value)
-    return
-  const t = titleDraft.value.trim()
-  if (!t || [...t].length > 12) {
-    showMsg('称号需为 1~12 个字符')
-    return
-  }
-  const res = await setCustomTitle(t)
-  if (res?.code === 200) {
-    allInfo.value.customTitle = t
-    titleOpen.value = false
-    showMsg('称号已更新')
-  }
-  else {
-    showMsg(res?.msg || '保存失败')
   }
 }
 
@@ -343,11 +235,6 @@ async function togglePush() {
     console.error(e)
     showMsg('失败了')
   }
-}
-
-function togglePWAExperience() {
-  pwaExperienceEnabled.value = !pwaExperienceEnabled.value
-  showMsg(`电脑端样式新体验已${pwaExperienceEnabled.value ? '启用' : '关闭'}`)
 }
 
 async function sendPasswordCode() {
@@ -469,22 +356,18 @@ async function resetEmail() {
   }
 }
 
-async function logout() {
-  if (!await confirmDialog({ message: '确定要退出登录吗？', confirmText: '退出登录', danger: true }))
-    return
-  // 单点登出：先吊销 unisso 共享会话并清父域 Cookie，再清本地；服务端不可达也继续本地退出。
-  await ssoLogout()
-  localStorage.removeItem('userInfo')
-  localStorage.removeItem('token')
-  localStorage.removeItem('email')
-  localStorage.removeItem('password')
-  localStorage.removeItem('rememberMe')
-  // 外观设置是账号级数据：退出时清掉本地镜像，避免下一个账号短暂继承
-  localStorage.removeItem('sse-theme-prefs-v1')
-  setToken('')
-  setRefreshToken('')
-  router.push('/')
-  window.location.reload()
+function logout() {
+  if (confirm('确定要退出登录吗')) {
+    localStorage.removeItem('userInfo')
+    localStorage.removeItem('token')
+    localStorage.removeItem('email')
+    localStorage.removeItem('password')
+    localStorage.removeItem('rememberMe')
+    setToken('')
+    setRefreshToken('')
+    router.push('/')
+    window.location.reload()
+  }
 }
 
 async function loadSsoStatus() {
@@ -544,7 +427,6 @@ async function confirmUnbindSso() {
 onMounted(() => {
   void reloadSettingsFromServer()
   void loadSsoStatus()
-  void loadRecommendationSettings()
 })
 </script>
 
@@ -555,14 +437,12 @@ onMounted(() => {
       :name="allInfo.name"
       :uid="allInfo.userID"
       :phone="allInfo.phone"
-      :level-label="titleNameHandler(allInfo.score || 0, allInfo.customTitle, allInfo.name)"
+      :level-label="levelNameHandler(allInfo.score || 0)"
       :level-class="levelClassHandler(allInfo.score || 0)"
       :exp-percent="expPercent"
       :score="allInfo.score ?? 0"
       :exp-target="expTarget"
       :next-level-label="nextLevelLabel"
-      :coins="allInfo.coins"
-      :uploading="avatarUploading"
       @upload-avatar="onUploadAvatar"
       @avatar-error="onAvatarError"
       @edit-profile="onEditProfile"
@@ -570,45 +450,9 @@ onMounted(() => {
 
     <FrontendStylePicker />
 
-    <SettingsGroup title="下载 App">
-      <SettingsRow
-        label="软工集市 App 预览版"
-        hint="Android / Windows / Linux，自动匹配当前设备"
-        clickable
-        @click="handleDownloadApp"
-      />
-    </SettingsGroup>
-
-    <SettingsGroup title="我的勋章">
-      <SettingsRow
-        label="勋章墙"
-        hint="查看已获得的勋章，选择对外挂载的 1 枚与主页展示范围"
-        clickable
-        @click="openMyBadges"
-      />
-    </SettingsGroup>
-
     <!-- 分组 1: 账号资料 -->
     <SettingsGroup title="账号资料">
       <div ref="accountGroup" class="options-anchor" />
-      <SettingsExpander
-        v-if="canCustomizeTitle"
-        v-model:open="titleOpen"
-        label="称号"
-        :value="allInfo.customTitle"
-        @update:open="onTitleOpenChange"
-      >
-        <SettingsInput
-          v-model="titleDraft"
-          label="称号"
-          placeholder="1~12 个字符"
-          autocomplete="off"
-        />
-        <button type="button" class="options-form-btn options-form-btn--primary" @click="saveTitle">
-          保存
-        </button>
-      </SettingsExpander>
-
       <SettingsExpander
         v-model:open="userNameOpen"
         label="用户名"
@@ -750,12 +594,7 @@ onMounted(() => {
       </SettingsExpander>
     </SettingsGroup>
 
-    <!-- 分组 4: 外观（皮肤 / 开场画面 / 全站背景） -->
-    <SettingsGroup title="外观">
-      <SkinSettings />
-    </SettingsGroup>
-
-    <!-- 分组 5: 通用 -->
+    <!-- 分组 4: 通用 -->
     <SettingsGroup title="通用">
       <SettingsToggle
         :model-value="isPushDisabled"
@@ -763,57 +602,9 @@ onMounted(() => {
         hint="开启后将不再接收系统邮件"
         @update:model-value="togglePush"
       />
-      <SettingsToggle
-        v-if="isPC"
-        :model-value="pwaExperienceEnabled"
-        title="电脑端样式新体验"
-        hint="实验性 PWA 布局"
-        @update:model-value="togglePWAExperience"
-      />
     </SettingsGroup>
 
-    <!-- 分组：推荐流 -->
-    <SettingsGroup title="推荐流">
-      <div class="options-rec">
-        <p class="options-hint">
-          {{ recHint }}
-        </p>
-        <div class="options-rec__modes" role="group" aria-label="推荐模式">
-          <button
-            type="button"
-            class="options-rec__mode"
-            :class="{ 'options-rec__mode--active': recSettings?.mode === 'auto' }"
-            :aria-pressed="recSettings?.mode === 'auto'"
-            :disabled="recSaving"
-            @click="chooseRecMode('auto')"
-          >
-            默认
-          </button>
-          <button
-            type="button"
-            class="options-rec__mode"
-            :class="{ 'options-rec__mode--active': recSettings?.mode === 'on' }"
-            :aria-pressed="recSettings?.mode === 'on'"
-            :disabled="recSaving"
-            @click="chooseRecMode('on')"
-          >
-            为你推荐
-          </button>
-          <button
-            type="button"
-            class="options-rec__mode"
-            :class="{ 'options-rec__mode--active': recSettings?.mode === 'off' }"
-            :aria-pressed="recSettings?.mode === 'off'"
-            :disabled="recSaving"
-            @click="chooseRecMode('off')"
-          >
-            按时间
-          </button>
-        </div>
-      </div>
-    </SettingsGroup>
-
-    <!-- 分组 6: 开发者(默认折叠) -->
+    <!-- 分组 5: 开发者(默认折叠) -->
     <SettingsGroup title="开发者">
       <SettingsExpander v-model:open="patOpen" label="个人访问令牌(PAT)" hint="用于 MCP 等对外调用">
         <ApiTokenPanel v-if="patOpen" />
@@ -827,9 +618,11 @@ onMounted(() => {
 </template>
 
 <style scoped lang="scss">
-.options-page {
+/* 双写类名提高特异性：布局层 .content > * 会给子页 max-width:100%，
+   同特异性时按注入顺序可能反超，这里确保表单类容器按规范收窄到 840px 居中 */
+.options-page.options-page {
   width: 100%;
-  max-width: 720px;
+  max-width: 840px;
   margin: 0 auto;
   padding: 0 14px 2rem;
   box-sizing: border-box;
@@ -838,18 +631,79 @@ onMounted(() => {
   background: var(--color-bg);
 }
 
+/* 资料卡内部件做纯几何覆盖（不动取色与事件语义）：
+   借 .settings-hero 祖先抬高一层特异性，保证压过组件自身样式 */
+.options-page :deep(.settings-hero .settings-hero__progress) {
+  max-width: 300px; /* 经验条限定在信息块内，不通栏拉满 */
+}
+
+.options-page :deep(.settings-hero .settings-hero__card) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 「编辑资料」由通栏大按钮收为正常尺寸胶囊，底部右对齐 */
+.options-page :deep(.settings-hero .settings-hero__edit-btn) {
+  align-self: flex-end;
+  width: auto;
+  min-width: 96px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  margin-top: 12px;
+}
+
+/* 锚点：点「编辑资料」后滚动定位用（不可见） */
 .options-anchor {
   position: relative;
   top: -100px;
   visibility: hidden;
 }
 
+/* 表单内按钮：跟随全局胶囊风格 */
 .options-form-btn {
   width: 100%;
-  padding: 9px 12px;
+  padding: 9px 16px;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+
+  &--primary {
+    background: var(--accent);
+    color: var(--color-unread-text);
+
+    &:hover {
+      background: var(--accent-hover);
+    }
+  }
+
+  &--secondary {
+    background: var(--color-tag-bg);
+    color: var(--accent);
+
+    &:hover {
+      background: var(--accent-soft);
+    }
+  }
+}
+
+/* 退出登录：语义红仅用于危险操作的弱提醒 */
+.options-logout {
+  margin-top: 24px;
+  width: 100%;
+  padding: 12px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-error);
+  font-size: 14px;
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
@@ -858,87 +712,9 @@ onMounted(() => {
     border-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
-  &--primary {
-    background: var(--accent);
-    color: #fff;
-
-    &:hover {
-      background: var(--accent-hover);
-    }
-  }
-
-  &--secondary {
-    background: var(--color-card);
-    border-color: var(--color-border-strong);
-    color: var(--accent);
-
-    &:hover {
-      background: var(--color-hover);
-    }
-  }
-}
-
-.options-logout {
-  margin-top: 24px;
-  width: 100%;
-  padding: 12px;
-  background: var(--color-card);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  border-radius: var(--radius-lg);
-  color: #ef4444;
-  font-size: 14px;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  box-shadow: var(--color-card-shadow);
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-
   &:hover {
-    background: rgba(239, 68, 68, 0.06);
-    border-color: rgba(239, 68, 68, 0.55);
-  }
-}
-
-.options-rec {
-  padding: 12px 14px 14px;
-}
-
-.options-rec__modes {
-  display: flex;
-  gap: 8px;
-}
-
-.options-rec__mode {
-  flex: 1 1 0;
-  padding: 8px 6px;
-  font-size: 13px;
-  font-weight: 500;
-  font-family: inherit;
-  color: var(--color-text-secondary);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
-
-  &:hover {
-    color: var(--color-text);
-  }
-
-  &--active {
-    color: #fff;
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
+    background: var(--color-error-soft);
+    border-color: var(--color-error);
   }
 }
 
@@ -953,6 +729,6 @@ onMounted(() => {
   display: inline-block;
   margin-left: 8px;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 </style>

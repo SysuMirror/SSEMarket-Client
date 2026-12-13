@@ -5,13 +5,14 @@ import { OpsAgentRequestError, parseOpsAgentJsonError } from '@/api/opsagent/err
 import { opsagentAuthHeaders } from '@/api/opsagent/headers'
 import { ensureAccessToken } from '@/api/req'
 
-export type AssistantStatus = 'streaming' | 'done' | 'error'
+export type AssistantStatus = 'streaming' | 'done' | 'error' | 'interrupted'
 
 export interface TimelineUser {
   kind: 'user'
   id: string
   text: string
   time: string
+  status?: 'pending' | 'confirmed' | 'failed'
 }
 
 export interface TimelineAssistant {
@@ -58,7 +59,7 @@ export interface TimelineStep {
   label: string
   text: string
   time: string
-  status: 'streaming' | 'done'
+  status: 'streaming' | 'done' | 'interrupted'
   collapsed: boolean
 }
 
@@ -267,6 +268,17 @@ export function useOpsAgentStream(shareKey?: string) {
     return -1
   }
 
+  function markLastUserStatus(status: NonNullable<TimelineUser['status']>) {
+    const idx = lastUserIndex()
+    if (idx < 0)
+      return
+    const item = timeline.value[idx]
+    if (item.kind === 'user') {
+      item.status = status
+      bump()
+    }
+  }
+
   function ensureAssistantTail(): TimelineAssistant {
     const last = timeline.value[timeline.value.length - 1]
     if (last && last.kind === 'assistant' && last.status === 'streaming')
@@ -297,9 +309,12 @@ export function useOpsAgentStream(shareKey?: string) {
       && tail.status === 'streaming'
       && !tail.text.trim()
       && !(tail.reasoning || '').trim()
-    )
+    ) {
       items.splice(items.length - 1, 0, item)
-    else items.push(item)
+    }
+    else {
+      items.push(item)
+    }
     timeline.value = items
   }
 
@@ -346,8 +361,9 @@ export function useOpsAgentStream(shareKey?: string) {
       && last.kind === 'assistant'
       && last.status === 'streaming'
       && (last.text.trim() || (last.reasoning || '').trim())
-    )
+    ) {
       last.status = 'done'
+    }
   }
 
   /**
@@ -573,7 +589,9 @@ export function useOpsAgentStream(shareKey?: string) {
       if (aborted || !res)
         return
 
+      markLastUserStatus('confirmed')
       if (!res.ok || !res.body) {
+        markLastUserStatus('failed')
         const t = await res.text()
         const p = parseOpsAgentJsonError(t)
         const msg = p.msg || `请求失败（${res.status}）`
@@ -698,6 +716,7 @@ export function useOpsAgentStream(shareKey?: string) {
         aborted = true
       }
       else {
+        markLastUserStatus('failed')
         throw e
       }
     }
@@ -747,6 +766,7 @@ export function useOpsAgentStream(shareKey?: string) {
       id: newId('u'),
       text,
       time: formatTime(new Date()),
+      status: 'pending',
     }
     timeline.value = [...timeline.value, u]
   }
@@ -772,6 +792,7 @@ export function useOpsAgentStream(shareKey?: string) {
   return {
     timeline,
     globalError,
+    streamError: globalError,
     isStreaming,
     streamElapsed,
     sessionId,

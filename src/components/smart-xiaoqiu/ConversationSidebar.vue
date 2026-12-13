@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ConversationSummary } from '@/api/opsagent/conversation'
+import { Icon } from '@iconify/vue'
 import { ref } from 'vue'
 
 const props = defineProps<{
@@ -85,9 +86,14 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
 <template>
   <aside class="conv-sidebar">
     <button type="button" class="new-chat-btn" :disabled="props.loading" @click="emit('create')">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-      </svg>
+      <Icon
+        :icon="props.loading ? 'tabler:loader-2' : 'tabler:plus'"
+        width="15"
+        height="15"
+        class="new-chat-btn__icon"
+        :class="{ 'new-chat-btn__icon--spin': props.loading }"
+        aria-hidden="true"
+      />
       开启新对话
     </button>
 
@@ -95,9 +101,12 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
       <p class="list-title">
         历史对话
       </p>
-      <p v-if="props.loading" class="list-empty" aria-live="polite">
-        加载中…
-      </p>
+      <!-- 首次加载且列表为空：骨架占位，避免空态文案顶替加载态 -->
+      <div v-if="props.conversations.length === 0 && props.loading" class="list-skeleton" aria-hidden="true">
+        <span class="skeleton-bar" />
+        <span class="skeleton-bar skeleton-bar--2" />
+        <span class="skeleton-bar skeleton-bar--3" />
+      </div>
       <p v-else-if="props.conversations.length === 0" class="list-empty">
         还没有历史对话，发第一条消息开始吧
       </p>
@@ -132,9 +141,7 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
           <span class="conv-title">{{ conv.title || '未命名对话' }}</span>
           <span class="conv-actions" @click.stop @keydown.stop>
             <button type="button" class="conv-btn" aria-label="重命名会话" title="重命名" @click="startRename(conv)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <Icon icon="tabler:pencil" width="13" height="13" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -144,9 +151,7 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
               :title="confirmingId === conv.session_id ? '再次点击确认删除' : '删除'"
               @click="askRemove(conv.session_id)"
             >
-              <svg v-if="confirmingId !== conv.session_id" width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <Icon v-if="confirmingId !== conv.session_id" icon="tabler:trash" width="13" height="13" aria-hidden="true" />
               <span v-else class="confirm-text" aria-hidden="true">确认</span>
             </button>
           </span>
@@ -162,6 +167,7 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
 </template>
 
 <style scoped>
+/* 会话侧栏：与全站 PcSidebar 同语言 —— 胶囊行 + 激活 --accent-soft 底 */
 .conv-sidebar {
   display: flex;
   flex-direction: column;
@@ -169,8 +175,8 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   width: 100%;
   height: 100%;
   padding: 14px 12px;
-  background: var(--xq-surface);
-  border-right: 1px solid var(--xq-border);
+  background: var(--color-card);
+  border-right: 1px solid var(--color-border);
 }
 
 .conv-sidebar button {
@@ -193,11 +199,12 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
 }
 
 .conv-sidebar :focus-visible {
-  outline: 2px solid var(--xq-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
+/* 主操作：主色主按钮（对齐侧栏"发布"钮的胶囊语言） */
 .new-chat-btn {
   display: inline-flex;
   align-items: center;
@@ -205,19 +212,25 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   gap: 7px;
   flex-shrink: 0;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--xq-accent-border);
-  background: var(--xq-accent-soft);
-  color: var(--xq-accent-deep);
-  font-size: 13.5px;
+  padding: 11px 14px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--accent);
+  color: var(--color-button);
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
 }
 
 .new-chat-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--xq-accent) 20%, transparent);
+  background: var(--accent-hover);
+}
+
+.new-chat-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .new-chat-btn:disabled {
@@ -226,17 +239,52 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
 }
 
 .list-title {
-  margin: 4px 4px 0;
+  margin: 4px 8px 0;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .list-empty {
-  margin: 8px 4px;
+  margin: 8px 8px;
   font-size: 12.5px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
+}
+
+/* 加载骨架：浅灰圆角占位条，高度与会话行接近，加载完成无缝替换 */
+.list-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 8px 2px;
+}
+
+.skeleton-bar {
+  display: block;
+  height: 38px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  animation: conv-skeleton 1.4s ease-in-out infinite;
+}
+
+.skeleton-bar--2 {
+  width: 84%;
+}
+
+.skeleton-bar--3 {
+  width: 68%;
+}
+
+@keyframes conv-skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
 }
 
 .conv-list {
@@ -249,40 +297,51 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   gap: 2px;
 }
 
+/* 胶囊列表行（对齐全站侧栏导航语言：胶囊行 + hover 浅灰底） */
 .conv-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 9px 10px;
-  border-radius: 10px;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-full);
+  color: var(--color-text);
   cursor: pointer;
-  transition: background 0.12s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .conv-item:hover {
-  background: var(--xq-surface-muted);
+  background: var(--color-hover);
 }
 
 .conv-item:focus-visible {
-  outline: 2px solid var(--xq-accent);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-.conv-item.active {
-  background: var(--xq-accent-soft);
+/* 激活态：中性胶囊底 + 加重标题（与侧栏导航激活语言一致，克制用色） */
+.conv-item.active,
+.conv-item.active:hover {
+  background: var(--color-tag-bg);
 }
 
 .conv-item.active .conv-title {
-  color: var(--xq-accent-deep);
+  color: var(--color-text);
   font-weight: 600;
+}
+
+.conv-item.active .conv-time {
+  color: var(--color-text-secondary);
 }
 
 .conv-title {
   flex: 1;
   min-width: 0;
   font-size: 13px;
-  color: var(--xq-text-secondary);
+  line-height: 1.45;
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -290,11 +349,12 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
 
 .conv-time {
   flex-shrink: 0;
-  font-size: 10.5px;
-  color: var(--xq-text-muted);
+  font-size: 11px;
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
+/* 悬停浮出的行内操作 */
 .conv-actions {
   position: absolute;
   right: 6px;
@@ -304,9 +364,9 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 8px;
-  background: var(--xq-surface);
-  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.14);
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  box-shadow: var(--color-card-hover-shadow);
 }
 
 .conv-item:hover .conv-actions,
@@ -326,28 +386,32 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   width: 24px;
   height: 24px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-full);
   background: transparent;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .conv-btn:hover {
-  background: var(--xq-surface-muted);
-  color: var(--xq-accent-deep);
+  background: var(--color-hover);
+  color: var(--accent);
 }
 
+/* 删除：警示红 */
 .conv-btn.danger:hover {
-  color: #ef5350;
-  background: rgba(239, 83, 80, 0.1);
+  color: var(--color-error);
+  background: var(--color-error-soft);
 }
 
 .conv-btn.danger.confirming {
   width: auto;
   padding: 0 8px;
   font-size: 11px;
-  color: #ef5350;
-  background: rgba(239, 83, 80, 0.12);
+  color: var(--color-error);
+  background: var(--color-error-soft);
 }
 
 .confirm-text {
@@ -355,21 +419,30 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   white-space: nowrap;
 }
 
+/* 重命名输入：标签底无边框，聚焦主色描边 */
 .rename-input {
   flex: 1;
   min-width: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--xq-accent-border);
-  border-radius: 8px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--radius-md);
   outline: none;
-  background: var(--xq-surface);
-  color: var(--xq-text);
+  background: var(--color-tag-bg);
+  color: var(--color-text);
   font: inherit;
   font-size: 13px;
+  transition:
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.rename-input:focus {
+  background: var(--color-card);
+  box-shadow: 0 0 0 1.5px var(--accent);
 }
 
 .rename-input::placeholder {
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .mobile-close {
@@ -381,12 +454,8 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
 }
 
 .lite-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.14);
-  border-radius: 999px;
-}
-
-:global(body.dark-mode) .lite-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--color-scroll-thumb);
+  border-radius: var(--radius-full);
 }
 
 @media (max-width: 768px) {
@@ -396,9 +465,9 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
     width: 100%;
     padding: 8px;
     border: none;
-    border-radius: 8px;
-    background: var(--xq-surface-muted);
-    color: var(--xq-text-secondary);
+    border-radius: var(--radius-full);
+    background: var(--color-tag-bg);
+    color: var(--color-text-secondary);
     font-size: 12.5px;
     cursor: pointer;
   }
@@ -410,6 +479,17 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   .conv-sidebar *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* 加载态：仅按钮图标旋转，列表区零布局变化（避免侧栏抖动） */
+.new-chat-btn__icon--spin {
+  animation: conv-spin 0.8s linear infinite;
+}
+
+@keyframes conv-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

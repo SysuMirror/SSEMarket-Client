@@ -1,18 +1,26 @@
+import type { ToastType } from './toastType'
+
 import '@/assets/snackbar.css'
 
-export interface SnackbarOptions {
+// 语义类型与关键词推断的纯逻辑在 ./toastType（无副作用，可供 Node 单测直接导入）
+export { inferMsgType } from './toastType'
+export type { ToastType } from './toastType'
+
+type ToastPosition = 'top' | 'bottom'
+
+interface SnackbarOptions {
   message: string
   actionText?: string
   duration?: number
   position?: 'top' | 'bottom'
-  type?: 'success' | 'error' | 'info' | 'warning'
+  type?: ToastType
   onAction?: () => void
   onClose?: () => void
   id?: string
   alwaysShow?: boolean
 }
 
-export interface SnackbarInstance {
+interface SnackbarInstance {
   show: () => void
   hide: () => void
   destroy: () => void
@@ -20,122 +28,144 @@ export interface SnackbarInstance {
   id?: string
 }
 
-/** 进出动画时长，需与 snackbar.css 里的 transition 时长一致 */
-const ANIM_MS = 200
+/* tabler 线性图标 path（24 viewBox / stroke 2，与 @iconify/vue 渲染观感一致；此处 DOM 为命令式创建，故内联 SVG） */
+const ICON_PATHS: Record<ToastType, string> = {
+  info: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/>',
+  success: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/>',
+  error: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  warning:
+    '<path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.834a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.836a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 15h.01"/>',
+}
 
-/** 同一位置最多同时显示几条 */
-const MAX_STACK = 4
+const CLOSE_ICON_PATH = '<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>'
 
-type Position = 'top' | 'bottom'
+function createIconSvg(paths: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
+}
 
-/**
- * 两个层级：
- * - toast（一次性提示，showMsg 走这档）z-index 4000，必须浮在一切覆盖层之上；
- * - notice（alwaysShow 的常驻通知，比如「有新帖子」）z-index 1000，
- *   保持改造前的层级 —— 别在全屏阅读器 / 播放器之上还杵在那儿。
- */
-type Tier = 'toast' | 'notice'
+/** 默认自动消失时长 */
+const DEFAULT_DURATION = 3000
+/** 进出场动画时长，与 snackbar.css 中 transition 保持一致 */
+const LEAVE_MS = 240
+
+/** PC 判定，与 DefaultLayout 保持一致：>768px 顶部居中，移动端底部居中 */
+function isPC(): boolean {
+  return window.innerWidth > 768
+}
 
 class SnackbarManager {
   private instances: Map<string, SnackbarInstance> = new Map()
-  private containers: Map<string, HTMLElement> = new Map()
-  private isDestroyed = false
+  private containers: Map<ToastPosition, HTMLElement> = new Map()
 
-  /**
-   * 每个「层级 × 位置」一个流式容器（flex 列），条目按顺序排布 —— 之前每条 snackbar 各自
-   * position:fixed; left:50%，多条同时出现会完全重叠在同一个点上。
-   */
-  private getContainer(position: Position, tier: Tier): HTMLElement {
-    const key = `${tier}:${position}`
-    const existing = this.containers.get(key)
+  /** 按侧获取（惰性创建）堆叠容器 */
+  private getContainer(position: ToastPosition): HTMLElement {
+    const existing = this.containers.get(position)
     if (existing)
       return existing
 
     const container = document.createElement('div')
-    container.className = `snackbar-container snackbar-container--${position} snackbar-container--${tier}`
-    container.setAttribute('aria-live', 'polite')
-    container.setAttribute('aria-atomic', 'false')
+    container.className = `snackbar-container snackbar-container--${position}`
     document.body.appendChild(container)
-    this.containers.set(key, container)
+    this.containers.set(position, container)
     return container
+  }
+
+  show(options: SnackbarOptions): SnackbarInstance {
+    // 指定 id 且实例仍在：原地更新文案并重新显示（常驻通知条复用场景）
+    if (options.id) {
+      const existing = this.instances.get(options.id)
+      if (existing) {
+        existing.updateMessage(options.message)
+        existing.show()
+        return existing
+      }
+    }
+
+    return this.createSnackbar(options)
+  }
+
+  hide(id: string) {
+    this.instances.get(id)?.hide()
   }
 
   private createSnackbar(options: SnackbarOptions): SnackbarInstance {
     const id = options.id || Math.random().toString(36).slice(2, 11)
-    const position = options.position || 'bottom'
-    const container = this.getContainer(position, options.alwaysShow ? 'notice' : 'toast')
+    const position: ToastPosition = options.position ?? (isPC() ? 'top' : 'bottom')
+    const type: ToastType = options.type ?? 'info'
+    const container = this.getContainer(position)
 
+    // 卡片骨架
     const snackbar = document.createElement('div')
-    // 以「未入场」状态入 DOM：否则从 append 到第一帧 rAF 之间会有一帧全亮闪烁
-    snackbar.className = `snackbar snackbar--${position} snackbar--${options.type || 'info'} snackbar--enter`
-    snackbar.setAttribute('role', options.type === 'error' ? 'alert' : 'status')
+    snackbar.className = `snackbar snackbar--${type} snackbar--${position} snackbar--hidden`
 
-    const content = document.createElement('div')
-    content.className = 'snackbar-content'
+    // 左侧语义色图标
+    const icon = document.createElement('span')
+    icon.className = 'snackbar__icon'
+    icon.innerHTML = createIconSvg(ICON_PATHS[type])
+    snackbar.appendChild(icon)
 
+    // 正文（textContent 防注入）
     const message = document.createElement('span')
-    message.className = 'snackbar-message'
+    message.className = 'snackbar__message'
     message.textContent = options.message
-    content.appendChild(message)
+    snackbar.appendChild(message)
 
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
-    let leaveId: ReturnType<typeof setTimeout> | null = null
+    let autoHideTimer: ReturnType<typeof setTimeout> | null = null
+    let removeTimer: ReturnType<typeof setTimeout> | null = null
+
+    const clearTimers = () => {
+      if (autoHideTimer) {
+        clearTimeout(autoHideTimer)
+        autoHideTimer = null
+      }
+      if (removeTimer) {
+        clearTimeout(removeTimer)
+        removeTimer = null
+      }
+    }
+
+    const remove = () => {
+      clearTimers()
+      snackbar.parentNode?.removeChild(snackbar)
+      this.instances.delete(id)
+    }
 
     const instance: SnackbarInstance = {
       id,
 
       show: () => {
-        // 重入（同 id 再次 show）：先掐掉上一轮的隐藏定时器，
-        // 否则旧定时器会在 toast 刚复活时把它收掉
-        if (timeoutId) {
-          clearTimeout(timeoutId)
-          timeoutId = null
+        // 若曾进入离场动画，取消移除并回到当前侧（窗口跨端时迁移容器）
+        if (removeTimer) {
+          clearTimeout(removeTimer)
+          removeTimer = null
         }
-        if (leaveId) {
-          clearTimeout(leaveId)
-          leaveId = null
-        }
+        const target = this.getContainer(options.position ?? (isPC() ? 'top' : 'bottom'))
+        if (snackbar.parentNode !== target)
+          target.appendChild(snackbar)
+        snackbar.classList.remove('snackbar--hidden')
 
-        snackbar.classList.remove('snackbar--leave')
-        snackbar.classList.add('snackbar--enter')
-
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            snackbar.classList.remove('snackbar--enter')
-            snackbar.classList.add('snackbar--entered')
-          })
-        })
-
-        // 自动隐藏（alwaysShow 时忽略 duration）
-        if (!options.alwaysShow && options.duration && options.duration > 0) {
-          timeoutId = setTimeout(() => instance.hide(), options.duration)
+        // 常驻模式忽略 duration，直到手动关闭或点击 action
+        if (!options.alwaysShow) {
+          if (autoHideTimer)
+            clearTimeout(autoHideTimer)
+          autoHideTimer = setTimeout(() => instance.hide(), options.duration ?? DEFAULT_DURATION)
         }
       },
 
       hide: () => {
-        if (timeoutId) {
-          clearTimeout(timeoutId)
-          timeoutId = null
+        if (autoHideTimer) {
+          clearTimeout(autoHideTimer)
+          autoHideTimer = null
         }
-
-        snackbar.classList.remove('snackbar--enter', 'snackbar--entered')
-        snackbar.classList.add('snackbar--leave')
-
-        leaveId = setTimeout(() => instance.destroy(), ANIM_MS)
+        if (removeTimer || !snackbar.parentNode)
+          return
+        snackbar.classList.add('snackbar--hidden')
+        // 等滑出动画播完再摘除节点
+        removeTimer = setTimeout(remove, LEAVE_MS)
       },
 
       destroy: () => {
-        if (timeoutId) {
-          clearTimeout(timeoutId)
-          timeoutId = null
-        }
-        if (leaveId) {
-          clearTimeout(leaveId)
-          leaveId = null
-        }
-        if (snackbar.parentNode)
-          snackbar.parentNode.removeChild(snackbar)
-        this.instances.delete(id)
+        remove()
       },
 
       updateMessage: (newMessage: string) => {
@@ -143,31 +173,28 @@ class SnackbarManager {
       },
     }
 
+    // 可选 action：主色文字胶囊；常驻卡点击后销毁，普通卡收起
     if (options.actionText) {
       const actionButton = document.createElement('button')
       actionButton.type = 'button'
-      actionButton.className = 'snackbar-action'
+      actionButton.className = 'snackbar__action'
       actionButton.textContent = options.actionText
       actionButton.addEventListener('click', () => {
         options.onAction?.()
-        // alwaysShow 的 snackbar 点击后直接销毁，否则走隐藏动画
         if (options.alwaysShow)
           instance.destroy()
         else
           instance.hide()
       })
-      content.appendChild(actionButton)
+      snackbar.appendChild(actionButton)
     }
 
+    // 右侧 × 关闭（32px 热区）
     const closeButton = document.createElement('button')
     closeButton.type = 'button'
-    closeButton.className = 'snackbar-close'
-    closeButton.setAttribute('aria-label', '关闭提示')
-    closeButton.innerHTML = `
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M9 3L3 9M3 3L9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    `
+    closeButton.className = 'snackbar__close'
+    closeButton.setAttribute('aria-label', '关闭')
+    closeButton.innerHTML = createIconSvg(CLOSE_ICON_PATH)
     closeButton.addEventListener('click', () => {
       options.onClose?.()
       if (options.alwaysShow)
@@ -175,106 +202,15 @@ class SnackbarManager {
       else
         instance.hide()
     })
-
-    snackbar.appendChild(content)
     snackbar.appendChild(closeButton)
-    snackbar.dataset.snackbarId = id
-    container.appendChild(snackbar)
 
+    container.appendChild(snackbar)
     this.instances.set(id, instance)
 
-    // 堆叠上限：连点受限操作时别堆成塔，超出就摘掉最旧的一条
-    while (container.children.length > MAX_STACK) {
-      const oldest = container.firstElementChild as HTMLElement | null
-      if (!oldest || oldest === snackbar)
-        break
-      const stale = this.instances.get(oldest.dataset.snackbarId || '')
-      if (stale)
-        stale.destroy()
-      else
-        oldest.remove()
-    }
-
-    return instance
-  }
-
-  show(options: SnackbarOptions): SnackbarInstance {
-    if (this.isDestroyed)
-      throw new Error('SnackbarManager has been destroyed')
-
-    // 指定了 id 就复用同一条：只换文案并重置计时，不新增一行
-    if (options.id) {
-      const existingInstance = this.instances.get(options.id)
-      if (existingInstance) {
-        existingInstance.updateMessage(options.message)
-        existingInstance.show()
-        return existingInstance
-      }
-    }
-
-    const instance = this.createSnackbar(options)
+    // 强制回流后移除隐藏类，触发 slide+fade 入场
+    void snackbar.offsetHeight
     instance.show()
     return instance
-  }
-
-  // 封装了常用的几个函数
-  success(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-    return this.show({
-      message,
-      actionText,
-      type: 'success',
-      duration: 2600,
-      position: 'bottom',
-      onAction,
-    })
-  }
-
-  error(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-    return this.show({
-      message,
-      actionText,
-      type: 'error',
-      duration: 4000,
-      position: 'top',
-      onAction,
-    })
-  }
-
-  info(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-    return this.show({
-      message,
-      actionText,
-      type: 'info',
-      duration: 2600,
-      position: 'bottom',
-      onAction,
-    })
-  }
-
-  warning(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-    return this.show({
-      message,
-      actionText,
-      type: 'warning',
-      duration: 3200,
-      position: 'top',
-      onAction,
-    })
-  }
-
-  hide(id: string): void {
-    this.instances.get(id)?.hide()
-  }
-
-  destroy(): void {
-    for (const instance of this.instances.values())
-      instance.destroy()
-    for (const container of this.containers.values()) {
-      if (container.parentNode)
-        container.parentNode.removeChild(container)
-    }
-    this.containers.clear()
-    this.isDestroyed = true
   }
 }
 
@@ -289,8 +225,7 @@ export function showSnackbar(options: SnackbarOptions): SnackbarInstance {
   return snackbar.show(options)
 }
 
-/** 按 id 收起一条 snackbar（常驻通知切模式时用）。 */
-export function hideSnackbar(id: string): void {
+export function hideSnackbar(id: string) {
   snackbar.hide(id)
 }
 
@@ -301,7 +236,7 @@ export function hideSnackbar(id: string): void {
  * @param {Function} onAction 操作回调
  */
 export function showSuccess(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-  return snackbar.success(message, actionText, onAction)
+  return snackbar.show({ message, actionText, type: 'success', onAction })
 }
 
 /**
@@ -311,7 +246,7 @@ export function showSuccess(message: string, actionText?: string, onAction?: () 
  * @param {Function} onAction 操作回调
  */
 export function showError(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-  return snackbar.error(message, actionText, onAction)
+  return snackbar.show({ message, actionText, type: 'error', onAction })
 }
 
 /**
@@ -321,7 +256,7 @@ export function showError(message: string, actionText?: string, onAction?: () =>
  * @param {Function} onAction 操作回调
  */
 export function showInfo(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-  return snackbar.info(message, actionText, onAction)
+  return snackbar.show({ message, actionText, type: 'info', onAction })
 }
 
 /**
@@ -331,7 +266,7 @@ export function showInfo(message: string, actionText?: string, onAction?: () => 
  * @param {Function} onAction 操作回调
  */
 export function showWarning(message: string, actionText?: string, onAction?: () => void): SnackbarInstance {
-  return snackbar.warning(message, actionText, onAction)
+  return snackbar.show({ message, actionText, type: 'warning', onAction })
 }
 
 export default {

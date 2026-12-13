@@ -1,190 +1,169 @@
-/* ===== 全局提示条（toast）=====
-   showMsg()（src/components/MessageBox.tsx）与 showSnackbar()（src/utils/snackbar.ts）
-   共用这一套视觉与堆叠容器。
+/* ===================================================================
+ * 全站统一 toast（snackbar）样式
+ * 轻卡片：token 取色，暗色模式自动适配；禁止写死颜色
+ * =================================================================== */
 
-   堆叠：每个位置一个 flex 列容器，条目按顺序排布。
-   （旧实现是每条各自 position:fixed; left:50%，多条同时出现会重叠在同一个点上。）
-
-   层级：4000 —— 必须浮在一切覆盖层之上
-   （底栏 2000 / 站点头 2100 / 投币弹窗 2150 / 阅读器 2200–2400 / 小秋 2600 /
-     音乐上传 3200 / 确认弹窗 3600）。 */
-
+/* 容器：同一侧多条 toast 纵向堆叠，间距 10px；不拦截下层点击 */
 .snackbar-container {
   position: fixed;
-  right: 0;
-  left: 0;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  gap: 8px;
   align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   pointer-events: none;
+  /* 高于弹层（2600），保证 toast 永远置顶 */
+  z-index: 2800;
 }
 
-/* 一次性提示（showMsg）浮在一切覆盖层之上；
-   alwaysShow 的常驻通知保持旧层级 1000，别在全屏阅读器 / 播放器之上还杵着 */
-.snackbar-container--toast {
-  z-index: 4000;
-}
-
-.snackbar-container--notice {
-  z-index: 1000;
-}
-
+/* 顶部：避让全局头部 */
 .snackbar-container--top {
-  top: calc(var(--layout-header-h, 0px) + 10px);
+  top: calc(var(--layout-header-h, 56px) + 12px);
 }
 
+/* 底部：避让移动端底部导航与音乐播放条 */
 .snackbar-container--bottom {
-  bottom: calc(var(--layout-bottom-nav-h, 0px) + 10px);
+  bottom: calc(var(--layout-bottom-nav-h, 0px) + var(--music-bar-h, 0px) + 16px);
 }
 
+/* ---------------- 轻卡片 toast ---------------- */
 .snackbar {
-  --snack-accent: var(--color-info, #3b82f6);
-
   display: flex;
   align-items: center;
-  gap: 8px;
-
-  /* 小尺寸：宽度随文案收缩，最长 340px（旧版固定 min-width 280px，短提示也拖一大块） */
+  gap: 10px;
   box-sizing: border-box;
-  max-width: min(86vw, 340px);
-  padding: 7px 8px 7px 12px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--color-text, #1e293b);
-  background-color: var(--color-card, #fff);
-  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
-  border-left: 3px solid var(--snack-accent);
-  border-radius: 8px;
-  box-shadow: 0 6px 20px rgb(15 23 42 / 12%);
+  padding: 10px 8px 10px 12px;
+  min-width: 280px;
+  max-width: 100%;
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font-size: 14px;
+  pointer-events: auto;
   user-select: none;
   -webkit-user-select: none;
-  pointer-events: auto;
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-
-.snackbar--success {
-  --snack-accent: var(--color-success, #10b981);
-}
-
-.snackbar--error {
-  --snack-accent: var(--color-error, #ef4444);
-}
-
-.snackbar--info {
-  --snack-accent: var(--color-info, #3b82f6);
-}
-
-.snackbar--warning {
-  --snack-accent: var(--color-warning, #f59e0b);
-}
-
-/* 进出场：位移 12px + 淡入淡出，0.2s（与 snackbar.ts 的 ANIM_MS 一致） */
-.snackbar--enter,
-.snackbar--leave {
-  opacity: 0;
-}
-
-.snackbar--entered {
   opacity: 1;
   transform: translateY(0);
+  /* slide + fade，进出场统一 0.24s */
+  transition:
+    opacity 0.24s ease,
+    transform 0.24s ease;
 }
 
-.snackbar--top.snackbar--enter,
-.snackbar--top.snackbar--leave {
+/* 隐藏态：按所在侧决定滑出方向 */
+.snackbar--top.snackbar--hidden {
+  opacity: 0;
   transform: translateY(-12px);
 }
 
-.snackbar--bottom.snackbar--enter,
-.snackbar--bottom.snackbar--leave {
+.snackbar--bottom.snackbar--hidden {
+  opacity: 0;
   transform: translateY(12px);
 }
 
-.snackbar-content {
+/* 左侧语义色图标（tabler 线性，柔和底衬提升辨识度） */
+.snackbar__icon {
   display: flex;
-  flex: 1;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-}
-
-.snackbar-message {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: break-word;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.snackbar-action {
-  padding: 4px 8px;
-  font-size: 11px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--color-button-secondary, #334155);
-  background: var(--color-button-bg-secondary, #f1f5f9);
-  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
-  border-radius: 6px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
-}
-
-.snackbar-action:hover {
-  color: var(--color-button-hover, #fff);
-  background: var(--color-button-bg-hover, var(--accent-hover, #3d5170));
-}
-
-.snackbar-close {
-  display: flex;
-  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  color: var(--color-text-muted, #94a3b8);
-  background: transparent;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+}
+
+.snackbar__icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.snackbar--info .snackbar__icon {
+  color: var(--color-info);
+  background-color: var(--color-info-soft);
+}
+
+.snackbar--success .snackbar__icon {
+  color: var(--color-success);
+  background-color: var(--color-success-soft);
+}
+
+.snackbar--error .snackbar__icon {
+  color: var(--color-error);
+  background-color: var(--color-error-soft);
+}
+
+.snackbar--warning .snackbar__icon {
+  color: var(--color-warning);
+  background-color: var(--color-warning-soft);
+}
+
+/* 正文：14px 主文字色，可换行 */
+.snackbar__message {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* action：主色文字胶囊 */
+.snackbar__action {
+  flex-shrink: 0;
+  padding: 4px 12px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
   cursor: pointer;
-  opacity: 0.7;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.snackbar__action:hover {
+  background-color: var(--accent-soft);
+}
+
+.snackbar__action:active {
+  transform: scale(0.97);
+}
+
+/* 关闭按钮：32px 热区，视觉 14px */
+.snackbar__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease;
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
-.snackbar-close:hover {
-  color: var(--color-text, #1e293b);
-  background: var(--color-hover, rgba(44, 61, 86, 0.06));
-  opacity: 1;
+.snackbar__close:hover {
+  background-color: var(--color-hover);
+  color: var(--color-text);
 }
 
-@media screen and (max-width: 768px) {
-  .snackbar-container--bottom {
-    /* 手机：让开底栏（含 home 条安全区） */
-    bottom: calc(var(--layout-bottom-nav-h, 52px) + 10px);
-  }
-
-  .snackbar {
-    max-width: min(88vw, 320px);
-  }
-}
-
-@media screen and (prefers-reduced-motion: reduce) {
-  .snackbar {
-    transition: none;
-  }
-
-  .snackbar--enter,
-  .snackbar--leave {
-    opacity: 0;
-    transform: none;
-  }
+.snackbar__close svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }

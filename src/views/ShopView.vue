@@ -4,7 +4,6 @@ import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getShopCarousel, getShopProducts } from '@/api/shop'
-import PageSkeleton from '@/components/PageSkeleton.vue'
 import ShopHeroCarousel from '@/components/shop/ShopHeroCarousel.vue'
 import ShopProductCard from '@/components/shop/ShopProductCard.vue'
 
@@ -65,6 +64,9 @@ const statsText = computed(() => {
   return `共 ${n} 件 · 在售 ${onsale}`
 })
 
+/* 仅用于空态展示：有搜索词但无结果时展示"没有找到相关商品" */
+const hasSearchText = computed(() => searchKeyword.value.trim() !== '')
+
 async function loadProducts() {
   loading.value = true
   try {
@@ -90,6 +92,7 @@ watch(() => route.path, () => {
 
 <template>
   <div class="shop-zone shop-page">
+    <!-- 页头：标题 + 统计 + 发布（全站唯一的红色发布钮体系） -->
     <header class="shop-page__head">
       <div class="shop-page__head-text">
         <h1 class="shop-page__title">
@@ -100,7 +103,7 @@ watch(() => route.path, () => {
         </p>
       </div>
       <button type="button" class="shop-page__publish" @click="router.push('/shop/sale')">
-        <Icon icon="tabler:plus" width="14" height="14" />
+        <Icon icon="tabler:plus" width="14" height="14" aria-hidden="true" />
         <span>发布</span>
       </button>
     </header>
@@ -108,25 +111,26 @@ watch(() => route.path, () => {
     <section class="shop-page__hero">
       <ShopHeroCarousel v-if="isMain" :urls="carouselUrls" />
       <div v-else class="shop-page__hero-placeholder">
-        <Icon icon="tabler:package" width="22" height="22" />
+        <Icon icon="tabler:package" width="22" height="22" aria-hidden="true" />
         <span>管理你发布的商品</span>
       </div>
     </section>
 
+    <!-- 胶囊搜索框（对齐顶栏搜索）：标签灰底、聚焦主色描边，搜索钮并入胶囊右端 -->
     <div class="shop-page__search">
-      <Icon icon="tabler:search" width="15" height="15" class="shop-page__search-ico" />
       <input
         v-model="searchKeyword"
         type="search"
         :placeholder="isMain ? '搜索商品名或描述' : '搜索我的商品'"
         @keydown.enter="loadProducts"
       >
-      <button type="button" class="shop-page__search-go" @click="loadProducts">
-        搜索
+      <button type="button" class="shop-page__search-go" aria-label="搜索" @click="loadProducts">
+        <Icon icon="tabler:search" width="18" height="18" aria-hidden="true" />
       </button>
     </div>
 
-    <nav class="shop-page__chips" role="group" :aria-label="isMain ? '价格筛选' : '状态筛选'">
+    <!-- 频道式筛选 chips：选中态浅灰胶囊 -->
+    <nav v-scroll-fade class="shop-page__chips" style="--xfade-bg: var(--shop-bg)" role="group" :aria-label="isMain ? '价格筛选' : '状态筛选'">
       <template v-if="isMain">
         <button
           v-for="r in PRICE_RANGES"
@@ -153,10 +157,19 @@ watch(() => route.path, () => {
       </template>
     </nav>
 
-    <PageSkeleton v-if="loading" class="shop-page__skeleton" variant="grid" :count="8" />
+    <div v-if="loading" class="shop-page__state">
+      <Icon icon="tabler:loader-2" class="shop-page__spin" width="20" height="20" aria-hidden="true" />
+      <span>加载中…</span>
+    </div>
+
+    <!-- 搜索无结果：居中弱化空态 -->
+    <div v-else-if="filteredProducts.length === 0 && hasSearchText" class="shop-page__state shop-page__state--search">
+      <Icon icon="tabler:search" width="36" height="36" aria-hidden="true" />
+      <p>没有找到相关商品</p>
+    </div>
 
     <div v-else-if="filteredProducts.length === 0" class="shop-page__state shop-page__state--empty">
-      <Icon :icon="isMain ? 'tabler:mood-empty' : 'tabler:package-off'" width="32" height="32" />
+      <Icon :icon="isMain ? 'tabler:mood-empty' : 'tabler:package-off'" width="36" height="36" aria-hidden="true" />
       <p>{{ isMain ? '暂无在售商品' : '还没有发布商品' }}</p>
       <button type="button" class="shop-page__state-cta" @click="router.push('/shop/sale')">
         去发布
@@ -176,17 +189,19 @@ watch(() => route.path, () => {
 <style scoped lang="scss">
 .shop-page {
   width: 100%;
-  padding: 0 0 6px;
+  padding: 2px 0 8px;
   box-sizing: border-box;
+  color: var(--color-text);
 }
 
+/* 页头 */
 .shop-page__head {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .shop-page__head-text {
@@ -196,9 +211,9 @@ watch(() => route.path, () => {
 
 .shop-page__title {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 800;
-  color: var(--shop-text, var(--chat-text));
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -206,30 +221,38 @@ watch(() => route.path, () => {
 
 .shop-page__sub {
   margin: 2px 0 0;
-  font-size: 11px;
-  color: var(--shop-muted, var(--chat-text-secondary));
+  font-size: 12px;
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 
+/* 发布按钮：全站发布类红色胶囊 */
 .shop-page__publish {
   flex-shrink: 0;
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: 3px;
-  padding: 6px 10px;
+  padding: 7px 14px;
   border: none;
-  border-radius: 7px;
-  background: var(--chat-accent);
-  color: var(--chat-unread-text, #fff);
-  font-size: 11px;
+  border-radius: var(--radius-full);
+  background: var(--color-to-post-bg);
+  color: var(--color-to-post);
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  cursor: pointer;
+  transition: opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
+    opacity: 0.9;
+  }
 }
 
+/* 轮播 / 占位 */
 .shop-page__hero {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 
   :deep(.shop-hero) {
     margin-bottom: 0;
@@ -243,65 +266,86 @@ watch(() => route.path, () => {
   justify-content: center;
   gap: 6px;
   height: 120px;
-  border: 1px dashed var(--shop-border, var(--chat-border));
-  border-radius: 8px;
-  background: var(--shop-card, var(--chat-bg-elevated));
-  color: var(--shop-muted, var(--chat-text-secondary));
-  font-size: 12px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  color: var(--color-text-muted);
+  font-size: 13px;
   white-space: nowrap;
 }
 
+/* 胶囊搜索框（参照顶栏搜索）：灰底无边框，聚焦主色描边；搜索钮并入右端 */
 .shop-page__search {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 6px;
-  padding: 3px 3px 3px 8px;
-  border: 1px solid var(--shop-border, var(--chat-border));
-  border-radius: 8px;
-  background: var(--shop-card, var(--chat-bg-elevated));
-}
+  gap: 6px;
+  height: 40px;
+  margin-bottom: 10px;
+  padding: 0 5px 0 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 
-.shop-page__search-ico {
-  flex-shrink: 0;
-  color: var(--shop-muted, var(--chat-text-secondary));
+  &:focus-within {
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
 }
 
 .shop-page__search input {
   flex: 1;
   min-width: 0;
-  min-height: 28px;
+  height: 100%;
   border: none;
   outline: none;
-  font-size: 12px;
-  color: var(--shop-text, var(--chat-text));
+  font-size: 14px;
+  color: var(--color-text);
   background: transparent;
 
   &::placeholder {
-    color: var(--shop-muted, var(--chat-text-secondary));
-    opacity: 0.85;
+    color: var(--color-text-muted);
+  }
+
+  /* 去掉原生搜索框的清除/装饰样式 */
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
   }
 }
 
+/* 右端搜索钮：透明图标钮，hover 浅灰底（与顶栏搜索提交钮同语言） */
 .shop-page__search-go {
   flex-shrink: 0;
-  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: none;
-  border-radius: 6px;
-  background: var(--chat-accent-soft, #fff5eb);
-  color: var(--chat-accent);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 
+/* 频道式筛选 chips：默认透明底灰字，激活浅灰胶囊 */
 .shop-page__chips {
   display: flex;
   flex-wrap: nowrap;
-  gap: 5px;
-  margin-bottom: 6px;
+  gap: 6px;
+  margin-bottom: 10px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -313,23 +357,34 @@ watch(() => route.path, () => {
 
 .shop-page__chip {
   flex: 0 0 auto;
-  padding: 4px 10px;
-  border: 1px solid var(--shop-border, var(--chat-border));
-  border-radius: 999px;
-  background: var(--shop-card, var(--chat-bg-elevated));
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--shop-muted, var(--chat-text-secondary));
+  margin: 0;
+  padding: 6px 15px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--color-text-secondary);
   white-space: nowrap;
-  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
-  &--on {
-    border-color: var(--chat-accent);
-    background: var(--chat-accent-soft, #fff5eb);
-    color: var(--chat-accent);
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+
+  &--on,
+  &--on:hover {
+    color: var(--color-text);
+    background: var(--color-tag-bg);
+    font-weight: 700;
   }
 }
 
+/* 加载 / 空状态 */
 .shop-page__state {
   display: flex;
   flex-wrap: nowrap;
@@ -338,28 +393,55 @@ watch(() => route.path, () => {
   gap: 6px;
   min-height: 96px;
   padding: 12px;
-  color: var(--shop-muted, var(--chat-text-secondary));
-  font-size: 12px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.shop-page__state--search {
+  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 36px 16px;
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-text-muted);
+  }
 }
 
 .shop-page__state--empty {
   flex-direction: column;
   flex-wrap: wrap;
-  border: 1px dashed var(--shop-border, var(--chat-border));
-  border-radius: 8px;
-  background: var(--shop-card, var(--chat-bg-elevated));
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  padding: 28px 16px;
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+  }
 }
 
 .shop-page__state-cta {
-  padding: 6px 14px;
+  margin-top: 4px;
+  padding: 8px 20px;
   border: none;
-  border-radius: 7px;
-  background: var(--chat-accent);
-  color: var(--chat-unread-text, #fff);
-  font-size: 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-to-post-bg);
+  color: var(--color-to-post);
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
+    opacity: 0.9;
+  }
 }
 
 .shop-page__spin {
@@ -372,9 +454,36 @@ watch(() => route.path, () => {
   }
 }
 
+/* 商品卡网格：响应式自动填充（240 起），窄屏兜底 min(240px, 100%) 防溢出；
+   间距对齐信息流节奏（移动端列 8 行 10），移动端保持双列 */
 .shop-page__list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+}
+
+@media screen and (max-width: 560px) {
+  .shop-page__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
+}
+
+/* 移动端：筛选 chips 并入全站筛选语言（默认灰底填充、激活主色 soft 底主色字；
+   基础规则是 PC 方言「透明底 + 灰底激活」。媒体查询置于所有基础规则之后） */
+@media screen and (max-width: 768px) {
+  .shop-page__chip {
+    background: var(--color-tag-bg);
+
+    &:hover {
+      background: var(--color-hover);
+    }
+
+    &--on,
+    &--on:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+  }
 }
 </style>

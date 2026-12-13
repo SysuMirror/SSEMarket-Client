@@ -1,26 +1,17 @@
 <!-- eslint-disable vue/html-self-closing -->
 <script setup lang="ts">
-import type { Picker as EmojiMartPicker } from 'emoji-mart'
+import { Icon } from '@iconify/vue'
 
-import type { StaffAlias } from '@/api/staff/staff'
-
-// 注意：本组件的图标是内联 SVG（tabler 图标 path 数据），不走 @iconify/vue 的
-// 运行时 API 拉取——api.iconify.design 在部分国内网络下不可达，曾导致编辑器
-// 工具栏图标在桌面端整体空白（手机端网络可通所以正常）。见 2026-11-17 修复。
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { uploadFile, uploadPhoto } from '@/api/editPostAndComment/utils'
 
 import { showMsg } from '@/components/MessageBox'
-import { primeMentionCache } from '@/composables/useMentionResolve'
-import { useStaffAliases } from '@/composables/useStaffAliases'
-import { extractBaseShortcode } from '@/utils/emojiShortcode'
-import { buildMentionPrefix } from '@/utils/mention'
-import LoadingSpinner from './LoadingSpinner.vue'
+import KaomojiPicker from './KaomojiPicker.vue'
 import MarkdownContainer from './MarkdownContainer.vue'
 
 /**
- * Markdown 编辑器(GitHub/Discourse 式):
- * 单行图标工具栏 + 选中即包裹 + 键盘快捷键 + 列表自动续行 + 预览切换。
+ * Markdown 编辑器:
+ * 单行图标工具栏 + 选中即包裹 + 键盘快捷键 + 列表自动续行 + 编辑/预览胶囊切换。
  * compact=评论区(2~6 行自动增高) / fill=发帖页(占满剩余高度)。
  */
 
@@ -72,20 +63,13 @@ const modelValue = defineModel({
 
 /* ---------------- 图片上传(点击/粘贴) ---------------- */
 
-// 上传中状态：工具栏按钮转圈、禁用重复点击，避免大图/动图上传期间无反馈
-const imageUploading = ref(false)
-const fileUploading = ref(false)
-
 function openImagePicker() {
-  if (imageUploading.value)
-    return
   fileInputRef.value?.click()
 }
 
 async function upload(file: File) {
-  if (!file || imageUploading.value)
+  if (!file)
     return
-  imageUploading.value = true
   try {
     const data = await uploadPhoto(file)
     showMsg(data.message)
@@ -94,9 +78,6 @@ async function upload(file: File) {
   catch (error) {
     console.error('Error uploading file:', error)
     showMsg('上传失败，请重试')
-  }
-  finally {
-    imageUploading.value = false
   }
 }
 
@@ -109,17 +90,14 @@ async function handleImageUpload(event: Event) {
 }
 
 function openFilePicker() {
-  if (fileUploading.value)
-    return
   fileUploadRef.value?.click()
 }
 
 async function handleFileUpload(event: Event) {
   const el = event.target as HTMLInputElement
   const file = el.files?.[0]
-  if (!file || fileUploading.value)
+  if (!file)
     return
-  fileUploading.value = true
   try {
     const data = await uploadFile(file)
     showMsg(data.message)
@@ -130,7 +108,6 @@ async function handleFileUpload(event: Event) {
     showMsg('上传失败，请重试')
   }
   finally {
-    fileUploading.value = false
     el.value = ''
   }
 }
@@ -151,7 +128,7 @@ async function handlePaste(event: ClipboardEvent) {
   }
 }
 
-/* ---------------- 格式化 ---------------- */
+/* ---------------- 格式化:行内包裹 + 行级前缀 + 块级插入 ---------------- */
 
 type FormatKind
   = | 'heading'
@@ -165,6 +142,7 @@ type FormatKind
     | 'hr'
     | 'code'
 
+/** 行内包裹型:有选中→包裹选区;无选中→插入占位并选中占位文字 */
 const INLINE_WRAPPERS: Partial<Record<FormatKind, { token: string, placeholder: string }>> = {
   bold: { token: '**', placeholder: '粗体' },
   italic: { token: '*', placeholder: '斜体' },
@@ -172,6 +150,7 @@ const INLINE_WRAPPERS: Partial<Record<FormatKind, { token: string, placeholder: 
   code: { token: '`', placeholder: '代码' },
 }
 
+/** 行级前缀型:对选中区域涉及的每一行加/加不了就新起一行 */
 const LINE_PREFIXES: Partial<Record<FormatKind, { marker: string, placeholder: string }>> = {
   heading: { marker: '### ', placeholder: '标题' },
   quote: { marker: '> ', placeholder: '引用' },
@@ -194,6 +173,59 @@ function insertAtCursor(text: string, selectOffset?: [number, number]) {
   })
 }
 
+defineExpose({ insertAtCursor })
+
+/* ---------------- 颜文字表情面板 ---------------- */
+
+const kaomojiOpen = ref(false)
+const kaomojiBtn = useTemplateRef<HTMLElement>('kaomojiBtn')
+
+/** 触屏设备（无 hover 的粗指针）：表情面板与软键盘互斥，避免插入后互相抢屏 */
+const isCoarse
+  = typeof window !== 'undefined'
+    && window.matchMedia('(hover: none) and (pointer: coarse)').matches
+
+function toggleKaomoji() {
+  if (isPreview.value)
+    isPreview.value = false
+  kaomojiOpen.value = !kaomojiOpen.value
+  // 触屏开面板即收键盘：面板顶替键盘区域，插入时不回焦可连点
+  if (kaomojiOpen.value && isCoarse)
+    textarea.value?.blur()
+}
+
+function insertKaomoji(face: string) {
+  // 已有内容的行中追加时补一个空格分隔，行首/空白后直插
+  const el = textarea.value
+  const prev = el && el.selectionStart > 0 ? modelValue.value[el.selectionStart - 1] : ''
+  const text = prev && !/[\s（([【]/.test(prev) ? ` ${face}` : face
+  if (!el) {
+    modelValue.value += text
+    return
+  }
+  const s = el.selectionStart
+  const e = el.selectionEnd
+  modelValue.value = modelValue.value.slice(0, s) + text + modelValue.value.slice(e)
+  const caret = s + text.length
+  if (isCoarse) {
+    // 触屏不回焦（键盘保持收起、面板常驻），只推进光标缓存供下次插入接续
+    el.setSelectionRange(caret, caret)
+  }
+  else {
+    nextTick(() => {
+      el.focus()
+      el.setSelectionRange(caret, caret)
+    })
+  }
+}
+
+/** 触屏点输入框 = 收面板唤键盘（互斥的另一侧；桌面允许面板开着打字） */
+function onEditorFocusIn(e: FocusEvent) {
+  if (kaomojiOpen.value && isCoarse && e.target === textarea.value)
+    kaomojiOpen.value = false
+}
+
+/** 对选区涉及的行区间做前缀处理(选中多行时逐行加前缀) */
 function prefixLines(marker: string, placeholder: string) {
   const el = textarea.value
   if (!el)
@@ -208,12 +240,14 @@ function prefixLines(marker: string, placeholder: string) {
   const isEmpty = s === e && block.trim() === ''
 
   if (isEmpty) {
+    // 空行:插入「marker 占位」并选中占位文字
     insertAtCursor(`${marker}${placeholder}`, [-placeholder.length, 0])
     return
   }
   const lines = block.split('\n')
   const prefixed = lines.map((ln, i) => {
     const mk = marker === LINE_PREFIXES.ol!.marker ? `${i + 1}. ` : marker
+    // 已有同名前缀的行不重复加(无序列表再点一次不加「- -」;撤销能力交给用户手删)
     return mk + ln
   })
   const next = prefixed.join('\n')
@@ -237,6 +271,7 @@ function applyFormat(kind: FormatKind) {
     const e = el.selectionEnd
     if (s !== e) {
       const sel = modelValue.value.slice(s, e)
+      // 已包裹则解开,否则包裹
       if (sel.startsWith(inline.token) && sel.endsWith(inline.token) && sel.length >= inline.token.length * 2) {
         const inner = sel.slice(inline.token.length, -inline.token.length)
         modelValue.value = modelValue.value.slice(0, s) + inner + modelValue.value.slice(e)
@@ -276,254 +311,12 @@ function applyFormat(kind: FormatKind) {
   }
 }
 
-/* ---------------- @ 职位提及（居中/轻量弹窗） ---------------- */
-
-const { staffAliases } = useStaffAliases()
-const mentionOpen = ref(false)
-const mentionFilter = ref('')
-const mentionInputRef = useTemplateRef<HTMLInputElement>('mentionInput')
-
-const filteredStaffAliases = computed(() => {
-  const q = mentionFilter.value.trim().toLowerCase()
-  if (!q)
-    return staffAliases.value
-  return staffAliases.value.filter(
-    a => a.alias.toLowerCase().includes(q) || a.title.toLowerCase().includes(q),
-  )
-})
-
-const MENTION_PAGE_SIZE = 5
-const mentionPage = ref(1)
-
-const totalMentionPages = computed(() =>
-  Math.max(1, Math.ceil(filteredStaffAliases.value.length / MENTION_PAGE_SIZE)),
-)
-
-const pagedStaffAliases = computed(() => {
-  const start = (mentionPage.value - 1) * MENTION_PAGE_SIZE
-  return filteredStaffAliases.value.slice(start, start + MENTION_PAGE_SIZE)
-})
-
-function prevMentionPage() {
-  if (mentionPage.value > 1)
-    mentionPage.value--
-}
-
-function nextMentionPage() {
-  if (mentionPage.value < totalMentionPages.value)
-    mentionPage.value++
-}
-
-watch(mentionFilter, () => {
-  mentionPage.value = 1
-})
-
-watch(mentionOpen, (open) => {
-  if (open) {
-    mentionPage.value = 1
-    if (isPreview.value)
-      isPreview.value = false
-    // 聚焦时防止页面滚动
-    nextTick(() => mentionInputRef.value?.focus({ preventScroll: true }))
-  }
-})
-
-function closeMention() {
-  mentionOpen.value = false
-  // 关闭后重新聚焦到输入框，保持连贯体验
-  nextTick(() => textarea.value?.focus({ preventScroll: true }))
-}
-
-function toggleMention() {
-  mentionOpen.value = !mentionOpen.value
-  if (mentionOpen.value) {
-    mentionFilter.value = ''
-  }
-}
-
-function pickStaffAlias(a: StaffAlias) {
-  insertAtCursor(buildMentionPrefix(a.alias))
-  primeMentionCache(a.alias, a.userID)
-  closeMention()
-}
-
-// 暴露关闭方法给父组件，方便父组件“收起”时同步关闭弹窗
-defineExpose({ insertAtCursor, closeMention })
-
-/* ---------------- 表情选择器（emoji-mart，按需动态加载） ---------------- */
-
-/**
- * emoji-mart 组件 + 全量表情数据体积可观，这里首次点开表情按钮才动态 import，
- * 不点开就不占任何加载体积；加载后复用同一实例（模块级缓存）：
- * 同页多个评论框共享面板，「常用表情」记录自然全局保留。
- * 实例是 web component（Shadow DOM 自带样式，不受站点 CSS 影响），
- * 命令式挂到 Teleport 出去的宿主 div 上。
- */
-let emojiPickerLoad: Promise<EmojiMartPicker> | null = null
-
-const emojiOpen = ref(false)
-const emojiLoading = ref(false)
-const emojiButtonRef = useTemplateRef<HTMLButtonElement>('emojiButton')
-const emojiHostRef = useTemplateRef<HTMLDivElement>('emojiHost')
-const emojiPopStyle = ref<Record<string, string>>({})
-
-/** emoji-mart 面板默认尺寸（px），仅用于定位与视口收敛估算 */
-const EMOJI_POP_WIDTH = 352
-const EMOJI_POP_HEIGHT = 435
-
-function currentEmojiTheme(): 'dark' | 'light' {
-  return document.body.classList.contains('dark-mode') ? 'dark' : 'light'
-}
-
-/** 面板锚定在表情按钮下方（右对齐），越界时向内收敛 / 翻到按钮上方 */
-function positionEmojiPop() {
-  const btn = emojiButtonRef.value
-  if (!btn)
-    return
-  const GAP = 8
-  const MARGIN = 8
-  const rect = btn.getBoundingClientRect()
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-  const width = Math.min(EMOJI_POP_WIDTH, vw - MARGIN * 2)
-  let left = rect.right - width
-  left = Math.max(MARGIN, Math.min(left, vw - width - MARGIN))
-  let top = rect.bottom + GAP
-  if (top + EMOJI_POP_HEIGHT > vh - MARGIN)
-    top = Math.max(MARGIN, rect.top - EMOJI_POP_HEIGHT - GAP)
-  emojiPopStyle.value = {
-    left: `${Math.round(left)}px`,
-    top: `${Math.round(top)}px`,
-    width: `${Math.round(width)}px`,
-  }
-}
-
-/**
- * 选中表情后直接插入 Unicode 字符（所见即所得）：
- * 评论表已确认为 utf8mb4，存原生字符安全；肤色选择也能完整保留。
- * 自定义表情（二期集市表情包）没有 native 字段，届时回退插入 shortcode，
- * 由 MarkdownContainer 的 markdown-it-emoji 插件渲染。
- * 手写 :smile: 的渲染支持不受影响。
- */
-function handleEmojiSelect(emoji: { id?: string, native?: string, shortcodes?: string }) {
-  const insert = emoji.native || extractBaseShortcode(emoji.shortcodes, emoji.id)
-  if (insert)
-    insertAtCursor(insert)
-}
-
-function loadEmojiPicker(): Promise<EmojiMartPicker> {
-  if (!emojiPickerLoad) {
-    emojiPickerLoad = (async () => {
-      const [{ Picker }, { default: data }] = await Promise.all([
-        import('emoji-mart'),
-        import('@emoji-mart/data'),
-      ])
-      return new Picker({
-        data,
-        locale: 'zh',
-        // dynamicWidth 依赖 ResizeObserver 反复重算 perLine 并重置网格，
-        // 外层是 position:fixed 弹层时容易出现测量竞态：只有顶部几行渲染，
-        // 后续分类（动物与自然/食物与饮品等）永远不填充（桌面端高发）。
-        // 改为固定列数，配合 CSS 给定明确宽高，渲染结果稳定。
-        perLine: 9,
-        onEmojiSelect: handleEmojiSelect,
-        onClickOutside: closeEmoji,
-      })
-    })()
-    // 失败不缓存：瞬时网络问题不该让之后的点击永远失败，清空让下次重试
-    emojiPickerLoad.catch(() => {
-      emojiPickerLoad = null
-    })
-  }
-  return emojiPickerLoad
-}
-
-async function openEmoji() {
-  if (isPreview.value)
-    isPreview.value = false
-  positionEmojiPop()
-  emojiOpen.value = true
-  emojiLoading.value = true
-  try {
-    const picker = await loadEmojiPicker()
-    // 每次打开时同步站点明暗主题（body.dark-mode）
-    picker.update({ theme: currentEmojiTheme() })
-    await nextTick()
-    if (emojiHostRef.value)
-      emojiHostRef.value.replaceChildren(picker as unknown as HTMLElement)
-  }
-  catch (error) {
-    console.error('emoji picker load failed:', error)
-    showMsg('表情面板加载失败，请重试')
-    emojiOpen.value = false
-  }
-  finally {
-    emojiLoading.value = false
-  }
-}
-
-function closeEmoji() {
-  emojiOpen.value = false
-}
-
-function toggleEmoji() {
-  if (emojiOpen.value)
-    closeEmoji()
-  else
-    void openEmoji()
-}
-
-function handleEmojiKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && emojiOpen.value)
-    closeEmoji()
-}
-
-function handleEmojiResize() {
-  if (emojiOpen.value)
-    positionEmojiPop()
-}
-
-/**
- * 意图触发预取：用户第一次与编辑器交互（聚焦输入框等）时才后台预取
- * 表情面板的动态 chunk（组件 ~77KB + 表情数据 ~433KB，约 150KB gzip）。
- * 刻意不用「页面空闲即预取」：慢链路上后台下载会与正在加载的图片抢带宽，
- * 拖慢主站首屏。意图触发下，不碰评论框的用户一个字节都不下载；开始输入
- * 的用户在打字期间 chunk 已就绪，点开表情面板即时弹出。
- * 整页只触发一次（选择器实例全局共享），失败静默，点开时会再试。
- */
-let emojiPrefetchScheduled = false
-
-function scheduleEmojiPrefetch() {
-  if (emojiPrefetchScheduled)
-    return
-  emojiPrefetchScheduled = true
-  loadEmojiPicker().catch(() => {
-    // 预取失败允许下一次交互再试
-    emojiPrefetchScheduled = false
-  })
-}
-
-onMounted(() => {
-  document.addEventListener('keydown', handleEmojiKeydown)
-  window.addEventListener('resize', handleEmojiResize)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleEmojiKeydown)
-  window.removeEventListener('resize', handleEmojiResize)
-  closeEmoji()
-})
-
-watch(isPreview, (preview) => {
-  if (preview)
-    closeEmoji()
-})
-
-/* ---------------- 键盘 ---------------- */
+/* ---------------- 键盘:Ctrl+B/I/S、Ctrl+Enter 发送、回车续列表 ---------------- */
 
 function handleKeydown(event: KeyboardEvent) {
   const mod = event.ctrlKey || event.metaKey
 
+  // 中文输入法合成中的回车/快捷键不拦截
   if (event.isComposing)
     return
 
@@ -542,6 +335,7 @@ function handleKeydown(event: KeyboardEvent) {
     }
   }
 
+  // 回车自动续列表;Shift+Enter 交给软换行
   if (event.key === 'Enter' && !event.shiftKey) {
     const el = textarea.value
     if (!el)
@@ -553,13 +347,12 @@ function handleKeydown(event: KeyboardEvent) {
     const upto = modelValue.value.slice(0, s)
     const lineStart = upto.lastIndexOf('\n') + 1
     const curLine = upto.slice(lineStart)
-    // (\S.*)? 替代 (.*)：\s+ 与 .* 可交换空白字符造成多项式回溯；
-    // m[4] 只做真值判断，语义不变（贪婪 \s+ 本就吃光全部空白）。
-    const m = curLine.match(/^(\s*)([-*+]|\d+[.)])(\s+)(\S.*)?$/)
+    const m = curLine.match(/^(\s*)([-*+]|\d+[.)])(\s+)(.*)$/)
     if (!m)
       return
     event.preventDefault()
     const rest = m[4]
+    // 空列表项上回车:退出列表(清掉当前行的标记)
     if (!rest) {
       modelValue.value = modelValue.value.slice(0, lineStart) + modelValue.value.slice(s)
       nextTick(() => {
@@ -582,6 +375,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 /* ---------------- 自动增高 ---------------- */
 
+/** 评论区 compact：最少 4 行，最多 6 行，超出后框内滚动 */
 const COMPACT_MIN_LINES = 4
 const COMPACT_MAX_LINES = 6
 
@@ -609,6 +403,7 @@ function autoResize() {
     const maxH = Math.ceil(padding + lineHeight * COMPACT_MAX_LINES)
     el.style.minHeight = `${minH}px`
     el.style.maxHeight = `${maxH}px`
+    // 先重置高度再测量，避免 scrollHeight 被旧高度卡住
     el.style.height = 'auto'
     el.style.overflowY = 'hidden'
     const scrollH = el.scrollHeight
@@ -626,9 +421,13 @@ function autoResize() {
 }
 
 function handleInput(event: Event) {
+  const top = document.body.scrollTop
   const el = event.target as HTMLTextAreaElement
   modelValue.value = el.value
   autoResize()
+  nextTick(() => {
+    document.body.scrollTop = top
+  })
 }
 
 onMounted(() => {
@@ -643,9 +442,18 @@ watch(textarea, (el) => {
     nextTick(() => autoResize())
 })
 
-watch(() => props.fill, () => nextTick(autoResize))
-watch(() => props.compact, () => nextTick(autoResize))
-watch(modelValue, () => nextTick(autoResize))
+watch(() => props.fill, () => {
+  nextTick(autoResize)
+})
+
+watch(() => props.compact, () => {
+  nextTick(autoResize)
+})
+
+watch(modelValue, () => {
+  nextTick(autoResize)
+})
+
 watch(isPreview, (preview) => {
   if (!preview)
     nextTick(autoResize)
@@ -657,167 +465,111 @@ watch(isPreview, (preview) => {
     id="mdRoot"
     class="md-editor"
     :class="{ 'md-editor--compact': compact, 'md-editor--fill': fill }"
-    @focusin.once="scheduleEmojiPrefetch"
+    @focusin="onEditorFocusIn"
   >
     <div class="md-editor__toolbar">
-      <div class="md-editor__tools" role="toolbar" aria-label="格式化工具">
-        <button type="button" class="md-editor__tool" title="标题 (行首 ###)" @mousedown.prevent @click="applyFormat('heading')">
-          <span class="md-editor__glyph md-editor__glyph--h">H</span>
+      <!-- 左侧:格式化图标组(窄屏横向滑动),竖线分隔 -->
+      <div v-scroll-fade class="md-editor__tools" role="toolbar" aria-label="格式化工具">
+        <button type="button" class="md-editor__tool" title="标题 (行首 ###)" @click="applyFormat('heading')">
+          <Icon icon="tabler:heading" width="17" height="17" aria-hidden="true" />
         </button>
-        <button type="button" class="md-editor__tool" title="粗体 (Ctrl+B)" @mousedown.prevent @click="applyFormat('bold')">
-          <span class="md-editor__glyph md-editor__glyph--b">B</span>
+        <button type="button" class="md-editor__tool" title="粗体 (Ctrl+B)" @click="applyFormat('bold')">
+          <Icon icon="tabler:bold" width="17" height="17" aria-hidden="true" />
         </button>
-        <button type="button" class="md-editor__tool" title="斜体 (Ctrl+I)" @mousedown.prevent @click="applyFormat('italic')">
-          <span class="md-editor__glyph md-editor__glyph--i">I</span>
+        <button type="button" class="md-editor__tool" title="斜体 (Ctrl+I)" @click="applyFormat('italic')">
+          <Icon icon="tabler:italic" width="17" height="17" aria-hidden="true" />
         </button>
-        <button type="button" class="md-editor__tool" title="删除线 (Ctrl+S)" @mousedown.prevent @click="applyFormat('strike')">
-          <span class="md-editor__glyph md-editor__glyph--s">S</span>
-        </button>
-        <span class="md-editor__sep" aria-hidden="true" />
-        <button type="button" class="md-editor__tool" title="引用" @mousedown.prevent @click="applyFormat('quote')">
-          <span class="md-editor__glyph">&ldquo;</span>
-        </button>
-        <button type="button" class="md-editor__tool" title="无序列表" @mousedown.prevent @click="applyFormat('ul')">
-          <span class="md-editor__glyph">&bull;</span>
-        </button>
-        <button type="button" class="md-editor__tool" title="有序列表" @mousedown.prevent @click="applyFormat('ol')">
-          <span class="md-editor__glyph md-editor__glyph--ol">1.</span>
+        <button type="button" class="md-editor__tool" title="删除线 (Ctrl+S)" @click="applyFormat('strike')">
+          <Icon icon="tabler:strikethrough" width="17" height="17" aria-hidden="true" />
         </button>
         <span class="md-editor__sep" aria-hidden="true" />
-        <button type="button" class="md-editor__tool" title="代码 (Ctrl+E 可用反引号)" @mousedown.prevent @click="applyFormat('code')">
-          <span class="md-editor__glyph md-editor__glyph--code">&lt;/&gt;</span>
+        <button type="button" class="md-editor__tool" title="引用" @click="applyFormat('quote')">
+          <Icon icon="tabler:quote" width="17" height="17" aria-hidden="true" />
         </button>
-        <button type="button" class="md-editor__tool" title="表格" @mousedown.prevent @click="applyFormat('table')">
-          <span class="md-editor__glyph md-editor__glyph--table">&#8865;</span>
+        <button type="button" class="md-editor__tool" title="无序列表" @click="applyFormat('ul')">
+          <Icon icon="tabler:list" width="17" height="17" aria-hidden="true" />
         </button>
-        <button type="button" class="md-editor__tool" title="分割线" @mousedown.prevent @click="applyFormat('hr')">
-          <span class="md-editor__glyph">&mdash;</span>
+        <button type="button" class="md-editor__tool" title="有序列表" @click="applyFormat('ol')">
+          <Icon icon="tabler:list-numbers" width="17" height="17" aria-hidden="true" />
+        </button>
+        <span class="md-editor__sep" aria-hidden="true" />
+        <button type="button" class="md-editor__tool" title="代码 (可用反引号包裹)" @click="applyFormat('code')">
+          <Icon icon="tabler:code" width="17" height="17" aria-hidden="true" />
+        </button>
+        <button type="button" class="md-editor__tool" title="表格" @click="applyFormat('table')">
+          <Icon icon="tabler:table" width="17" height="17" aria-hidden="true" />
+        </button>
+        <button type="button" class="md-editor__tool" title="分割线" @click="applyFormat('hr')">
+          <Icon icon="tabler:minus" width="17" height="17" aria-hidden="true" />
         </button>
       </div>
 
+      <!-- 右侧:表情 / 附件 / 编辑预览切换(胶囊 chips) -->
       <div class="md-editor__tools-right">
         <button
-          v-if="staffAliases.length > 0"
+          ref="kaomojiBtn"
           type="button"
           class="md-editor__tool"
-          :class="{ 'md-editor__tool--active': mentionOpen }"
-          title="@ 职位（匿名）"
-          aria-haspopup="dialog"
-          :aria-expanded="mentionOpen"
-          @mousedown.prevent
-          @click="toggleMention"
+          :class="{ 'md-editor__tool--active': kaomojiOpen }"
+          title="插入表情"
+          aria-label="插入表情"
+          :aria-expanded="kaomojiOpen"
+          @click="toggleKaomoji"
         >
-          <span class="md-editor__glyph md-editor__glyph--at">@</span>
+          <Icon icon="tabler:mood-smile" width="17" height="17" aria-hidden="true" />
         </button>
-        <button
-          ref="emojiButton"
-          type="button"
-          class="md-editor__tool"
-          :class="{ 'md-editor__tool--active': emojiOpen }"
-          title="表情"
-          aria-haspopup="dialog"
-          :aria-expanded="emojiOpen"
-          @mousedown.prevent
-          @click="toggleEmoji"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0m6-2h.01M15 10h.01" /><path d="M9.5 15a3.5 3.5 0 0 0 5 0" /></g></svg>
+        <button type="button" class="md-editor__tool" title="插入图片(可直接粘贴)" @click="openImagePicker">
+          <Icon icon="tabler:photo" width="17" height="17" aria-hidden="true" />
         </button>
-        <button type="button" class="md-editor__tool" :disabled="imageUploading" :title="imageUploading ? '图片上传中…' : '插入图片(可直接粘贴)'" @mousedown.prevent @click="openImagePicker">
-          <LoadingSpinner v-if="imageUploading" :size="17" />
-          <svg v-else xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M15 8h.01M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" /><path d="m3 16l5-5c.928-.893 2.072-.893 3 0l5 5" /><path d="m14 14l1-1c.928-.893 2.072-.893 3 0l3 3" /></g></svg>
-        </button>
-        <button type="button" class="md-editor__tool" :disabled="fileUploading" :title="fileUploading ? '文件上传中…' : '上传文件'" @mousedown.prevent @click="openFilePicker">
-          <LoadingSpinner v-if="fileUploading" :size="17" />
-          <svg v-else xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3L18 10a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9L21 13" /></svg>
+        <button type="button" class="md-editor__tool" title="上传文件" @click="openFilePicker">
+          <Icon icon="tabler:paperclip" width="17" height="17" aria-hidden="true" />
         </button>
         <button
           v-if="musicEnabled"
           type="button"
           class="md-editor__tool"
           title="插入音乐"
-          @mousedown.prevent
           @click="emit('insertMusic')"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0" /><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0m-4 0a5 5 0 0 1 5-5m0 10a5 5 0 0 0 5-5" /></g></svg>
+          <Icon icon="tabler:disc" width="17" height="17" aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          class="md-editor__tool md-editor__tool--toggle"
-          :class="{ 'md-editor__tool--active': isPreview }"
-          :title="isPreview ? '返回编辑' : '预览'"
-          @mousedown.prevent
-          @click="isPreview = !isPreview"
+        <div class="md-editor__mode" role="group" aria-label="编辑与预览切换">
+          <button
+            type="button"
+            class="md-editor__mode-chip"
+            :class="{ 'md-editor__mode-chip--active': !isPreview }"
+            :aria-pressed="!isPreview"
+            @click="isPreview = false"
+          >
+            编辑
+          </button>
+          <button
+            type="button"
+            class="md-editor__mode-chip"
+            :class="{ 'md-editor__mode-chip--active': isPreview }"
+            :aria-pressed="isPreview"
+            @click="isPreview = true"
+          >
+            预览
+          </button>
+        </div>
+        <input
+          :id="fileInputId"
+          ref="fileInput"
+          type="file"
+          accept="image/*"
+          class="md-editor__file-input"
+          @input="handleImageUpload"
         >
-          <span class="md-editor__glyph md-editor__glyph--preview">{{ isPreview ? '编辑' : '预览' }}</span>
-        </button>
-        <input :id="fileInputId" ref="fileInput" type="file" accept="image/*" class="md-editor__file-input" @input="handleImageUpload">
-        <input :id="fileUploadId" ref="fileUpload" type="file" class="md-editor__file-input" @input="handleFileUpload">
+        <input
+          :id="fileUploadId"
+          ref="fileUpload"
+          type="file"
+          class="md-editor__file-input"
+          @input="handleFileUpload"
+        >
       </div>
     </div>
-
-    <!-- @ 抽屉：使用 Teleport 传送到 body，彻底避免父容器裁剪和层级问题 -->
-    <Teleport to="body">
-      <div v-if="mentionOpen && staffAliases.length > 0" class="md-editor__mention-overlay" @click.self="closeMention">
-        <div class="md-editor__mention-drawer" role="dialog" aria-modal="true" aria-label="选择要 @ 的职位">
-          <div class="md-editor__mention-head">
-            <span class="md-editor__mention-caption">要 @ 哪个职位？</span>
-            <button type="button" class="md-editor__mention-close" @click="closeMention">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12" /></svg>
-            </button>
-          </div>
-
-          <div v-if="staffAliases.length > 6" class="md-editor__mention-search-wrap">
-            <input
-              ref="mentionInput"
-              v-model="mentionFilter"
-              class="md-editor__mention-search"
-              type="search"
-              placeholder="搜索职位或别名…"
-              aria-label="搜索职位"
-            >
-          </div>
-
-          <ul class="md-editor__mention-list">
-            <li v-for="a in pagedStaffAliases" :key="a.aliasID" class="md-editor__mention-row">
-              <button type="button" class="md-editor__mention-item" @click="pickStaffAlias(a)">
-                <span class="md-editor__mention-alias">@{{ a.alias }}</span>
-                <span class="md-editor__mention-title">{{ a.title }}</span>
-              </button>
-            </li>
-            <li v-if="filteredStaffAliases.length === 0" class="md-editor__mention-empty">
-              没有匹配的职位
-            </li>
-          </ul>
-
-          <div v-if="totalMentionPages > 1" class="md-editor__mention-pager">
-            <button type="button" class="md-editor__mention-page-btn" :disabled="mentionPage <= 1" @click="prevMentionPage">
-              上一页
-            </button>
-            <span class="md-editor__mention-page-info">{{ mentionPage }} / {{ totalMentionPages }}</span>
-            <button type="button" class="md-editor__mention-page-btn" :disabled="mentionPage >= totalMentionPages" @click="nextMentionPage">
-              下一页
-            </button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
-
-    <!-- 表情面板：emoji-mart web component，首次打开动态加载后挂载到宿主 -->
-    <Teleport to="body">
-      <div
-        v-if="emojiOpen"
-        class="md-editor__emoji-pop"
-        :style="emojiPopStyle"
-        role="dialog"
-        aria-label="选择表情"
-      >
-        <div v-if="emojiLoading" class="md-editor__emoji-loading">
-          <LoadingSpinner :size="18" />
-          <span>表情加载中…</span>
-        </div>
-        <div ref="emojiHost" class="md-editor__emoji-host" />
-      </div>
-    </Teleport>
 
     <div class="md-editor__body" :class="{ 'md-editor__body--preview': isPreview }">
       <textarea
@@ -829,31 +581,56 @@ watch(isPreview, (preview) => {
         @paste="handlePaste"
         @keydown="handleKeydown"
       />
-      <MarkdownContainer v-show="isPreview" class="md-editor__preview-pane" :markdown-content="modelValue || ''" />
+      <MarkdownContainer
+        v-show="isPreview"
+        class="md-editor__preview-pane"
+        :markdown-content="modelValue || ''"
+      />
     </div>
 
     <div v-if="!fill" class="md-editor__actions">
-      <span class="md-editor__hint">Markdown · 图片可粘贴 · Ctrl+Enter 发送</span>
-      <div class="md-editor__action md-editor__action--primary" :class="{ 'md-editor__action--busy': isBusy }" role="button" tabindex="0" @click="emitSend" @keydown.enter="emitSend">
+      <span class="md-editor__hint">Markdown，图片可粘贴，Ctrl+Enter 发送</span>
+      <div
+        class="md-editor__action md-editor__action--primary"
+        :class="{ 'md-editor__action--busy': isBusy }"
+        role="button"
+        tabindex="0"
+        @click="emitSend"
+        @keydown.enter="emitSend"
+      >
         {{ isBusy ? '发送中…' : '发送' }}
       </div>
     </div>
     <div v-else class="md-editor__actions md-editor__actions--fill">
-      <span class="md-editor__fill-hint">支持 Markdown · 图片可粘贴 · Ctrl+Enter 发送</span>
-      <div class="md-editor__action md-editor__action--primary" :class="{ 'md-editor__action--busy': isBusy }" role="button" tabindex="0" @click="emitSend" @keydown.enter="emitSend">
+      <span class="md-editor__fill-hint">支持 Markdown，图片可粘贴，Ctrl+Enter 发送</span>
+      <div
+        class="md-editor__action md-editor__action--primary"
+        :class="{ 'md-editor__action--busy': isBusy }"
+        role="button"
+        tabindex="0"
+        @click="emitSend"
+        @keydown.enter="emitSend"
+      >
         {{ isBusy ? '发送中…' : '发送' }}
       </div>
     </div>
+
+    <!-- 颜文字面板:Teleport 到 body,锚定在上方表情按钮 -->
+    <KaomojiPicker
+      :open="kaomojiOpen"
+      :trigger="kaomojiBtn"
+      @close="kaomojiOpen = false"
+      @select="insertKaomoji"
+    />
   </div>
 </template>
 
 <style scoped lang="scss">
 .md-editor {
-  position: relative;
   width: 100%;
 }
 
-/* ---------- 工具栏 ---------- */
+/* ---------- 工具栏:干净的分隔图标条,单行不换行,窄屏横向滑动 ---------- */
 
 .md-editor__toolbar {
   display: flex;
@@ -879,6 +656,7 @@ watch(isPreview, (preview) => {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding: 1px;
+
   &::-webkit-scrollbar {
     display: none;
   }
@@ -888,85 +666,87 @@ watch(isPreview, (preview) => {
   flex-shrink: 0;
 }
 
+/* 图标按钮:透明底,hover 浅灰圆角块 */
 .md-editor__tool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--chat-text-secondary);
-  font-family: inherit;
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition:
     background 0.15s ease,
-    border-color 0.15s ease,
     color 0.15s ease;
 
   &:hover {
-    background: var(--chat-accent-soft);
-    color: var(--chat-accent);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
-  &:disabled {
-    opacity: 0.6;
-    cursor: progress;
-  }
+
+  /* 面板开着时按钮保持高亮（表情/附件等触发钮共用） */
   &--active {
-    background: var(--chat-accent-soft);
-    border-color: var(--chat-border-strong);
-    color: var(--chat-accent);
+    background: var(--color-tag-bg);
+    color: var(--accent);
   }
 }
 
-.md-editor__glyph {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-  user-select: none;
-  &--h {
-    font-size: 13px;
-  }
-  &--b {
-    font-weight: 700;
-  }
-  &--i {
-    font-style: italic;
-    font-family: Georgia, serif;
-  }
-  &--s {
-    text-decoration: line-through;
-  }
-  &--ol {
-    font-size: 12px;
-  }
-  &--code {
-    font-size: 11px;
-    font-family: ui-monospace, monospace;
-  }
-  &--table {
-    font-size: 13px;
-  }
-  &--preview {
-    font-size: 12px;
-    font-weight: 500;
-    padding: 0 2px;
-  }
-  &--at {
-    font-size: 15px;
-    font-weight: 700;
-  }
-}
-
+/* 分组竖线 */
 .md-editor__sep {
   flex-shrink: 0;
   width: 1px;
   height: 16px;
   margin: 0 4px;
-  background: var(--chat-border);
+  background: var(--color-hr);
+}
+
+/* 编辑/预览切换:胶囊 chips(激活 = 浅灰底 + 加粗,保持克制不用主色) */
+.md-editor__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+}
+
+.md-editor__mode-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &--active {
+    background: var(--color-card);
+    color: var(--color-text);
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
 }
 
 .md-editor__file-input {
@@ -977,264 +757,7 @@ watch(isPreview, (preview) => {
   pointer-events: none;
 }
 
-/* ---------- @ 弹窗样式（全新） ---------- */
-
-.md-editor__mention-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 99999;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(2px);
-}
-
-.md-editor__mention-drawer {
-  width: 90%;
-  max-width: 400px;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--chat-bg-main);
-  border-radius: 16px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-  overflow: hidden;
-  padding: 16px;
-  box-sizing: border-box;
-}
-
-.md-editor__mention-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.md-editor__mention-caption {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--chat-text);
-}
-
-.md-editor__mention-close {
-  background: none;
-  border: none;
-  padding: 4px;
-  cursor: pointer;
-  color: var(--chat-text-tips);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-  &:hover {
-    background: var(--chat-bg-highlight);
-    color: var(--chat-text);
-  }
-}
-
-.md-editor__mention-search-wrap {
-  margin-bottom: 12px;
-}
-
-.md-editor__mention-search {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
-  background: var(--chat-bg-highlight);
-  color: var(--chat-text);
-  font-family: inherit;
-  font-size: 14px;
-  box-sizing: border-box;
-  &:focus {
-    outline: none;
-    border-color: var(--chat-accent);
-    box-shadow: 0 0 0 2px var(--chat-accent-soft);
-  }
-}
-
-.md-editor__mention-list {
-  flex: 1;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-  min-height: 0;
-}
-
-.md-editor__mention-row {
-  width: 100%;
-}
-
-.md-editor__mention-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease;
-
-  &:hover {
-    background: var(--chat-accent-soft);
-  }
-}
-
-.md-editor__mention-alias {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--chat-accent);
-}
-
-.md-editor__mention-title {
-  font-size: 13px;
-  color: var(--chat-text-tips);
-}
-
-.md-editor__mention-empty {
-  padding: 20px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--chat-text-tips);
-}
-
-.md-editor__mention-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding-top: 12px;
-  margin-top: 4px;
-  border-top: 1px solid var(--chat-border);
-}
-
-.md-editor__mention-page-btn {
-  min-width: 60px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--chat-border);
-  border-radius: 6px;
-  background: var(--chat-bg-main);
-  color: var(--chat-text-secondary);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-
-  &:hover:not(:disabled) {
-    background: var(--chat-accent-soft);
-    border-color: var(--chat-border-strong);
-    color: var(--chat-accent);
-  }
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-}
-
-.md-editor__mention-page-info {
-  font-size: 13px;
-  color: var(--chat-text-tips);
-  user-select: none;
-}
-
-/* ---------- 移动端适配：居中弹窗 ---------- */
-@media screen and (max-width: 768px) {
-  .md-editor__mention-overlay {
-    align-items: center;
-  }
-
-  .md-editor__mention-drawer {
-    width: 90%;
-    max-width: 360px;
-    max-height: 60vh;
-    border-radius: 16px;
-    padding-bottom: 16px;
-    animation: fadeInScale 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  @keyframes fadeInScale {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  .md-editor__mention-item {
-    padding: 14px 10px;
-  }
-}
-
-/* ---------- 桌面端适配：透明点击层，避免遮挡输入框 ---------- */
-@media screen and (min-width: 769px) {
-  .md-editor__mention-overlay {
-    background: transparent; /* 桌面端去掉暗色遮罩 */
-    backdrop-filter: none; /* 去掉模糊，避免干扰视觉 */
-  }
-
-  .md-editor__mention-drawer {
-    width: 360px;
-    max-height: 400px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); /* 加强阴影，突出浮层 */
-    border: 1px solid var(--chat-border);
-  }
-}
-
-/* ---------- 表情面板 ---------- */
-
-.md-editor__emoji-pop {
-  position: fixed;
-  z-index: 99998;
-  display: flex;
-  flex-direction: column;
-  /* 明确高度：emoji-mart 的分类/分行渲染以内部滚动容器的实际高度为
-     IntersectionObserver 的 root，容器高度塌陷会只渲染顶部几行，
-     后面的分类永远不填充（桌面端高发，见 perLine 处注释） */
-  height: 435px;
-  max-height: calc(100vh - 16px);
-  border: 1px solid var(--chat-border);
-  border-radius: 12px;
-  background: var(--chat-bg-main);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  overflow: hidden;
-}
-
-.md-editor__emoji-host {
-  flex: 1 1 auto;
-  width: 100%;
-  /* flex 子项默认 min-height:auto，会被内容撑开或压扁，显式归零 */
-  min-height: 0;
-}
-
-/* em-emoji-picker 由 emoji-mart 命令式挂载（不带 scoped 属性），需 :deep 穿透 */
-.md-editor__emoji-host :deep(em-emoji-picker) {
-  width: 100%;
-  height: 100%;
-}
-
-.md-editor__emoji-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: var(--chat-bg-main);
-  color: var(--chat-text-tips);
-  font-size: 13px;
-}
-
-/* ---------- 输入区 ---------- */
+/* ---------- 输入区:浅灰底无边框输入框,聚焦亮起主色描边 ---------- */
 
 .md-editor__body {
   display: flex;
@@ -1245,46 +768,57 @@ watch(isPreview, (preview) => {
   textarea {
     flex: 0 0 auto;
     width: 100%;
-    border: 1px solid var(--chat-border);
-    border-radius: 10px;
+    border: none;
+    border-radius: var(--radius-md);
     padding: 10px 12px;
-    background: var(--chat-bg-highlight);
-    color: var(--chat-text);
+    background: var(--color-tag-bg);
+    color: var(--color-text);
     font-family: inherit;
     font-size: 14px;
     line-height: 1.5;
     resize: none;
     box-sizing: border-box;
     transition:
-      border-color 0.2s ease,
-      box-shadow 0.2s ease;
+      background 0.15s ease,
+      box-shadow 0.15s ease;
 
     &::placeholder {
-      color: var(--chat-text-tips);
+      color: var(--color-text-muted);
     }
+
     &:focus {
       outline: none;
-      border-color: var(--chat-accent);
-      box-shadow: 0 0 0 2px var(--chat-accent-soft);
+      background: var(--color-card);
+      box-shadow: 0 0 0 1.5px var(--accent);
     }
   }
 }
 
+/* 非 compact / 非 fill：默认约 3 行起 */
 .md-editor:not(.md-editor--compact):not(.md-editor--fill) .md-editor__body textarea {
   min-height: 96px;
   overflow: hidden;
 }
 
-.md-editor__body--preview .md-editor__preview-pane {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 96px;
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: var(--chat-bg-highlight);
-  border: 1px solid var(--chat-border);
-  box-sizing: border-box;
-  overflow: auto;
+/* 移动端输入字号 ≥16px：iOS 聚焦小于 16px 的输入框会强制放大整页 */
+@media (max-width: 768px) {
+  .md-editor__body textarea {
+    font-size: 16px;
+  }
+}
+
+.md-editor__body--preview {
+  .md-editor__preview-pane {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 96px;
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    background: var(--color-tag-bg);
+    border: none;
+    box-sizing: border-box;
+    overflow: auto;
+  }
 }
 
 .md-editor--fill .md-editor__body--preview .md-editor__preview-pane {
@@ -1307,7 +841,7 @@ watch(isPreview, (preview) => {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 12px;
-  color: var(--chat-text-tips);
+  color: var(--color-text-muted);
   line-height: 1.4;
 }
 
@@ -1317,33 +851,39 @@ watch(isPreview, (preview) => {
   justify-content: center;
   min-width: 80px;
   min-height: 34px;
+  margin: 0;
   padding: 7px 18px;
-  border-radius: 8px;
-  border: 1px solid var(--chat-border);
-  background: var(--chat-bg-main);
-  color: var(--chat-text-secondary);
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 500;
+  font-family: inherit;
+  letter-spacing: 0;
+  line-height: 1.4;
   cursor: pointer;
+  user-select: none;
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
+    background 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    background: var(--chat-accent-soft);
-    border-color: var(--chat-border-strong);
-    color: var(--chat-accent);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
+
+  /* 评论区发送:主色按钮 */
   &--primary {
-    background: var(--chat-accent);
-    border-color: var(--chat-accent);
-    color: var(--chat-bg-highlight);
+    background: var(--accent);
+    color: var(--color-button);
+
     &:hover {
-      opacity: 0.92;
-      color: var(--chat-bg-highlight);
+      background: var(--accent-hover);
+      color: var(--color-button);
     }
   }
+
   &--busy {
     opacity: 0.7;
     cursor: wait;
@@ -1357,7 +897,7 @@ watch(isPreview, (preview) => {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
-  min-height: 300px; /* 增加防塌陷兜底 */
+  min-height: 0;
   height: 100%;
 
   .md-editor__toolbar {
@@ -1381,8 +921,18 @@ watch(isPreview, (preview) => {
       font-size: 15px;
       line-height: 1.55;
       padding: 12px 14px;
-      border-radius: 10px 10px 0 0;
-      border-bottom: none;
+      border-radius: var(--radius-md);
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-scroll-thumb) transparent;
+
+      &::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: var(--color-scroll-thumb);
+        border-radius: 4px;
+      }
     }
   }
 
@@ -1394,27 +944,48 @@ watch(isPreview, (preview) => {
     overflow: auto;
     font-size: 15px;
     padding: 12px 14px;
-    border-radius: 10px 10px 0 0;
-    border-bottom: none;
+    border-radius: var(--radius-md);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scroll-thumb) transparent;
+
+    &::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--color-scroll-thumb);
+      border-radius: 4px;
+    }
   }
 }
 
 .md-editor__actions--fill {
   flex-shrink: 0;
-  margin-top: 0;
-  padding: 10px 12px;
+  margin-top: 8px;
+  padding: 0;
   justify-content: space-between;
-  border: 1px solid var(--chat-border);
-  border-top: none;
-  border-radius: 0 0 10px 10px;
-  background: var(--chat-bg-main);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* 发帖页的发送 = 发布动作,用点缀红 */
+.md-editor--fill .md-editor__action--primary {
+  background: var(--color-to-post-bg);
+  color: var(--color-to-post);
+
+  &:hover {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
+    opacity: 0.92;
+  }
 }
 
 .md-editor__fill-hint {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 12px;
-  color: var(--chat-text-tips);
+  color: var(--color-text-muted);
   line-height: 1.4;
 }
 
@@ -1424,6 +995,7 @@ watch(isPreview, (preview) => {
   .md-editor__toolbar {
     margin-bottom: 6px;
   }
+
   .md-editor__body textarea {
     min-height: calc(20px + 1.5em * 4);
     max-height: calc(20px + 1.5em * 6);
@@ -1431,15 +1003,29 @@ watch(isPreview, (preview) => {
     font-size: 14px;
     line-height: 1.5;
     overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scroll-thumb) transparent;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--color-scroll-thumb);
+      border-radius: 3px;
+    }
   }
+
   .md-editor__body--preview .md-editor__preview-pane {
     min-height: calc(20px + 1.5em * 4);
     max-height: calc(20px + 1.5em * 6);
     overflow-y: auto;
   }
+
   .md-editor__actions {
     margin-top: 6px;
   }
+
   .md-editor__action {
     min-width: 72px;
     min-height: 32px;
@@ -1451,10 +1037,19 @@ watch(isPreview, (preview) => {
   .md-editor__actions {
     justify-content: stretch;
   }
+
   .md-editor__action {
     flex: 1;
   }
+
   .md-editor__hint {
+    display: none;
+  }
+
+  /* fill 模式底栏在移动端整体隐藏：发帖页顶栏已有红色「发送」，底栏再摆一颗
+     同屏重复，且提示语「Ctrl+Enter 发送」是桌面话术；打分发布页未接 @send，
+     那颗按钮本就无效。两处页面各有自己的提交入口，隐藏不影响提交 */
+  .md-editor__actions--fill {
     display: none;
   }
 }

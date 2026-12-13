@@ -6,52 +6,37 @@ import {
   onUnmounted,
   provide,
   ref,
+  shallowRef,
   watch,
   watchEffect,
 } from 'vue'
 
 import { useRoute, useRouter } from 'vue-router'
 
-import { getRecommendationSettings } from '@/api/recommendation'
-import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
 import { useChat } from '@/composables/useChat'
-import { usePresence } from '@/composables/usePresence'
-import { usePWA } from '@/composables/usePWA'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useNoticeStore } from '@/store/noticeStore'
-import { useUserStore } from '@/store/userStore'
 import { showSnackbar } from '@/utils/snackbar'
 
 const BottomNavbar = defineAsyncComponent(
   () => import('@/components/BottomNavbar.vue'),
 )
-const PcHeader = defineAsyncComponent(
-  () => import('@/components/PcHeader.vue'),
+const PcTopBar = defineAsyncComponent(
+  () => import('@/components/PcTopBar.vue'),
 )
-const PwaPcHeader = defineAsyncComponent(
-  () => import('@/components/PwaPcHeader.vue'),
+const PcSidebar = defineAsyncComponent(
+  () => import('@/components/PcSidebar.vue'),
 )
 
-const PartitionList = defineAsyncComponent(() => import('@/components/PartitionList.vue'))
 const MobileHeader = defineAsyncComponent(() => import('@/components/MobileHeader.vue'))
+const PostDetailPage = defineAsyncComponent(() => import('@/views/PostDetailView.vue'))
 const route = useRoute()
 const router = useRouter()
 
 const { noticeNum, refreshNoticeNum } = useNoticeStore()
-const { startPolling, stopPolling, newPostsNotification, hideNotification, setRecommendationModeEnabled } = useNewPostsStore()
+const { startPolling, stopPolling, newPostsNotification, hideNotification } = useNewPostsStore()
 
 const { connect, disconnect, chatNum } = useChat()
-const { desktopExperienceEnabled } = usePWA()
-const { isLogin, refreshToken } = useUserStore()
-const { start: startPresence, stop: stopPresence } = usePresence()
-
-/** 只给已登录（或可用 refresh token 续期）的用户发在线心跳；公开视频页的游客不发请求。 */
-function syncPresence() {
-  if (isLogin.value || refreshToken.value)
-    startPresence()
-  else
-    stopPresence()
-}
 
 const windowWidth = ref(window.innerWidth)
 const isPC = computed(() => {
@@ -59,23 +44,48 @@ const isPC = computed(() => {
 })
 provide('isPC', isPC)
 
-const isDesktopExperience = computed(() => isPC.value && desktopExperienceEnabled.value)
+/**
+ * 背景衬底只认「SPA 内真实来源页」：进入详情时记录来源路由组件，供弹窗衬底；
+ * 离开详情（关闭回源）即清空，杜绝详情组件与遮罩常驻渲染。
+ * 直链/刷新进入详情时无来源记录，走干净弹窗（router-view 正常渲染详情）。
+ */
+const overlayBackground = shallowRef<{ component: unknown, path: string } | null>(null)
 
-// PWA/电脑端菜单状态管理
-const pwaMenuOpen = ref(true)
+watch(() => route.path, (to, from) => {
+  if (to.startsWith('/postdetail')) {
+    // 移动端详情是普通页面（router-view 正常渲染），无衬底机制
+    if (!isPC.value)
+      return
+    // 进入详情：记录来源页（from 为空=直链刷新，无衬底；from 为详情=详情间跳转，保留原衬底）
+    if (from && !from.startsWith('/postdetail')) {
+      // children 路由取最深匹配（matched[0] 是 DefaultLayout 自身）
+      const resolved = router.resolve(from)
+      const comp = resolved.matched[resolved.matched.length - 1]?.components?.default
+      overlayBackground.value = comp ? { component: comp, path: from } : null
+    }
+    else if (!from) {
+      overlayBackground.value = null
+    }
+    return
+  }
+  // 离开详情（关闭弹窗回源）：清空，卸载弹窗与遮罩
+  if (from?.startsWith('/postdetail'))
+    overlayBackground.value = null
+}, { immediate: true })
 
-// 同步到 body：全局固定定位层（播放栏等）据此避让 PWA 侧边栏
-watchEffect(() => {
-  document.body.classList.toggle('pwa-sidebar-open', isDesktopExperience.value && pwaMenuOpen.value)
+// 断点跨越（PC 缩到移动）时清掉 PC 记录的衬底：移动端详情是整页渲染，
+// 残留衬底会变成看不见的双份渲染（其轮询定时器照跑）
+watch(isPC, (pc) => {
+  if (!pc)
+    overlayBackground.value = null
 })
 
-// 计算是否应该折叠菜单
-const isMenuCollapsed = computed(() => {
-  if (!isDesktopExperience.value) {
-    return false
-  }
-  // 菜单关闭时返回true（折叠状态）
-  return !pwaMenuOpen.value
+/** 移动端沉浸页（meta.immersive）：隐藏全局顶栏/底栏，由页面自带头部/操作条 */
+const isImmersive = computed(() => !isPC.value && route.meta.immersive === true)
+
+// 同步到 body：全局固定定位层（播放栏等）据此避让左侧边栏（240px）
+watchEffect(() => {
+  document.body.classList.toggle('site-sidebar-open', isPC.value)
 })
 
 // 新增：输入框焦点状态
@@ -107,21 +117,11 @@ function updateWidth() {
   windowWidth.value = window.innerWidth
 }
 
-/** 首页 / 分区流 / 打分区 / 小说浏览区：显示顶部分区横条（含「打分」「小说」入口）；阅读页与写作页沉浸展示，不带横条 */
-const isHomePage = computed(() => {
-  const seg = route.path.split('/').filter(Boolean)[0] ?? ''
-  if (seg === 'novel')
-    return route.name !== 'NovelReader' && route.name !== 'NovelWrite'
-  return seg === '' || seg === 'partition' || seg === 'rating'
-})
-
 /** 子页占满顶栏与主区域之间剩余高度，禁止整页滚动（如小秋） */
 const layoutFill = computed(() => Boolean(route.meta.layoutFill))
 
 onMounted(() => {
   connect()
-  // 全站在线心跳：整站一个循环，页面里的 PresenceBadge 只切换场景。
-  syncPresence()
   refreshNoticeNum()
   window.addEventListener('resize', updateWidth)
 
@@ -132,26 +132,20 @@ onMounted(() => {
     // provide('focusCleanup', _);
   })
 
-  // 启动新帖子轮询；若用户开着「为你推荐」，拿到设置后立即停掉提醒。
-  if (isLogin.value || refreshToken.value) {
-    void getRecommendationSettings().then((settings) => {
-      if (settings)
-        setRecommendationModeEnabled(settings.effective === 'recommend' || settings.mode === 'on')
-    })
-  }
+  // 启动新帖子轮询
   startPolling()
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', updateWidth)
 
+  // 清掉同步到 body 的侧栏状态类：全局常驻的播放栏会据此让位，残留会让无侧栏页面错位
+  document.body.classList.remove('site-sidebar-open')
+
   // 停止新帖子轮询
   stopPolling()
-  stopPresence()
   disconnect()
 })
-
-watch([isLogin, refreshToken], syncPresence)
 
 // 监听新帖子通知变化，显示Snackbar
 watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
@@ -181,62 +175,56 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   <div
     class="root w-full"
     :class="{
-      'pwa-mode': isDesktopExperience,
+      'has-sidebar': isPC,
+      'root--immersive': isImmersive,
       'root--layout-fill': layoutFill,
       'root--input-focused': isAnyInputFocused && !isPC,
     }"
   >
-    <header class="site-header-stack">
+    <header v-show="!isImmersive" class="site-header-stack">
       <template v-if="isPC">
-        <PwaPcHeader v-if="isDesktopExperience" v-model:menu-open="pwaMenuOpen" :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
-        <PcHeader v-else :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
+        <PcTopBar :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
       </template>
       <template v-else>
-        <MobileHeader />
+        <MobileHeader v-show="!isImmersive" />
       </template>
     </header>
+    <template v-if="isPC">
+      <PcSidebar :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
+    </template>
     <template v-if="!isPC">
       <BottomNavbar
-        v-show="!isAnyInputFocused"
+        v-show="!isImmersive && !isAnyInputFocused"
         :notice-num="noticeNum.unreadTotalNum"
         :chat-num="chatNum"
       />
     </template>
     <main
       class="app-main w-full flex flex-row p-0"
-      :class="{ 'app-main--layout-fill': layoutFill }"
+      :class="{ 'app-main--layout-fill': layoutFill, 'app-main--immersive': isImmersive }"
     >
       <div
         class="content"
-        :class="{
-          'menu-collapsed': isMenuCollapsed,
-          'content--layout-fill': layoutFill,
-        }"
-        :data-menu-collapsed="isMenuCollapsed"
+        :class="{ 'content--layout-fill': layoutFill }"
       >
-        <template v-if="!isPC && isHomePage">
-          <PartitionList />
-        </template>
         <slot>
           <router-view v-slot="{ Component }">
-            <KeepAlive include="HomeView,PartitionView,SearchView,CourseView,SaveView,HistoryView">
-              <component :is="Component" :key="route.path" />
+            <KeepAlive include="HomeView,PartitionView">
+              <component :is="overlayBackground?.component ?? Component" :key="overlayBackground?.path ?? route.path" />
             </KeepAlive>
           </router-view>
         </slot>
+        <!-- 详情弹窗（仅在有真实来源页衬底时由布局层挂载；直链走 router-view 正常渲染） -->
+        <PostDetailPage v-if="overlayBackground" />
       </div>
     </main>
-    <IWikiFloatingEntry v-if="!layoutFill && !isAnyInputFocused" />
   </div>
 </template>
 
 <style lang="scss" scoped>
-/* 顶栏高度变量：全端固定导航，主内容用 padding-top 避让 */
+/* 顶栏高度变量：全端固定导航，主内容用 padding-top 避让。
+   高度不再在此覆盖，统一继承 :root 的断点定义（PC 3.5rem / 移动 2.75rem） */
 .site-header-stack {
-  /* 原 site-top 品牌条已移除（2026-09-15），保留变量让旧引用归零即可 */
-  --layout-site-top-h: 0rem;
-  --layout-nav-h: 2.75rem;
-  --layout-header-h: calc(var(--layout-site-top-h) + var(--layout-nav-h));
   /* 兼容 PWA 侧栏组件内联样式 */
   --pc-site-top-h: var(--layout-site-top-h);
   --pc-nav-h: var(--layout-nav-h);
@@ -248,10 +236,11 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   right: 0;
   z-index: 2100;
   width: 100%;
-  background: rgba(15, 23, 42, 0.88);
+  background: var(--color-nav-bg, rgba(255, 255, 255, 0.92));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid var(--color-border, transparent);
 }
 
 @supports not (
@@ -260,7 +249,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   )
 ) {
   .site-header-stack {
-    background: #0f172a;
+    background: var(--color-card, #fff);
   }
 }
 
@@ -305,6 +294,13 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   box-sizing: border-box;
   position: relative;
   z-index: 1;
+}
+
+/* 移动端沉浸页（搜索等）：全局顶栏已隐藏，主区回收让位、整高可用 */
+.app-main--immersive {
+  margin-top: 0;
+  height: 100dvh;
+  max-height: 100dvh;
 }
 
 /* 由 .content 承担纵向滚动；子路由不得 flex-shrink，否则详情页等会被压进视口高度无法滚动 */
@@ -368,8 +364,8 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   }
 
   .content {
-    padding-top: 0;
-    padding-bottom: 16px;
+    /* 移动端两侧留白：信息流/广场等常规页统一 12px（满高页有自己的 padding:0 覆盖） */
+    padding: 0 12px 16px;
   }
 
   /* iOS Safari 不把 flex 列滚动容器的 padding-bottom 计入可滚动范围，
@@ -387,42 +383,26 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   .root.root--input-focused .content:not(.content--layout-fill)::after {
     height: 0;
   }
-
-  /* 移动端首页分区条 sticky */
-  .content > .partition-strip-wrap,
-  .content > * > .partition-strip-wrap {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-  }
 }
 
-/* PWA 桌面：侧栏 + 主内容分区 */
-.root.pwa-mode {
-  position: relative;
-}
-
+/* 常规 PC：左侧边栏 240px，主内容让位 */
 @media screen and (min-width: 769px) {
-  .root.pwa-mode .content:not(.menu-collapsed) {
-    margin-left: 280px;
-    width: calc(100% - 280px);
-  }
-
-  .root.pwa-mode .content.menu-collapsed {
-    margin-left: 0;
-    width: 100%;
+  .root.has-sidebar .content {
+    margin-left: 200px;
+    width: calc(100% - 200px);
   }
 }
 
 @media screen and (max-width: 768px) {
-  .root.pwa-mode .content:not(.menu-collapsed),
-  .root.pwa-mode .content.menu-collapsed {
+  .root.has-sidebar .content {
     margin-left: 0;
     width: 100%;
   }
 }
 
-/* 发帖 / 小秋：主区域不滚动，子页面内部滚动 */
+/* 发帖 / 小秋：主区域不滚动，子页面内部滚动。
+   小秋移动端沉浸时（app-main--immersive 同挂）主区顶到屏幕顶，
+   由页内顶栏自带上边距 + 安全区接管 */
 .root.root--layout-fill > .app-main.app-main--layout-fill {
   flex: 1 1 0;
   min-height: 0;
@@ -432,10 +412,23 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   max-height: calc(100dvh - var(--layout-header-h));
 }
 
+.root.root--layout-fill > .app-main.app-main--layout-fill.app-main--immersive {
+  margin-top: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
 @media screen and (max-width: 768px) {
   .root.root--layout-fill > .app-main.app-main--layout-fill {
     height: calc(100dvh - var(--layout-header-h));
     max-height: calc(100dvh - var(--layout-header-h));
+  }
+
+  /* 沉浸变体不受高度压缩影响（写在媒体查询内压过上方移动端规则） */
+  .root.root--layout-fill > .app-main.app-main--layout-fill.app-main--immersive {
+    margin-top: 0;
+    height: 100dvh;
+    max-height: 100dvh;
   }
 }
 

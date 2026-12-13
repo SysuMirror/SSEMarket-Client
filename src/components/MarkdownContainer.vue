@@ -2,25 +2,21 @@
 import mk from '@vscode/markdown-it-katex'
 import DOMPurify from 'dompurify'
 import MarkdownIt from 'markdown-it'
-import { full as markdownItEmoji } from 'markdown-it-emoji'
 import Prism from 'prismjs'
-import Viewer from 'viewerjs'
-import { computed, createApp, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, createApp, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMusicList } from '@/api/music/getMusicList'
 import { getVideo } from '@/api/video/getVideos'
 import { showMsg } from '@/components/MessageBox'
 import VideoPlayer from '@/components/video/VideoPlayer.vue'
 import { primeMentionCache, useMentionResolve } from '@/composables/useMentionResolve'
-import { staffAliasNames } from '@/composables/useStaffAliases'
 import { musicCoverOrDefault, useMusicStore } from '@/store/musicStore'
 import { injectMentionsInRenderedHTML } from '@/utils/mention'
 import 'prismjs/plugins/autoloader/prism-autoloader'
 import 'github-markdown-css'
 import 'prismjs/themes/prism-tomorrow.css'
-import 'viewerjs/dist/viewer.css'
 
-const { markdownContent, openLinksInNewTab = false, variant = 'default', extraMentionUsers = [] } = defineProps<{
+const { markdownContent, openLinksInNewTab = false, variant = 'default', extraMentionUsers = [], groupImages = false } = defineProps<{
   markdownContent: string
   /** 聊天等场景：站内链接在新标签打开，避免 SPA 跳转中断进行中的 SSE */
   openLinksInNewTab?: boolean
@@ -28,6 +24,8 @@ const { markdownContent, openLinksInNewTab = false, variant = 'default', extraMe
   variant?: 'default' | 'chat'
   /** 已知昵称→用户 ID，用于评论作者等，避免等待接口解析 */
   extraMentionUsers?: Array<{ name: string, userID: number }>
+  /** 正文详情：连续整段图片聚合为横向图集（snap 滑动 + 计数胶囊），压缩多图长图流 */
+  groupImages?: boolean
 }>()
 
 const content = useTemplateRef<HTMLDivElement>('content')
@@ -80,10 +78,6 @@ const md: MarkdownIt = new MarkdownIt({
   inlineMode: false,
   // 禁用错误处理
   trust: true,
-}).use(markdownItEmoji, {
-  // 只认显式 :shortcode: 语法。默认还启用 :) :-( 等颜文字快捷转换，
-  // 会改变存量评论（可能含这些字面文本）的渲染结果，必须关闭。
-  shortcuts: {},
 })
 
 const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options))
@@ -118,26 +112,6 @@ md.renderer.rules.fence = (tokens, idx) => {
   )
 }
 
-// ---------- 图床预览缩放：正文拉缩放图，点开放大看原图 ----------
-// 图床支持 ?w=&h=&q=&fmt= 按需缩放并在 MinIO 落缓存（见 2026-11-09 事故报告），
-// 线上 p50=1.28MB/p90=7.5MB 的原图直出是图床慢速的主要放大器。
-const IMAGEBED_ORIGIN = 'https://image.ssemarket.cn/'
-
-/** 仅改写自家图床链接：外站图片不了解参数语义，追加会破坏其缓存甚至 404 */
-function toImagebedPreviewURL(src: string): string {
-  // 已带尺寸参数（手动指定过）或 GIF（缩放会丢动画）保持原图
-  if (!src.startsWith(IMAGEBED_ORIGIN) || /[?&]w=/.test(src) || /\.gif(?:[?#]|$)/i.test(src))
-    return src
-  // 参数要插在 #fragment 之前，否则会被当成 fragment 的一部分
-  const hashIndex = src.indexOf('#')
-  const base = hashIndex >= 0 ? src.slice(0, hashIndex) : src
-  const hash = hashIndex >= 0 ? src.slice(hashIndex) : ''
-  // v=2 缓存穿透：首次上线期间缩放接口曾短暂返回 200+0 字节且带 immutable 缓存头，
-  // 当时段内被浏览器缓存的空图 URL 无法通过任何服务端手段修复（浏览器不回源），
-  // 只能换 URL 让所有客户端视为新资源重新拉取。v=2 需永久保留，不要再复用旧参数形态。
-  return `${base}${base.includes('?') ? '&' : '?'}w=1600&q=82&v=2${hash}`
-}
-
 md.renderer.rules.image = (tokens, idx) => {
   const token = tokens[idx]
   const srcIndex = token.attrIndex('src')
@@ -148,11 +122,10 @@ md.renderer.rules.image = (tokens, idx) => {
   if (!token.attrs)
     return ''
   const src = token.attrs[srcIndex][1]
-  // src 用缩放预览图；原始地址存 data-original，viewerjs 放大时取原图
-  const alt = altIndex >= 0 ? ` alt="${token.content}"` : ''
+  const alt = altIndex >= 0 ? `alt="${token.content}"` : ''
   const title = titleIndex >= 0 ? ` title="${token.attrs[titleIndex][1]}"` : ''
-  // 懒加载 + 异步解码：大图（含动图）不阻塞主线程与首屏
-  return `<img src="${toImagebedPreviewURL(src)}" data-original="${src}"${alt}${title} loading="lazy" decoding="async" />`
+  // 添加懒加载属性
+  return `<img src="${src}"${alt}${title} loading="lazy" />`
 }
 
 /**
@@ -168,10 +141,7 @@ function normalizeChatMarkdown(content: string): string {
 }
 
 function stripLeadingEmptyBlocks(html: string): string {
-  // 前导 \s* 提到 + 外面：原写法里相邻迭代的 \s* 与 \s* 可互相交换字符，
-  // 构造特定输入会造成多项式回溯（regexp/no-super-linear-backtracking）。
-  // 提出后匹配的语言不变，但空白归属无歧义。
-  return html.replace(/^\s*(?:<p(?:\s[^>]*)?>\s*(?:<br\s*\/?>\s*)?<\/p>\s*)+/gi, '')
+  return html.replace(/^(?:\s*<p(?:\s[^>]*)?>\s*(?:<br\s*\/?>\s*)?<\/p>\s*)+/gi, '')
 }
 
 function preprocessMarkdown(content: string): string {
@@ -182,9 +152,6 @@ function preprocessMarkdown(content: string): string {
   text = text.replace(/(^|\n)[ \t]*::music\s+(\d+)::[ \t]*(?=\n|$)/g, (m, lead, id) => `${lead}<div class="post-music" data-music-id="${id}"></div>`)
   // 帖子内嵌视频标记：[video:123] 渲染为受控播放器占位节点
   text = text.replace(/(^|\n)[ \t]*\[video:(\d+)\][ \t]*(?=\n|$)/g, (_m, lead, id) => `${lead}<div class="post-video" data-video-id="${id}"></div>`)
-  // 中文输入法容易把图片语法打成全角「！[alt](url)」，Markdown 只认半角 "!"，
-  // 不纠正会退化成「！+ 链接」显示在正文里。
-  text = text.replace(/！(\[[^\]\n]*\]\([^)\n]+\))/g, '!$1')
   // 先用正则匹配一下
   return text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, urlPart) => {
     const titleIndex = urlPart.lastIndexOf(' "')
@@ -196,13 +163,27 @@ function preprocessMarkdown(content: string): string {
 }
 
 /**
+ * 连续「整段只有图片」的段落聚合为图集轨道：多图帖在移动端从长图流
+ * 收拢为一屏一张横滑；单张不聚，保留图文混排的位置语义。
+ * 只认纯图段落（可含空白与 br），带文字的段落不参与，避免误吞图文混排。
+ */
+function groupImageParagraphs(html: string): string {
+  return html.replace(/(?:<p>(?:\s|&nbsp;|<br\s*\/?>|<img\b[^>]*>)+<\/p>\n?)+/g, (run) => {
+    const imgs = run.match(/<img\b[^>]*>/g) ?? []
+    if (imgs.length < 2)
+      return run
+    return `<div class="md-gallery" data-md-gallery><div class="md-gallery__track">${imgs.join('')}</div><span class="md-gallery__count" aria-hidden="true"></span></div>\n`
+  })
+}
+
+/**
  * @description 安全的html，会自动去掉script和iframe之类的标签
  */
 const safeHTML = computed(() => {
   if (!markdownContent) {
     return ''
   }
-  // eslint-disable-next-line ts/no-unused-expressions
+  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
   mentionMapVersion.value
 
   // 预处理 markdown 内容，编码图片链接中的空格
@@ -216,10 +197,14 @@ const safeHTML = computed(() => {
   })
 
   let rendered = md.render(processedContent, { openLinksInNewTab })
-  if (variant === 'chat')
+  if (variant === 'chat') {
     rendered = stripLeadingEmptyBlocks(rendered)
-  else
-    rendered = injectMentionsInRenderedHTML(rendered, effectiveMentionMap.value, staffAliasNames.value)
+  }
+  else {
+    rendered = injectMentionsInRenderedHTML(rendered, effectiveMentionMap.value)
+    if (groupImages)
+      rendered = groupImageParagraphs(rendered)
+  }
   const finalHTML = DOMPurify.sanitize(rendered, {
     ADD_TAGS: [
       'math',
@@ -242,8 +227,6 @@ const safeHTML = computed(() => {
     ADD_ATTR: [
       'xmlns',
       'display',
-      'loading',
-      'decoding',
       'class',
       'width',
       'height',
@@ -253,7 +236,6 @@ const safeHTML = computed(() => {
       'data-user-id',
       'data-music-id',
       'data-video-id',
-      'data-original',
       'role',
       'tabindex',
     ],
@@ -265,48 +247,6 @@ const safeHTML = computed(() => {
 
   return finalHTML
 })
-
-// ---------- 帖子图片预览（viewerjs）：点击放大，桌面滚轮缩放，移动端双指缩放 ----------
-// 排除音乐卡片封面与视频播放器内部图片，避免混入预览列表
-function isViewableImage(img: HTMLImageElement): boolean {
-  return !img.closest('.post-music, .post-video')
-}
-
-let imageViewer: Viewer | null = null
-
-function destroyImageViewer() {
-  // 先置空再销毁，防止 hidden 事件回调里重复触发
-  const viewer = imageViewer
-  if (!viewer)
-    return
-  imageViewer = null
-  viewer.destroy()
-}
-
-function openImageViewer(clicked: HTMLImageElement) {
-  const root = content.value
-  if (!root)
-    return
-  // 每次点击重建实例：内容可能已重新渲染，重建保证图片列表与初始索引正确
-  destroyImageViewer()
-  const imgs = Array.from(root.querySelectorAll<HTMLImageElement>('img')).filter(isViewableImage)
-  if (imgs.length === 0)
-    return
-  imageViewer = new Viewer(root, {
-    filter: isViewableImage,
-    navbar: imgs.length > 1,
-    title: false,
-    minZoomRatio: 0.2,
-    maxZoomRatio: 8,
-    // 放大查看用原图（data-original）：正文 src 是 ?w=1600 缩放预览图
-    url: image => image.getAttribute('data-original') || image.src,
-    // 关闭后销毁实例，避免 DOM 与监听器泄漏
-    hidden: () => destroyImageViewer(),
-  })
-  imageViewer.view(Math.max(0, imgs.indexOf(clicked)))
-}
-
-onBeforeUnmount(destroyImageViewer)
 
 async function handleMarkdownClick(event: MouseEvent) {
   const target = event.target as HTMLElement
@@ -328,14 +268,6 @@ async function handleMarkdownClick(event: MouseEvent) {
     const id = Number(mentionEl.dataset.userId)
     if (id > 0)
       await router.push({ name: 'UserProfile', params: { id: String(id) } })
-    return
-  }
-
-  const img = target.closest('img')
-  if (img && isViewableImage(img)) {
-    event.preventDefault()
-    event.stopPropagation()
-    openImageViewer(img)
     return
   }
 
@@ -392,7 +324,7 @@ async function hydrateMusicCards() {
     const title = md.utils.escapeHtml(music.title)
     const artist = md.utils.escapeHtml(music.artist || '未知歌手')
     card.innerHTML = `
-      <img class="post-music__cover" src="${cover}" alt="" loading="lazy" decoding="async">
+      <img class="post-music__cover" src="${cover}" alt="" loading="lazy">
       <div class="post-music__meta">
         <div class="post-music__title">${title}</div>
         <div class="post-music__artist">${artist}</div>
@@ -424,13 +356,36 @@ async function hydrateVideoCards() {
   }
 }
 
+/** 图集轨道：横滑切图时计数胶囊跟随（snap 格宽即 track 视口宽） */
+function hydrateGalleries() {
+  const root = content.value
+  if (!root)
+    return
+  const galleries = Array.from(root.querySelectorAll<HTMLElement>('[data-md-gallery]:not([data-hydrated])'))
+  for (const gallery of galleries) {
+    gallery.dataset.hydrated = '1'
+    const track = gallery.querySelector<HTMLElement>('.md-gallery__track')
+    const count = gallery.querySelector<HTMLElement>('.md-gallery__count')
+    if (!track || !count)
+      continue
+    const total = track.querySelectorAll('img').length
+    if (total < 2)
+      continue
+    const update = () => {
+      const idx = Math.min(total, Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + 1)
+      count.textContent = `${idx} / ${total}`
+    }
+    track.addEventListener('scroll', update, { passive: true })
+    update()
+  }
+}
+
 watch(safeHTML, () => {
-  // 内容重新渲染后旧实例引用的图片节点已失效，先销毁
-  destroyImageViewer()
   nextTick(() => {
     Prism.highlightAllUnder(content.value!)
     hydrateMusicCards()
     hydrateVideoCards()
+    hydrateGalleries()
   })
 }, { immediate: true })
 </script>
@@ -481,14 +436,48 @@ watch(safeHTML, () => {
   margin: 0;
 }
 
-/* 正文图片可点击预览放大；音乐封面与视频播放器内的图不参与 */
-.markdown-body :deep(img) {
-  cursor: zoom-in;
+/* 图集轨道（groupImages 聚合产物）：一屏一张横滑 + 右上计数胶囊。
+   出血量由宿主注入（--md-gallery-bleed），缺省 0 不出血；
+   用回退值而非本地定义，否则会盖掉宿主的继承值 */
+.markdown-body :deep(.md-gallery) {
+  position: relative;
+  margin: 4px calc(-1 * var(--md-gallery-bleed, 0px)) 12px;
 }
 
-.markdown-body :deep(.post-music img),
-.markdown-body :deep(.post-video img) {
-  cursor: default;
+.markdown-body :deep(.md-gallery__track) {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 方形裁切统一节奏（点开灯箱看全图）；盖掉 markdown 基础样式的白底 */
+  img {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    scroll-snap-align: start;
+    background: var(--color-skeleton);
+  }
+}
+
+.markdown-body :deep(.md-gallery__count) {
+  position: absolute;
+  top: 10px;
+  right: calc(10px + var(--md-gallery-bleed, 0px));
+  z-index: 3;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
 }
 
 .markdown-body :deep(.post-music) {
@@ -498,9 +487,9 @@ watch(safeHTML, () => {
   margin: 10px 0;
   padding: 8px 12px 8px 8px;
   max-width: 420px;
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: 10px;
-  background: var(--color-card, #f8fafc);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
   cursor: pointer;
   user-select: none;
   transition:
@@ -509,14 +498,14 @@ watch(safeHTML, () => {
 }
 
 .markdown-body :deep(.post-music:hover) {
-  border-color: #ec4141;
-  box-shadow: 0 2px 10px rgba(236, 65, 65, 0.12);
+  border-color: var(--color-like);
+  box-shadow: 0 2px 10px var(--color-like-soft);
 }
 
 .markdown-body :deep(.post-music__cover) {
   width: 44px;
   height: 44px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -529,7 +518,7 @@ watch(safeHTML, () => {
 .markdown-body :deep(.post-music__title) {
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-text, #1f2328);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -537,7 +526,7 @@ watch(safeHTML, () => {
 
 .markdown-body :deep(.post-music__artist) {
   font-size: 12px;
-  color: var(--color-text-secondary, #6a737d);
+  color: var(--color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -549,9 +538,9 @@ watch(safeHTML, () => {
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: #ec4141;
-  color: #fff;
+  border-radius: var(--radius-full);
+  background: var(--color-like);
+  color: var(--color-button);
   flex-shrink: 0;
 }
 
@@ -561,41 +550,41 @@ watch(safeHTML, () => {
 
 .markdown-body :deep(.post-music__gone-text) {
   font-size: 13px;
-  color: var(--color-text-secondary, #9ca3af);
+  color: var(--color-text-secondary);
 }
 
 /*
- * 表格：github-markdown-light 固定浅色行底，若继承 body 的浅色字（暗色主题）会看不清。
- * 这里强制「深字 + 浅底 + 清晰边框」，在聊天气泡与帖子页均可读。
+ * 表格：跟随主题 token（卡片底 + 标签底做斑马纹），亮暗色都可读。
+ * 不再用 github-markdown 的固定浅色行底，避免暗色下白块刺眼。
  */
 .markdown-body :deep(table) {
-  color: #1f2328;
-  border-color: #d1d9e0;
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
 }
 
 .markdown-body :deep(table th),
 .markdown-body :deep(table td) {
   padding: 6px 12px;
-  color: #1f2328;
-  background-color: #ffffff;
-  border: 1px solid #c9d1d9;
+  color: var(--color-text);
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border-strong);
 }
 
 .markdown-body :deep(table th) {
   font-weight: 600;
-  background-color: #eff2f5;
+  background-color: var(--color-tag-bg);
 }
 
 .markdown-body :deep(table tbody tr:nth-child(even) td) {
-  background-color: #f6f8fa;
+  background-color: var(--color-tag-bg);
 }
 
 .markdown-body :deep(table tbody tr:nth-child(even) th) {
-  background-color: #f6f8fa;
+  background-color: var(--color-tag-bg);
 }
 
 .markdown-body :deep(.md-mention) {
-  color: #0969da;
+  color: var(--accent);
   font-weight: inherit;
   background: none;
   padding: 0;
@@ -609,15 +598,6 @@ watch(safeHTML, () => {
     text-decoration: underline;
     text-underline-offset: 2px;
   }
-}
-
-/* 职位账号（开发人员匿名 @）：轻微描边药丸，和普通 @ 区分但不突兀 */
-.markdown-body :deep(.md-mention--staff) {
-  padding: 0 5px;
-  border: 1px solid rgba(9, 105, 218, 0.35);
-  border-radius: 6px;
-  background: rgba(9, 105, 218, 0.08);
-  font-weight: 600;
 }
 
 .markdown-body :deep(.md-code-block) {
@@ -643,9 +623,10 @@ watch(safeHTML, () => {
   gap: 4px;
   padding: 4px 8px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 6px;
-  background: rgba(15, 23, 42, 0.35);
-  color: #e2e8f0;
+  border-radius: var(--radius-sm);
+  /* 深色代码块（prism 暗色主题）上的半透明黑胶囊 + 白字，亮暗主题通用 */
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
   font-size: 12px;
   font-weight: 500;
   font-family: inherit;
@@ -658,7 +639,7 @@ watch(safeHTML, () => {
     color 0.15s ease;
 
   &:hover {
-    background: rgba(15, 23, 42, 0.55);
+    background: rgba(0, 0, 0, 0.55);
     border-color: rgba(255, 255, 255, 0.35);
     color: #fff;
   }
@@ -670,5 +651,27 @@ watch(safeHTML, () => {
 
 .markdown-body :deep(.md-code-block pre code) {
   display: block;
+}
+
+/* 移动端：正文标题整体压一档。详情页主标题 18px，而 github-markdown 的
+   h2 1.5em/h3 1.25em（正文 16px 时为 24/20px）比页题还大，层级倒挂；
+   收敛后靠字重与间距分节，长文多级标题仍可辨 */
+@media (max-width: 768px) {
+  .markdown-body :deep(h1) {
+    font-size: 1.125em;
+  }
+
+  .markdown-body :deep(h2) {
+    font-size: 1.0625em;
+    margin-top: 18px;
+    margin-bottom: 8px;
+  }
+
+  .markdown-body :deep(h3),
+  .markdown-body :deep(h4) {
+    font-size: 1em;
+    margin-top: 14px;
+    margin-bottom: 6px;
+  }
 }
 </style>

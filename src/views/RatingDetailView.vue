@@ -156,6 +156,7 @@ onMounted(async () => {
         </header>
 
         <p v-if="sortedComments.length === 0" class="rating-detail-page__comments-empty">
+          <Icon icon="tabler:message-off" width="36" height="36" aria-hidden="true" />
           暂无评价，来写第一条吧
         </p>
         <RatingCommentCard
@@ -181,6 +182,7 @@ onMounted(async () => {
   box-sizing: border-box;
 }
 
+/* 顶栏：幽灵圆形返回钮 + 弱化标题 */
 .rating-detail-page__nav {
   display: flex;
   align-items: center;
@@ -192,33 +194,41 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 8px;
-  background: var(--hp-card, var(--chat-bg-elevated));
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 
 .rating-detail-page__nav-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text-secondary);
 }
 
 .rating-detail-page__loading {
-  padding: 32px;
+  padding: 40px 16px;
   text-align: center;
-  font-size: 13px;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  font-size: 14px;
+  color: var(--color-text-secondary);
 }
 
+/* 评价区：通用内容卡 */
 .rating-detail-page__comments {
   margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 10px;
-  background: var(--hp-card, var(--chat-bg-elevated));
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
 }
 
 .rating-detail-page__comments-head {
@@ -226,7 +236,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   flex-wrap: nowrap;
 }
 
@@ -234,23 +244,27 @@ onMounted(async () => {
   margin: 0;
   flex: 1;
   min-width: 0;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .rating-detail-page__comments-count {
   margin-left: 4px;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  font-weight: 500;
+  color: var(--color-text-secondary);
 }
 
 .rating-detail-page__comments-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  padding: 16px 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  padding: 24px 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
 }
 
 .rating-detail-page__comment-item {

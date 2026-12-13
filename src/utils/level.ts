@@ -31,7 +31,7 @@ function levelNameHandler(userScore: number): string {
     return 'Lv7 大神'
   }
   if (userScore >= 5000) {
-    return 'Lv8'
+    return '祖师爷'
   }
   return 'lV? undefined'
 }
@@ -102,21 +102,27 @@ function levelExpHandler(userScore: number) {
   return '0' // 默认返回0
 }
 
-/**
- * 满级(Lv8)称号:优先自定义称号,未自定义时显示用户名
- */
-function titleNameHandler(userScore: number, customTitle: string | undefined, userName: string | undefined): string {
-  if (!userScore && userScore !== 0) {
-    return 'lV? undefined'
+/** 等级短标签（Lv 数字形式，用于信息流小徽章；祖师爷特殊） */
+function levelShortHandler(userScore: number): string {
+  if (userScore >= 5000)
+    return '祖师'
+  const thresholds = [100, 300, 600, 1000, 2000, 3000, 4000]
+  for (let i = 0; i < thresholds.length; i++) {
+    if (userScore < thresholds[i])
+      return `Lv${i}`
   }
-  if (userScore < 5000) {
-    return levelNameHandler(userScore)
-  }
-  const t = (customTitle ?? '').trim()
-  if (t) {
-    return t
-  }
-  return (userName ?? '').trim() || 'Lv8'
+  return 'Lv7'
 }
 
-export { levelClassHandler, levelExpHandler, levelNameHandler, titleNameHandler }
+/** 等级色调（信息流小徽章着色）：低灰 / 中蓝 / 高橙 / 顶级红，取值走语义 token */
+function levelToneHandler(userScore: number): 'low' | 'mid' | 'high' | 'top' {
+  if (userScore >= 4000)
+    return 'top'
+  if (userScore >= 1000)
+    return 'high'
+  if (userScore >= 300)
+    return 'mid'
+  return 'low'
+}
+
+export { levelClassHandler, levelExpHandler, levelNameHandler, levelShortHandler, levelToneHandler }

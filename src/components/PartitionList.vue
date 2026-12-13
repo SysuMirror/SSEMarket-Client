@@ -1,6 +1,9 @@
 <script lang="ts" setup>
 import { useRoute } from 'vue-router'
 
+/** inline：并入顶栏的裸 tabs 形态（无容器条底色/留白），供移动端首页族的单行头部使用 */
+withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
+
 const route = useRoute()
 
 const mainTabs = [
@@ -20,7 +23,13 @@ function isTabActive(to: string) {
 </script>
 
 <template>
-  <nav class="partition-strip-wrap" role="list">
+  <nav
+    v-scroll-fade
+    class="partition-strip-wrap"
+    :class="{ 'partition-strip-wrap--inline': inline }"
+    style="--xfade-bg: var(--color-nav-bg)"
+    role="list"
+  >
     <RouterLink
       v-for="tab in mainTabs"
       :key="tab.to"
@@ -35,67 +44,123 @@ function isTabActive(to: string) {
 </template>
 
 <style scoped lang="scss">
+/* 移动端分区频道 tabs：默认为独立容器条（毛玻璃底 + 横向滚动），
+   inline 时为并入顶栏的裸行 */
 .partition-strip-wrap {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
   display: flex;
+  gap: 6px;
   box-sizing: border-box;
-  background: var(--color-card, #fff);
+  padding: 8px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--color-nav-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--color-border);
 
-  @supports (background: color-mix(in srgb, white 80%, transparent)) {
-    background: color-mix(in srgb, var(--color-card, #fff) 82%, transparent);
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 裸行形态：去掉容器条的一切自带视觉，宽度交给宿主（顶栏）分配 */
+  &--inline {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 
 .partition-tab {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
+  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 0 8px;
+  min-height: 34px;
+  padding: 6px 16px;
   text-decoration: none;
-  color: var(--color-text-secondary);
+  color: var(--color-text);
   background: transparent;
   border: none;
+  border-radius: var(--radius-full);
   -webkit-tap-highlight-color: transparent;
-  position: relative;
-  transition: color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
 
   &:active {
     opacity: 0.7;
   }
 
   &__label {
-    font-size: 15px;
-    font-weight: 400;
+    font-size: 14px;
+    font-weight: 500;
     line-height: 1.3;
     white-space: nowrap;
   }
 
+  /* 激活项：主色 soft 底 + 主色字 */
   &--active {
-    color: var(--color-text);
+    color: var(--accent);
+    background: var(--accent-soft);
+
+    &:hover {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
 
     .partition-tab__label {
-      font-weight: 600;
-      font-size: 16px;
+      font-weight: 700;
+    }
+  }
+}
+
+/* 移动端覆写（置于基础规则之后）：
+   1) 独立条与全局顶栏补 8px 呼吸间距——此前两者直接贴合，顶栏 1px 下边框
+      未被主区上抬量计入，几何重叠 1px；sticky 吸附后仍贴顶栏下沿，不受影响
+   2) 顶层频道 tab 改文字式（对齐参考产品首页频道行）：激活仅加粗变主色、
+      无胶囊底。胶囊形态留给页内模式 tab（消息中心/发帖类型），
+      两层控件形态拉开层级，也消除与紧邻排序胶囊行的重复观感 */
+@media screen and (max-width: 768px) {
+  .partition-strip-wrap:not(.partition-strip-wrap--inline) {
+    margin-top: 8px;
+    padding: 5px 12px;
+    gap: 2px;
+  }
+
+  .partition-tab {
+    min-height: 36px;
+    padding: 4px 10px;
+
+    &:hover {
+      background: transparent;
+      color: var(--color-text-secondary);
     }
 
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 20px;
-      height: 3px;
-      border-radius: 2px;
-      background: var(--accent);
+    &--active,
+    &--active:hover {
+      background: transparent;
+      color: var(--accent);
     }
+  }
+
+  .partition-tab__label {
+    font-size: 15px;
+  }
+
+  /* 顶栏内空间按图标动作区分配后剩余有限，tabs 横向内边距再收紧一档 */
+  .partition-strip-wrap--inline .partition-tab {
+    padding: 4px 8px;
   }
 }
 </style>

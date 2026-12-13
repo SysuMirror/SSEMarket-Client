@@ -38,47 +38,53 @@ function isActive(link: (typeof links)[0]) {
 </template>
 
 <style scoped lang="scss">
+/* 商城二级侧栏：与主侧栏同语言的贴边列表——通栏无卡片底/边框/阴影，
+   直接坐在页面底色上；条目为胶囊行，激活 = 标签灰底 + 700 字重 */
 .shop-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px 10px;
+  gap: 2px;
   width: 100%;
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 10px;
-  background: var(--hp-card, var(--chat-bg-elevated));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
 }
 
 .shop-sidebar__title {
-  margin: 0 0 6px 4px;
+  margin: 0 12px 6px;
   font-size: 12px;
   font-weight: 800;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  color: var(--color-text-muted);
   letter-spacing: 0.04em;
 }
 
+/* 导航项：胶囊行（icon + 文字），激活浅灰底加粗，与频道 chips 同语言 */
 .shop-sidebar__item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 10px;
+  padding: 9px 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: transparent;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--color-text-secondary);
   cursor: pointer;
   text-align: left;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
-  &--on {
-    background: var(--chat-accent-soft, #fff5eb);
-    color: var(--chat-accent);
+  &--on,
+  &--on:hover {
+    background: var(--color-tag-bg);
+    color: var(--color-text);
+    font-weight: 700;
   }
 
   &:hover:not(&--on) {
-    background: var(--chat-bg-muted, #f4f5f7);
+    background: var(--color-hover);
+    color: var(--color-text);
   }
 }
 </style>

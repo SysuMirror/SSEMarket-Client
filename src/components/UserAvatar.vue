@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useSlots, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useWornBadge } from '@/composables/useWornBadge'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
-import { levelClassHandler, titleNameHandler } from '@/utils/level'
+import { levelClassHandler, levelNameHandler, levelShortHandler, levelToneHandler } from '@/utils/level'
 import UserIdentityIcon from './UserIdentityIcon.vue'
 
 const props = withDefaults(
@@ -13,8 +12,6 @@ const props = withDefaults(
     userIdentity?: string
     userName?: string
     userScore?: number
-    /** Lv8 用户自定义称号;空=未自定义(显示 userName) */
-    userTitle?: string
     /** 为 true 时不渲染内置个人主页链接（由外层 RouterLink 包裹时使用，避免 a 嵌套 a） */
     noProfileLink?: boolean
     /** @deprecated 已废弃，个人主页跳转仅依赖 userId */
@@ -22,7 +19,7 @@ const props = withDefaults(
     /** compact：评论区等窄场景，缩小头像与字号 */
     size?: 'default' | 'compact'
   }>(),
-  { userId: 0, userIdentity: '', userName: '', userScore: 0, userTitle: '', noProfileLink: false, userPhone: undefined, size: 'default' },
+  { userId: 0, userIdentity: '', userName: '', userScore: 0, noProfileLink: false, userPhone: undefined, size: 'default' },
 )
 
 const slots = useSlots()
@@ -36,25 +33,6 @@ const resolvedUserId = computed(() => {
 })
 
 const defaultAvatar = computed(() => defaultAvatarFor(resolvedUserId.value))
-
-const levelText = computed(() => titleNameHandler(props.userScore ?? 0, props.userTitle, props.userName))
-
-/** 对外挂载的勋章（帖子/评论等昵称旁只挂 1 枚，由用户在自己的主页设置）。 */
-const wornBadge = useWornBadge(resolvedUserId)
-const wornBadgeBroken = ref(false)
-watch(
-  () => wornBadge.value?.imageURL,
-  () => {
-    wornBadgeBroken.value = false
-  },
-)
-
-// Lv8 倒影文字经 CSS 变量注入,JSON.stringify 负责加引号并转义
-const level8Style = computed(() => {
-  if ((props.userScore ?? 0) < 5000)
-    return undefined
-  return { '--lv8-text': JSON.stringify(levelText.value) }
-})
 
 const profileNavigable = computed(
   () => !props.noProfileLink && resolvedUserId.value > 0,
@@ -116,7 +94,7 @@ function onProfileKeydown(event: KeyboardEvent) {
         <img
           class="user-avatar-img"
           :src="displaySrc"
-          loading="lazy" decoding="async"
+          loading="lazy"
           :alt="resolvedUserId > 0 ? String(resolvedUserId) : '头像'"
           @error="onAvatarError"
         >
@@ -129,22 +107,15 @@ function onProfileKeydown(event: KeyboardEvent) {
         <span
           v-if="props.userScore"
           class="user-level w-fit whitespace-nowrap text-3"
-          :class="levelClassHandler(props.userScore)"
-          :style="level8Style"
-        >{{ levelText }}
+          :class="props.size === 'compact'
+            ? `lv-tone-${levelToneHandler(props.userScore)}`
+            : levelClassHandler(props.userScore)"
+        >{{ props.size === 'compact'
+          ? levelShortHandler(props.userScore)
+          : levelNameHandler(props.userScore) }}
         </span>
-        <span class="user-name-row">
-          <span class="user-name w-fit whitespace-nowrap text-5">{{ props.userName }}</span>
-          <img
-            v-if="wornBadge && !wornBadgeBroken"
-            class="user-worn-badge"
-            :src="wornBadge.imageURL"
-            :alt="wornBadge.name"
-            :title="wornBadge.name"
-            loading="lazy" decoding="async"
-            @error="wornBadgeBroken = true"
-          >
-        </span>
+        <span class="user-name w-fit whitespace-nowrap text-5">{{ props.userName
+        }}</span>
       </div>
     </div>
     <div v-if="hasReplySlot" class="user__reply">
@@ -185,16 +156,14 @@ function onProfileKeydown(event: KeyboardEvent) {
     }
 
     .user-level {
-      font-size: 0.6875rem;
-      line-height: 1.2;
-      overflow: hidden;
-
-      /* 评论区紧凑布局：Lv7/Lv8 倒影会与下方内容重叠 */
-      &.level-7::before,
-      &.level-8::before {
-        display: none;
-        content: none;
-      }
+      /* 评论区降噪：短标签药丸（lv-tone-* 与信息流徽章同款），
+         替换称号彩虹字与 Lv6 以上倒影，楼层层级信息不再抢戏 */
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+      font-size: 0.625rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 2px;
     }
   }
 }
@@ -224,8 +193,8 @@ function onProfileKeydown(event: KeyboardEvent) {
     }
 
     &:focus-visible {
-      box-shadow: 0 0 0 2px var(--chat-accent-soft, rgba(44, 61, 86, 0.2));
-      border-radius: 8px;
+      box-shadow: 0 0 0 2px var(--accent-soft);
+      border-radius: var(--radius-md);
     }
   }
 
@@ -235,18 +204,8 @@ function onProfileKeydown(event: KeyboardEvent) {
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
-    min-width: 0;
 
     color: var(--color-user-text);
-  }
-
-  /* 昵称 + 对外挂载勋章：勋章固定大小，昵称过长时只省略昵称。 */
-  .user-name-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    max-width: 100%;
   }
 
   .user-avatar {
@@ -264,7 +223,9 @@ function onProfileKeydown(event: KeyboardEvent) {
       height: 100%;
       border-radius: 50%;
       object-fit: cover;
-      background: #fff;
+      /* 占位底与发丝描边走 token，亮暗自适应 */
+      background: var(--color-user-avatar-bg);
+      box-shadow: 0 0 0 1px var(--color-border);
       filter: none;
     }
 
@@ -281,21 +242,6 @@ function onProfileKeydown(event: KeyboardEvent) {
   gap: 0;
 }
 
-.user-worn-badge {
-  flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 1px rgba(30, 51, 92, 0.22));
-  user-select: none;
-  pointer-events: none;
-}
-
-.user--compact .user-worn-badge {
-  width: 16px;
-  height: 16px;
-}
-
 .user--compact .user-meta {
   margin-left: 8px;
   justify-content: center;
@@ -307,7 +253,7 @@ function onProfileKeydown(event: KeyboardEvent) {
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--chat-text-secondary, #64748b);
+  color: var(--color-text-secondary);
   padding-left: 0;
   box-sizing: border-box;
 }
@@ -422,7 +368,7 @@ function onProfileKeydown(event: KeyboardEvent) {
     -2px -2px 4px rgba(255, 255, 255, 0.3);
 }
 .level-8::before {
-  content: var(--lv8-text, 'Lv8');
+  content: '祖师爷';
   transform: rotateX(160deg) skew(10deg);
   position: absolute;
   transform-origin: bottom;

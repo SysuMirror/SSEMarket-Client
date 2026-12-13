@@ -94,7 +94,7 @@ const subLabel = computed(() => {
   gap: 6px;
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid var(--chat-border);
+  border-top: 1px solid var(--color-hr);
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -135,6 +135,7 @@ const subLabel = computed(() => {
   z-index: 1;
 }
 
+/* 操作按钮：中性胶囊，hover 浅灰、激活转主色系 */
 .comment-toolbar__btn {
   display: inline-flex;
   align-items: center;
@@ -144,11 +145,11 @@ const subLabel = computed(() => {
   min-width: 0;
   max-width: none;
   min-height: 28px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  border: none;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
   background: transparent;
-  color: var(--chat-accent);
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 500;
   font-family: inherit;
@@ -158,20 +159,34 @@ const subLabel = computed(() => {
   box-sizing: border-box;
   transition:
     background 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    border-color 0.15s ease;
 
   &:hover {
-    color: var(--chat-accent);
-    background: transparent;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    color: var(--color-text);
+    background: var(--color-hover);
+    text-decoration: none;
   }
 
   &--active {
-    color: var(--chat-accent);
-    background: transparent;
+    color: var(--accent);
+    background: var(--accent-soft);
     font-weight: 600;
     text-decoration: none;
+  }
+
+  /* 主操作（如「写评论」）：描边胶囊，具体底色由所在场景覆盖 */
+  &--prominent {
+    border-color: var(--color-border-strong);
+    background: var(--color-card);
+    color: var(--color-text);
+    font-weight: 600;
+
+    &:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--color-card);
+    }
   }
 
   &--sub {
@@ -181,5 +196,12 @@ const subLabel = computed(() => {
 
 .comment-toolbar--inline:not(.comment-toolbar--split) .comment-toolbar__actions {
   width: 100%;
+}
+
+/* 移动端：操作胶囊触控高度提一档（28 → 34，仍是紧凑行内件） */
+@media (max-width: 768px) {
+  .comment-toolbar__btn {
+    min-height: 34px;
+  }
 }
 </style>

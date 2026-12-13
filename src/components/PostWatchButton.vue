@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Icon } from '@iconify/vue'
 import { computed, ref, watch } from 'vue'
 import { toggleWatchPost } from '@/api/watch/watch'
 import { showMsg } from '@/components/MessageBox'
@@ -8,7 +9,6 @@ const props = withDefaults(
   defineProps<{
     postID: number
     watched?: boolean
-    /** muted：信息流；prominent：详情页操作行的描边药丸 */
     variant?: 'muted' | 'prominent'
   }>(),
   { watched: false, variant: 'prominent' },
@@ -31,6 +31,8 @@ const label = computed(() => {
     return '…'
   return isWatched.value ? '已码住' : '码住'
 })
+
+const watchIcon = computed(() => (isWatched.value ? 'tabler:bookmark-filled' : 'tabler:bookmark'))
 
 async function handleToggle(event: Event) {
   event.preventDefault()
@@ -70,9 +72,9 @@ async function handleToggle(event: Event) {
     ]"
     :disabled="!postID || submitting"
     :aria-pressed="isWatched"
-    :title="isWatched ? '取消码住' : '码住，更新时提醒我'"
     @click="handleToggle"
   >
-    <span>{{ label }}</span>
+    <Icon :icon="watchIcon" width="15" height="15" aria-hidden="true" />
+    {{ label }}
   </button>
 </template>

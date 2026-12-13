@@ -138,6 +138,28 @@ const ImageShower = defineComponent({
   },
 })
 
+/**
+ * 灯箱主动关闭（X/ESC/背景点击）标记：关闭走 history.back()，popstate 异步落地，
+ * 落地前 history.state 仍是灯箱 pushState(null) 的那条记录——详情页返回兜底
+ * 此刻同步读 state 会误判「无上级」，凭此标记延迟重读；200ms 自清兜底
+ */
+let lightboxClosing = false
+let lightboxClosingTimer: ReturnType<typeof setTimeout> | undefined
+
+function markLightboxClosing() {
+  lightboxClosing = true
+  if (lightboxClosingTimer)
+    clearTimeout(lightboxClosingTimer)
+  lightboxClosingTimer = setTimeout(() => {
+    lightboxClosing = false
+    lightboxClosingTimer = undefined
+  }, 200)
+}
+
+function isLightboxClosing() {
+  return lightboxClosing
+}
+
 function showImg(img: string) {
   const div = document.createElement('div')
   document.body.appendChild(div)
@@ -149,6 +171,7 @@ function showImg(img: string) {
       document.body.removeChild(div)
       window.removeEventListener('popstate', handlePopState)
       if (window.history.length > 1) {
+        markLightboxClosing()
         history.back()
       }
     },
@@ -166,4 +189,4 @@ function showImg(img: string) {
   history.pushState(null, '', window.location.href)
 }
 
-export { showImg }
+export { isLightboxClosing, showImg }

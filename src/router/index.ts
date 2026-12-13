@@ -114,6 +114,7 @@ const router = createRouter({
           path: 'search',
           name: 'Search',
           component: () => import('@/views/SearchView.vue'),
+          meta: { immersive: true },
         },
         {
           path: 'rag-preview',
@@ -145,6 +146,7 @@ const router = createRouter({
         {
           path: 'postdetail/:id',
           name: 'Postdetail',
+          meta: { immersive: true },
           component: () => import('@/views/PostDetailView.vue'),
           props: true,
         },
@@ -176,6 +178,11 @@ const router = createRouter({
           path: 'ranking',
           name: 'Ranking',
           component: () => import('@/views/RankingView.vue'),
+        },
+        {
+          path: 'vote',
+          name: 'Vote',
+          component: () => import('@/views/VoteView.vue'),
         },
         {
           path: 'feedback',
@@ -251,7 +258,6 @@ const router = createRouter({
           name: 'Workbench',
           component: () => import('@/views/WorkbenchView.vue'),
         },
-
       ],
     },
     {
@@ -390,6 +396,23 @@ const router = createRouter({
   ],
 })
 
+// 本地样式预览（仅 dev 构建注册）：mock 数据驱动，无需登录，不进生产包。
+if (import.meta.env?.DEV) {
+  router.addRoute({
+    path: '/dev/style',
+    name: 'DevStylePreview',
+    meta: { public: true },
+    component: () => import('@/views/dev/StylePreview.vue'),
+  })
+  router.addRoute({
+    path: '/dev/detail/:id',
+    name: 'DevDetailOverlay',
+    meta: { public: true },
+    component: () => import('@/views/dev/DevDetailOverlay.vue'),
+    props: true,
+  })
+}
+
 const { isLogin, refreshToken, setToken, setRefreshToken } = useUserStore()
 
 installRouteScrollMemory(router)
@@ -402,7 +425,6 @@ router.beforeEach(async (to, from, next) => {
       return
     }
 
-    // 管理台只校验管理台 JWT：不读取用户 token，不刷新用户 token，也不跳转用户登录页。
     const { useAdminAuthStore } = await import('@/store/adminAuthStore')
     const adminStore = useAdminAuthStore()
     if (!adminStore.token.value) {
@@ -439,7 +461,6 @@ router.beforeEach(async (to, from, next) => {
         next({ path: '/admin/login', query: { redirect: to.fullPath } })
         return
       }
-      // 网络抖动不清管理台会话，页面内会展示可重试的错误。
     }
     next()
     return
@@ -456,14 +477,11 @@ router.beforeEach(async (to, from, next) => {
     return
   }
 
-  // 2025年度报告时间检测
   if (to.path === '/annual2025') {
     const now = new Date().getTime()
     const start = new Date('2026-01-20T00:00:00').getTime()
     const end = new Date('2026-02-27T23:59:59').getTime()
-
     if (now < start || now > end) {
-      // 路由守卫里不弹阻塞框，走全局提示条
       showMsg('不在活动时间内', 'warning')
       next('/')
       return
@@ -477,8 +495,6 @@ router.beforeEach(async (to, from, next) => {
       return
     }
 
-    // 没有本地令牌时，先给共享父域 Cookie 一个短窗口做静默登录：
-    // 已登录用户整页进入不该先被弹到登录页再跳回来。动态导入避免 router ↔ req 循环依赖。
     try {
       const { ssoTry } = await import('@/api/sso/sso')
       const sso = await Promise.race([
@@ -498,11 +514,8 @@ router.beforeEach(async (to, from, next) => {
     }
 
     let redirect = `redirect=${to.path}`
-    const query = to.query
-    for (const key in query) {
-      const value = query[key]
-      redirect = `${redirect}&${key}=${value}`
-    }
+    for (const key in to.query)
+      redirect = `${redirect}&${key}=${to.query[key]}`
     next(`/auth/login?${redirect}`)
     return
   }

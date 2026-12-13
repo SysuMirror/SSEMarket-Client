@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MemoryItem } from '@/api/opsagent/memory'
+import { Icon } from '@iconify/vue'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { deleteMemory, fetchMemories, updateMemory } from '@/api/opsagent/memory'
 import { showMsg } from '@/components/MessageBox'
@@ -150,9 +151,7 @@ function timeLabel(iso: string) {
           aria-label="关闭"
           @click="emit('close')"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
+          <Icon icon="tabler:x" width="18" height="18" aria-hidden="true" />
         </button>
       </header>
 
@@ -160,9 +159,12 @@ function timeLabel(iso: string) {
         <p v-if="loading" class="hint" aria-live="polite">
           加载中…
         </p>
-        <p v-else-if="items.length === 0" class="hint">
-          小秋还没有记住任何内容。对话时说"记住我喜欢…"，它就会开始了解你。
-        </p>
+        <div v-else-if="items.length === 0" class="empty">
+          <Icon icon="tabler:sparkles" width="36" height="36" aria-hidden="true" />
+          <p class="hint">
+            小秋还没有记住任何内容。对话时说"记住我喜欢…"，它就会开始了解你。
+          </p>
+        </div>
         <div v-for="item in items" :key="item.key" class="mem-item">
           <template v-if="editingKey === item.key">
             <textarea
@@ -220,17 +222,19 @@ function timeLabel(iso: string) {
   z-index: 2600;   /* 高于站点 MobileHeader(2100)/BottomNavbar(2000)，抽屉必须盖住全屏 */
   display: flex;
   justify-content: flex-end;
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(2px);
 }
 
+/* 抽屉：卡底 + 浮层阴影 + 大圆角左缘 */
 .memory-drawer {
   display: flex;
   flex-direction: column;
   width: min(420px, 92vw);
   height: 100%;
-  background: var(--xq-surface);
-  box-shadow: -8px 0 32px rgba(15, 23, 42, 0.18);
+  background: var(--color-card);
+  border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+  box-shadow: var(--shadow-float);
   animation: slide-in 0.22s ease;
 }
 
@@ -249,9 +253,9 @@ function timeLabel(iso: string) {
 }
 
 .memory-drawer :focus-visible {
-  outline: 2px solid var(--xq-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 @keyframes slide-in {
@@ -271,20 +275,20 @@ function timeLabel(iso: string) {
   justify-content: space-between;
   gap: 10px;
   padding: 18px 18px 14px;
-  border-bottom: 1px solid var(--xq-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .drawer-head h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 650;
-  color: var(--xq-text);
+  font-weight: 700;
+  color: var(--color-text);
 }
 
 .drawer-head p {
   margin: 4px 0 0;
   font-size: 12px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .close-btn {
@@ -295,15 +299,16 @@ function timeLabel(iso: string) {
   height: 32px;
   flex-shrink: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .close-btn:hover {
-  background: var(--xq-surface-muted);
-  color: var(--xq-text);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 .drawer-body {
@@ -317,26 +322,37 @@ function timeLabel(iso: string) {
   gap: 10px;
 }
 
+/* 空状态：居中图标 + 一句话 */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 32px 0;
+  color: var(--color-text-muted);
+}
+
 .hint {
-  margin: 20px 0;
+  margin: 8px 0;
   font-size: 13.5px;
   line-height: 1.7;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   text-align: center;
 }
 
+/* 记忆条目：弱化灰底轻卡 */
 .mem-item {
   padding: 12px 14px;
-  border: 1px solid var(--xq-border);
-  border-radius: 12px;
-  background: var(--xq-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-tag-bg);
 }
 
 .mem-text {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.6;
-  color: var(--xq-text);
+  color: var(--color-text);
   word-break: break-word;
   white-space: pre-wrap;
 }
@@ -350,7 +366,7 @@ function timeLabel(iso: string) {
 
 .mem-foot time {
   font-size: 11px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -361,62 +377,65 @@ function timeLabel(iso: string) {
 
 .mem-btn {
   padding: 3px 10px;
-  border: 1px solid var(--xq-border);
-  border-radius: 999px;
-  background: var(--xq-surface);
-  color: var(--xq-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
   font-size: 11.5px;
   cursor: pointer;
   transition:
     color 0.12s ease,
-    border-color 0.12s ease;
+    border-color 0.12s ease,
+    background 0.12s ease;
 }
 
 .mem-btn:hover {
-  color: var(--xq-accent-deep);
-  border-color: var(--xq-accent-border);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
+/* 删除：警示红 */
 .mem-btn.danger:hover {
-  color: #ef5350;
-  border-color: rgba(239, 83, 80, 0.4);
+  color: var(--color-error);
+  border-color: color-mix(in srgb, var(--color-error) 40%, transparent);
 }
 
 .mem-btn.danger.confirming {
-  color: #ef5350;
-  border-color: rgba(239, 83, 80, 0.5);
-  background: rgba(239, 83, 80, 0.1);
+  color: var(--color-error);
+  border-color: color-mix(in srgb, var(--color-error) 50%, transparent);
+  background: var(--color-error-soft);
   font-weight: 600;
 }
 
+/* 保存：主色主按钮 */
 .mem-btn.primary {
-  background: var(--xq-accent);
-  border-color: var(--xq-accent);
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--color-button);
 }
 
 .mem-btn.primary:hover {
-  color: #fff;
-  background: var(--xq-accent-deep);
+  color: var(--color-button);
+  background: var(--accent-hover);
 }
 
 .mem-edit {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--xq-accent-border);
-  border-radius: 8px;
+  border: none;
+  border-radius: var(--radius-md);
   outline: none;
   resize: vertical;
-  background: var(--xq-surface);
-  color: var(--xq-text);
+  background: var(--color-card);
+  color: var(--color-text);
   font: inherit;
   font-size: 13px;
   line-height: 1.5;
+  transition: box-shadow 0.15s ease;
 }
 
 .mem-edit:focus {
-  border-color: var(--xq-accent);
-  box-shadow: 0 0 0 3px var(--xq-accent-ring);
+  box-shadow: 0 0 0 1.5px var(--accent);
 }
 
 .mem-edit-actions {
@@ -429,7 +448,7 @@ function timeLabel(iso: string) {
 .mem-edit-hint {
   margin-left: auto;
   font-size: 10.5px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .lite-scrollbar::-webkit-scrollbar {
@@ -437,8 +456,8 @@ function timeLabel(iso: string) {
 }
 
 .lite-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.14);
-  border-radius: 999px;
+  background: var(--color-scroll-thumb);
+  border-radius: var(--radius-full);
 }
 
 @media (max-width: 768px) {

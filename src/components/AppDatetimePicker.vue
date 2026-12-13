@@ -61,30 +61,30 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 36px;
   padding: 6px 10px !important;
-  border: 1px solid var(--chat-border) !important;
-  border-radius: 8px !important;
-  background: var(--chat-bg-main) !important;
-  color: var(--chat-text) !important;
+  border: none !important;
+  border-radius: var(--radius-md) !important;
+  background: var(--color-tag-bg) !important;
+  color: var(--color-text) !important;
   font-size: 0.8125rem;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .app-dp-input:focus {
   outline: none !important;
-  border-color: var(--chat-accent) !important;
-  box-shadow: 0 0 0 2px var(--chat-accent-soft) !important;
+  background: var(--color-card) !important;
+  box-shadow: 0 0 0 1.5px var(--accent) !important;
 }
 
-/* 弹层主题色对齐站点强调色 */
+/* 弹层主题色对齐站点主色 */
 .dp__theme_light {
-  --dp-primary-color: var(--chat-accent, #ec4141);
+  --dp-primary-color: var(--accent);
 }
 
 .dp__theme_dark {
-  --dp-primary-color: var(--chat-accent, #ec4141);
+  --dp-primary-color: var(--accent);
 }
 </style>

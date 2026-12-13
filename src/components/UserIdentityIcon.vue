@@ -7,8 +7,8 @@ const { identity = '', noTip = false } = defineProps<{
 }>()
 
 const identityIcon = {
-  teacher: 'material-symbols:book-ribbon',
-  organization: 'ph:lightning-fill',
+  teacher: 'tabler:school',
+  organization: 'tabler:bolt',
 }
 
 const identityName = {
@@ -18,23 +18,63 @@ const identityName = {
 </script>
 
 <template>
-  <div v-if="identity in identityIcon" class="user-identity absolute bottom-0 right-0 h-5 w-5 flex cursor-help items-center justify-center rounded-full bg-[#fb0]" :class="[`identity-${identity}`]">
-    <Icon :icon="identityIcon[identity as 'teacher'|'organization']" class="user-identity-icon text-3 text-white" />
-    <div v-if="!noTip" class="user-identity-name pointer-events-none absolute bottom-5 z-2000 rounded-1 bg-[#333] op-0" p="x-2 y-1" text="65% [#eee]">
+  <div
+    v-if="identity in identityIcon"
+    class="user-identity"
+    :class="[`identity-${identity}`]"
+  >
+    <Icon
+      :icon="identityIcon[identity as 'teacher'|'organization']"
+      class="user-identity__icon"
+      width="11"
+      height="11"
+      aria-hidden="true"
+    />
+    <div v-if="!noTip" class="user-identity__tip">
       {{ identityName[identity as 'teacher'|'organization'] }}
     </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
+/* 头像右下角身份角标：主色/等级色小圆徽 + 悬停名称提示 */
 .user-identity {
-  .user-identity-icon {
-    filter: drop-shadow(1px 1px 0 #44444480);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--color-card);
+  color: var(--color-card);
+  cursor: help;
+
+  .user-identity__icon {
+    flex-shrink: 0;
   }
 
-  .user-identity-name {
+  /* 悬停名称提示：文字色做底、卡片色做字，亮暗自动反转 */
+  .user-identity__tip {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2000;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--color-text);
+    color: var(--color-card);
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: nowrap;
     word-break: keep-all;
-    transition: opacity 0.2s;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
 
     &::after {
       content: ' ';
@@ -48,14 +88,16 @@ const identityName = {
     }
   }
 
-  &:hover {
-    .user-identity-name {
-      opacity: 1;
-    }
+  &:hover .user-identity__tip {
+    opacity: 1;
   }
 
   &.identity-teacher {
-    background: #00b;
+    background: var(--accent);
+  }
+
+  &.identity-organization {
+    background: var(--color-level);
   }
 }
 </style>

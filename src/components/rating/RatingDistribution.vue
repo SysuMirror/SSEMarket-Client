@@ -72,11 +72,12 @@ const starRows = computed(() =>
 </template>
 
 <style scoped lang="scss">
+/* 评分统计块：内嵌于详情卡，仅描边不另起底色 */
 .hp-rd {
-  border: 1px solid var(--hp-border, var(--chat-border));
-  border-radius: 10px;
-  background: var(--hp-card, var(--chat-bg-elevated));
-  padding: 12px;
+  border: 1px solid var(--hp-border, var(--color-border));
+  border-radius: var(--radius-lg);
+  background: transparent;
+  padding: 12px 14px;
 }
 
 .hp-rd__layout {
@@ -93,6 +94,7 @@ const starRows = computed(() =>
   gap: 10px;
 }
 
+/* 均分大数字 */
 .hp-rd__score {
   display: flex;
   align-items: baseline;
@@ -103,14 +105,14 @@ const starRows = computed(() =>
   font-size: 32px;
   font-weight: 800;
   line-height: 1;
-  color: var(--chat-accent);
+  color: var(--hp-primary, var(--accent));
   font-variant-numeric: tabular-nums;
 }
 
 .hp-rd__score-sub {
-  font-size: 11px;
-  color: var(--hp-muted, var(--chat-text-secondary));
-  font-weight: 600;
+  font-size: 12px;
+  color: var(--hp-muted, var(--color-text-secondary));
+  font-weight: 500;
 }
 
 .hp-rd__mine {
@@ -120,9 +122,9 @@ const starRows = computed(() =>
 }
 
 .hp-rd__mine-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--hp-muted, var(--color-text-secondary));
 }
 
 .hp-rd__stars {
@@ -130,28 +132,30 @@ const starRows = computed(() =>
   gap: 2px;
 }
 
+/* 星级：选中走主色，未选走弱描边灰 */
 .hp-rd__star {
-  padding: 0;
+  padding: 0 1px;
   border: none;
   background: none;
   font-size: 22px;
   line-height: 1;
-  color: var(--chat-border-strong, #ddd);
+  color: var(--hp-star-off, var(--color-border-strong));
   cursor: pointer;
   transition:
     transform 0.1s ease,
     color 0.1s ease;
 
   &--on {
-    color: var(--chat-accent);
+    color: var(--hp-star-on, var(--accent));
   }
 
   &:hover {
     transform: scale(1.1);
-    color: var(--chat-accent);
+    color: var(--hp-star-on, var(--accent));
   }
 }
 
+/* 分布条：标签灰底 + 主色填充 */
 .hp-rd__bars {
   display: flex;
   flex-direction: column;
@@ -161,14 +165,14 @@ const starRows = computed(() =>
 .hp-rd__row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .hp-rd__row-lbl {
   width: 28px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--hp-muted, var(--color-text-secondary));
   text-align: right;
   flex-shrink: 0;
 }
@@ -176,23 +180,23 @@ const starRows = computed(() =>
 .hp-rd__track {
   flex: 1;
   height: 6px;
-  background: var(--chat-bg-muted, #f0f2f5);
-  border-radius: 3px;
+  background: var(--hp-bar-bg, var(--color-tag-bg));
+  border-radius: var(--radius-full);
   overflow: hidden;
 }
 
 .hp-rd__fill {
   height: 100%;
-  background: var(--chat-accent);
-  border-radius: 3px;
+  background: var(--hp-bar-fill, var(--accent));
+  border-radius: var(--radius-full);
   transition: width 0.35s ease;
 }
 
 .hp-rd__row-n {
-  width: 24px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--hp-muted, var(--chat-text-secondary));
+  width: 28px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--hp-muted, var(--color-text-secondary));
   text-align: right;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
@@ -202,7 +206,7 @@ const starRows = computed(() =>
   .hp-rd--dense .hp-rd__layout {
     flex-direction: row;
     align-items: stretch;
-    gap: 14px;
+    gap: 16px;
   }
 
   .hp-rd--dense .hp-rd__aside {
@@ -210,8 +214,8 @@ const starRows = computed(() =>
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
-    padding-right: 12px;
-    border-right: 1px solid var(--hp-border, var(--chat-border));
+    padding-right: 14px;
+    border-right: 1px solid var(--hp-border, var(--color-border));
   }
 
   .hp-rd--dense .hp-rd__bars {

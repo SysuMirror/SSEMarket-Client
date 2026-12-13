@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { RpsMove, RpsPlayResult, RpsStats } from '@/api/opsagent/game'
+import { Icon } from '@iconify/vue'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { fetchRpsStats, playRps, RPS_MOVE_CN } from '@/api/opsagent/game'
 import { fetchBanStatus } from '@/api/opsagent/ban'
@@ -10,6 +11,13 @@ const emit = defineEmits<{
 }>()
 
 const MOVES: RpsMove[] = ['rock', 'scissors', 'paper']
+
+/** 手势 → 图标（对局演出用大图标呈现） */
+const MOVE_ICON: Record<RpsMove, string> = {
+  rock: 'tabler:hand-grab',
+  scissors: 'tabler:scissors',
+  paper: 'tabler:hand-stop',
+}
 
 const phase = ref<'pick' | 'playing' | 'result'>('pick')
 const result = ref<RpsPlayResult | null>(null)
@@ -142,14 +150,23 @@ function fmtCountdown() {
             <p>赢了没奖励 · 输了封号 5 分钟</p>
           </div>
           <button type="button" class="close-btn" aria-label="关闭" @click="emit('close')">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            </svg>
+            <Icon icon="tabler:x" width="18" height="18" aria-hidden="true" />
           </button>
         </header>
 
         <!-- 出拳 -->
         <div v-if="phase === 'pick'" class="rps-body">
+          <div class="rps-arena" aria-hidden="true">
+            <div class="arena-side">
+              <span class="arena-hand"><Icon icon="tabler:hand-grab" width="46" height="46" /></span>
+              <span class="arena-label">我</span>
+            </div>
+            <span class="arena-vs">VS</span>
+            <div class="arena-side">
+              <span class="arena-hand arena-hand--ai"><Icon icon="tabler:hand-grab" width="46" height="46" /></span>
+              <span class="arena-label">小秋</span>
+            </div>
+          </div>
           <p class="rps-rule">
             规则简单：赢了什么都没有，输了封号 5 分钟、登录状态立即作废。
             小秋的拳由服务端密码学随机决定——公平，且不讲情面。
@@ -172,19 +189,7 @@ function fmtCountdown() {
               @click="play(m)"
             >
               <span class="move-icon" aria-hidden="true">
-                <svg v-if="m === 'rock'" width="34" height="34" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="7.2" stroke="currentColor" stroke-width="2" />
-                  <path d="M9 12.2c1-.8 2-.8 3 0s2 .8 3 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                </svg>
-                <svg v-else-if="m === 'scissors'" width="34" height="34" viewBox="0 0 24 24" fill="none">
-                  <circle cx="6" cy="6" r="2.6" stroke="currentColor" stroke-width="2" />
-                  <circle cx="6" cy="18" r="2.6" stroke="currentColor" stroke-width="2" />
-                  <path d="M8.2 7.6 19.5 17.6M8.2 16.4 19.5 6.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
-                <svg v-else width="34" height="34" viewBox="0 0 24 24" fill="none">
-                  <rect x="5.5" y="3.5" width="13" height="17" rx="2.5" stroke="currentColor" stroke-width="2" />
-                  <path d="M9 8.5h6M9 12h6M9 15.5h3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                </svg>
+                <Icon :icon="MOVE_ICON[m]" width="34" height="34" />
               </span>
               <span class="move-label">{{ RPS_MOVE_CN[m] }}</span>
             </button>
@@ -196,19 +201,37 @@ function fmtCountdown() {
           </p>
         </div>
 
-        <!-- 揭晓 -->
+        <!-- 晃拳悬念：双方拳头对峙摇摆，服务端结果返回后亮牌 -->
         <div v-else-if="phase === 'playing'" class="rps-body rps-center" aria-live="polite">
+          <div class="rps-arena">
+            <div class="arena-side">
+              <span class="arena-hand arena-shake"><Icon icon="tabler:hand-grab" width="52" height="52" /></span>
+              <span class="arena-label">我</span>
+            </div>
+            <span class="arena-vs">VS</span>
+            <div class="arena-side">
+              <span class="arena-hand arena-hand--ai arena-shake"><Icon icon="tabler:hand-grab" width="52" height="52" /></span>
+              <span class="arena-label">小秋</span>
+            </div>
+          </div>
           <p class="rps-thinking">
-            小秋在想出什么<span class="dots"><i>.</i><i>.</i><i>.</i></span>
+            石头… 剪刀… 布<span class="dots"><i>.</i><i>.</i><i>.</i></span>
           </p>
         </div>
 
-        <!-- 结果 -->
+        <!-- 结果：亮牌对阵 + 胜负着色 -->
         <div v-else-if="result" class="rps-body rps-center">
-          <p class="rps-reveal">
-            你出 <strong>{{ RPS_MOVE_CN[result.user_move] }}</strong>
-            · 小秋出 <strong>{{ RPS_MOVE_CN[result.ai_move] }}</strong>
-          </p>
+          <div class="rps-arena">
+            <div class="arena-side" :class="{ 'arena-side--win': result.result === 'win', 'arena-side--lose': result.result === 'lose' }">
+              <span class="arena-hand reveal"><Icon :icon="MOVE_ICON[result.user_move]" width="52" height="52" /></span>
+              <span class="arena-label">我 · {{ RPS_MOVE_CN[result.user_move] }}</span>
+            </div>
+            <span class="arena-vs">VS</span>
+            <div class="arena-side" :class="{ 'arena-side--win': result.result === 'lose', 'arena-side--lose': result.result === 'win' }">
+              <span class="arena-hand arena-hand--ai reveal"><Icon :icon="MOVE_ICON[result.ai_move]" width="52" height="52" /></span>
+              <span class="arena-label">小秋 · {{ RPS_MOVE_CN[result.ai_move] }}</span>
+            </div>
+          </div>
 
           <!-- 减刑局结算 -->
           <template v-if="result.sentence?.mode === 'commute'">
@@ -295,20 +318,26 @@ function fmtCountdown() {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(2px);
 }
 
+/* 游戏面板：轻卡片 + 浮层阴影 + 大圆角。
+   Teleport 到 body 后脱离小秋域作用域，域色需在面板上重新声明 */
 .rps-panel {
+  --accent: #2fbf9f;
+  --accent-hover: #26a888;
+  --accent-soft: rgba(47, 191, 159, 0.12);
   display: flex;
   flex-direction: column;
   width: min(420px, 94vw);
   max-height: min(560px, 90vh);
   overflow: hidden;
-  border-radius: 18px;
-  background: var(--xq-surface);
-  color: var(--xq-text);
-  box-shadow: 0 12px 48px rgba(15, 23, 42, 0.25);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  color: var(--color-text);
+  box-shadow: var(--shadow-float);
   animation: pop-in 0.2s ease;
 }
 
@@ -322,9 +351,9 @@ function fmtCountdown() {
 }
 
 .rps-panel :focus-visible {
-  outline: 2px solid var(--xq-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .close-btn svg {
@@ -349,20 +378,20 @@ function fmtCountdown() {
   justify-content: space-between;
   gap: 10px;
   padding: 18px 18px 14px;
-  border-bottom: 1px solid var(--xq-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .rps-head h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 650;
-  color: var(--xq-text);
+  font-weight: 700;
+  color: var(--color-text);
 }
 
 .rps-head p {
   margin: 4px 0 0;
   font-size: 12px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .close-btn {
@@ -373,15 +402,16 @@ function fmtCountdown() {
   height: 32px;
   flex-shrink: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .close-btn:hover {
-  background: var(--xq-surface-muted);
-  color: var(--xq-text);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 .rps-body {
@@ -403,26 +433,27 @@ function fmtCountdown() {
   margin: 0 0 14px;
   font-size: 12.5px;
   line-height: 1.7;
-  color: var(--xq-text-secondary);
+  color: var(--color-text-secondary);
 }
 
+/* 服刑邀请：警示红浅底 */
 .rps-sentence-invite {
   margin: 0 0 14px;
   padding: 10px 14px;
-  border: 1px solid rgba(239, 83, 80, 0.3);
-  border-radius: 12px;
-  background: rgba(239, 83, 80, 0.07);
+  border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--color-error-soft);
 }
 
 .invite-head {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--xq-text);
+  color: var(--color-text);
 }
 
 .invite-head strong {
-  color: #e53935;
+  color: var(--color-error);
   font-variant-numeric: tabular-nums;
 }
 
@@ -430,7 +461,7 @@ function fmtCountdown() {
   margin: 4px 0 0;
   font-size: 11.5px;
   line-height: 1.6;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .move-row {
@@ -445,10 +476,10 @@ function fmtCountdown() {
   align-items: center;
   gap: 8px;
   padding: 18px 8px 14px;
-  border: 1px solid var(--xq-border);
-  border-radius: 14px;
-  background: var(--xq-surface-muted);
-  color: var(--xq-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
@@ -460,9 +491,9 @@ function fmtCountdown() {
 }
 
 .move-btn:hover:not(:disabled) {
-  color: var(--xq-accent-deep);
-  border-color: var(--xq-accent-border);
-  background: var(--xq-accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-soft);
   transform: translateY(-2px);
 }
 
@@ -479,7 +510,7 @@ function fmtCountdown() {
   margin: 16px 0 0;
   font-size: 11.5px;
   line-height: 1.7;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -490,7 +521,139 @@ function fmtCountdown() {
 .rps-thinking {
   margin: 22px 0;
   font-size: 15px;
-  color: var(--xq-text-secondary);
+  color: var(--color-text-secondary);
+}
+
+/* 对阵区：我 vs 小秋 面对面手势 */
+.rps-arena {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 18px;
+  margin: 6px 0 14px;
+}
+
+.arena-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+  padding: 12px 10px;
+  border-radius: var(--radius-lg);
+  transition: background 0.2s ease;
+}
+
+/* 胜方高亮：域色浅底；败方淡红 */
+.arena-side--win {
+  background: var(--accent-soft);
+}
+
+.arena-side--lose {
+  background: var(--color-error-soft);
+}
+
+.arena-hand {
+  display: inline-flex;
+  color: var(--color-text-secondary);
+}
+
+.arena-hand--ai {
+  transform: scaleX(-1); /* 小秋的手面对面朝我 */
+}
+
+.arena-label {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+
+.arena-side--win .arena-label,
+.arena-side--win .arena-hand {
+  color: var(--accent);
+}
+
+.arena-side--lose .arena-label,
+.arena-side--lose .arena-hand {
+  color: var(--color-error);
+}
+
+.arena-vs {
+  align-self: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-text-muted);
+  letter-spacing: 0.05em;
+}
+
+/* 晃拳悬念：两只拳头按「石头剪刀布」节奏摇摆 */
+.arena-shake {
+  animation: fist-shake 0.5s ease-in-out infinite;
+}
+
+@keyframes fist-shake {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  25% {
+    transform: translateY(-10px) rotate(-8deg);
+  }
+
+  75% {
+    transform: translateY(4px) rotate(6deg);
+  }
+}
+
+.arena-hand--ai.arena-shake {
+  animation-name: fist-shake-flip;
+}
+
+@keyframes fist-shake-flip {
+  0%,
+  100% {
+    transform: scaleX(-1) translateY(0) rotate(0deg);
+  }
+
+  25% {
+    transform: scaleX(-1) translateY(-10px) rotate(8deg);
+  }
+
+  75% {
+    transform: scaleX(-1) translateY(4px) rotate(-6deg);
+  }
+}
+
+/* 亮牌入场 */
+.arena-hand.reveal {
+  animation: reveal-pop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes reveal-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 减 mirror 翻转的亮牌入场（小秋侧） */
+.arena-hand--ai.reveal {
+  animation-name: reveal-pop-flip;
+}
+
+@keyframes reveal-pop-flip {
+  from {
+    transform: scaleX(-1) scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(-1) scale(1);
+    opacity: 1;
+  }
 }
 
 .dots i {
@@ -522,11 +685,11 @@ function fmtCountdown() {
 .rps-reveal {
   margin: 4px 0 10px;
   font-size: 13px;
-  color: var(--xq-text-muted);
+  color: var(--color-text-muted);
 }
 
 .rps-reveal strong {
-  color: var(--xq-text);
+  color: var(--color-text);
 }
 
 .rps-verdict {
@@ -537,15 +700,15 @@ function fmtCountdown() {
 }
 
 .rps-verdict.win {
-  color: var(--xq-accent-deep);
+  color: var(--accent);
 }
 
 .rps-verdict.draw {
-  color: var(--xq-text);
+  color: var(--color-text);
 }
 
 .rps-verdict.lose {
-  color: #e53935;
+  color: var(--color-error);
   font-variant-numeric: tabular-nums;
 }
 
@@ -553,13 +716,13 @@ function fmtCountdown() {
   margin: 4px 0 0;
   font-size: 12.5px;
   line-height: 1.7;
-  color: var(--xq-text-secondary);
+  color: var(--color-text-secondary);
   max-width: 320px;
   overflow-wrap: anywhere;
 }
 
 .rps-sub.free {
-  color: var(--xq-accent-deep);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -571,10 +734,10 @@ function fmtCountdown() {
 
 .rps-btn {
   padding: 9px 18px;
-  border: 1px solid var(--xq-border);
-  border-radius: 999px;
-  background: var(--xq-surface);
-  color: var(--xq-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -585,8 +748,8 @@ function fmtCountdown() {
 }
 
 .rps-btn:hover:not(:disabled) {
-  color: var(--xq-accent-deep);
-  border-color: var(--xq-accent-border);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .rps-btn:disabled {
@@ -594,15 +757,16 @@ function fmtCountdown() {
   cursor: not-allowed;
 }
 
+/* 主按钮：主色底白字 */
 .rps-btn.primary {
-  background: var(--xq-accent);
-  border-color: var(--xq-accent);
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--color-button);
 }
 
 .rps-btn.primary:hover:not(:disabled) {
-  background: var(--xq-accent-deep);
-  color: #fff;
+  background: var(--accent-hover);
+  color: var(--color-button);
 }
 
 @media (prefers-reduced-motion: reduce) {

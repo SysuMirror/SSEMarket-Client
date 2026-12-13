@@ -54,6 +54,7 @@ function handleStarClick(value: number) {
 </template>
 
 <style scoped lang="scss">
+/* 星级展示：选中走主色，未选走弱描边灰，暗色由 token 适配 */
 .hp-stars {
   display: inline-flex;
   align-items: center;
@@ -66,14 +67,14 @@ function handleStarClick(value: number) {
   background: none;
   font-size: 16px;
   line-height: 1;
-  color: #d1d5db;
+  color: var(--hp-star-off, var(--color-border-strong));
   cursor: default;
   transition:
     color 0.12s ease,
     transform 0.12s ease;
 
   &--on {
-    color: var(--chat-accent);
+    color: var(--hp-star-on, var(--accent));
   }
 
   &--readonly {
@@ -87,14 +88,6 @@ function handleStarClick(value: number) {
 
   &:hover {
     transform: scale(1.08);
-  }
-}
-
-body.dark-mode .hp-stars__item {
-  color: #4b5563;
-
-  &--on {
-    color: var(--chat-accent);
   }
 }
 </style>

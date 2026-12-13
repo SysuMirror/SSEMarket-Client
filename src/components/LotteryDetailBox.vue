@@ -82,6 +82,7 @@ watch(
   <section v-if="lottery" class="lottery-panel">
     <header class="lottery-panel__head">
       <h2 class="lottery-panel__title">
+        <Icon icon="tabler:gift" width="17" height="17" aria-hidden="true" />
         抽奖
       </h2>
       <span class="lottery-panel__meta">
@@ -154,12 +155,13 @@ watch(
 </template>
 
 <style scoped lang="scss">
+/* 抽奖盒：通用内容卡规范 — 卡片底 + 大圆角 + 极淡描边，无阴影 */
 .lottery-panel {
   margin: 12px 0 0;
-  padding: 12px 16px;
-  border: 1px solid var(--chat-border);
-  border-radius: 8px;
-  background: var(--chat-bg-highlight);
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
 }
 
 .lottery-panel__head {
@@ -172,15 +174,22 @@ watch(
 }
 
 .lottery-panel__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--chat-text);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+
+  svg {
+    color: var(--accent);
+  }
 }
 
 .lottery-panel__meta {
-  font-size: 0.8125rem;
-  color: var(--chat-text-secondary);
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
 .lottery-panel__countdown {
@@ -188,12 +197,13 @@ watch(
   align-items: center;
   gap: 6px;
   margin-bottom: 8px;
-  font-size: 0.875rem;
-  color: var(--chat-text-secondary);
+  font-size: 14px;
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .lottery-panel__spin {
+  color: var(--accent);
   animation: lottery-spin 1.2s linear infinite;
 }
 
@@ -205,15 +215,15 @@ watch(
 
 .lottery-panel__stat {
   margin: 0 0 10px;
-  font-size: 0.8125rem;
-  color: var(--chat-text-secondary);
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
 .lottery-panel__prizes {
   list-style: none;
   margin: 0 0 10px;
   padding: 0;
-  border-top: 1px solid var(--chat-border);
+  border-top: 1px solid var(--color-hr);
 }
 
 .lottery-panel__prize {
@@ -222,11 +232,11 @@ watch(
   align-items: center;
   gap: 8px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--chat-border);
-  font-size: 0.875rem;
+  border-bottom: 1px solid var(--color-hr);
+  font-size: 14px;
 
   &--joined {
-    background: var(--chat-accent-soft);
+    background: var(--accent-soft);
     margin: 0 -16px;
     padding-left: 16px;
     padding-right: 16px;
@@ -235,39 +245,40 @@ watch(
 
 .lottery-panel__prize-name {
   font-weight: 600;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
 .lottery-panel__prize-qty {
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
 }
 
+/* 许愿关键词：中性小胶囊 */
 .lottery-panel__keyword {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--chat-bg-main);
-  border: 1px solid var(--chat-border);
-  font-size: 0.75rem;
-  color: var(--chat-text-secondary);
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  border: none;
+  font-size: 12px;
+  color: var(--color-text-secondary);
 }
 
 .lottery-panel__prize-count {
   margin-left: auto;
-  font-size: 0.75rem;
-  color: var(--chat-text-tips);
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 
 .lottery-panel__joined {
-  font-size: 0.75rem;
-  color: var(--chat-accent);
-  font-weight: 500;
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .lottery-panel__hint {
   margin: 0 0 10px;
-  font-size: 0.75rem;
+  font-size: 12px;
   line-height: 1.45;
-  color: var(--hp-muted, var(--chat-text-tips));
+  color: var(--color-text-muted);
 }
 
 .lottery-panel__action {
@@ -276,14 +287,14 @@ watch(
 
 .lottery-panel__result {
   padding-top: 10px;
-  border-top: 1px solid var(--chat-border);
+  border-top: 1px solid var(--color-hr);
 }
 
 .lottery-panel__result-title {
   margin: 0 0 8px;
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
 .lottery-panel__winners {
@@ -297,8 +308,8 @@ watch(
   justify-content: space-between;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--chat-border);
-  font-size: 0.875rem;
+  border-bottom: 1px solid var(--color-hr);
+  font-size: 14px;
 
   &:last-child {
     border-bottom: none;
@@ -307,17 +318,17 @@ watch(
 
 .lottery-panel__winner-name {
   font-weight: 500;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
 .lottery-panel__winner-prize {
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
   text-align: right;
 }
 
 .lottery-panel__empty {
   margin: 0;
-  font-size: 0.875rem;
-  color: var(--chat-text-tips);
+  font-size: 14px;
+  color: var(--color-text-muted);
 }
 </style>

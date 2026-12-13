@@ -1,39 +1,20 @@
-import { showSnackbar } from '@/utils/snackbar'
+/**
+ * 全站统一提示入口（兼容层）。
+ * 旧实现（#msgbox-root 灰色大块）已移除，showMsg 现转调 utils/snackbar 的统一 toast：
+ * 默认 PC 顶部居中 / 移动端底部居中，3s 自动消失，无按钮。
+ * 保留原模块路径与 showMsg 具名导出，全站调用方无需改动。
+ */
+import { inferMsgType, showSnackbar } from '@/utils/snackbar'
+import type { ToastType } from '@/utils/snackbar'
 
 /**
- * 全局提示条（toast）。
- *
- * 以前这里每条消息都 createApp 挂一个 Vue 应用，样式是右上角一大块
- * 20%×30% 的灰色模糊玻璃，6 秒才散，多条还会重叠在同一个点上。
- * 现在薄薄一层，转发给 src/utils/snackbar.ts 的 SnackbarManager：
- * 小尺寸、按位置堆叠、同文案自动合并，视觉与 snackbar 共用 src/assets/snackbar.css。
- *
- * 调用点约 280 处、3 种 import 路径，所以导出名与文件路径都保持不变；
- * 第二个参数是新增的可选类型，老调用（只传字符串）不受影响。
+ * @description 显示提示；未显式传 type 时按文案关键词推断语义
+ * （错误红/警示黄/成功绿/中性蓝），推断保守，未命中规则保持 info。
+ * @param {string} msg 提示文案
+ * @param {ToastType} [type] 语义类型，缺省自动推断
  */
-export type MsgType = 'info' | 'success' | 'error' | 'warning'
-
-const MOBILE_QUERY = '(max-width: 768px)'
-
-const DURATION: Record<MsgType, number> = {
-  info: 2600,
-  success: 2600,
-  warning: 3200,
-  error: 4000,
+function showMsg(msg: string, type?: ToastType) {
+  showSnackbar({ message: msg, type: type ?? inferMsgType(msg) })
 }
 
-function isMobile() {
-  return typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
-}
-
-export function showMsg(msg: string, type: MsgType = 'info') {
-  showSnackbar({
-    message: msg,
-    type,
-    // 电脑端顶部居中（不压导航），手机端底部（让开底栏）
-    position: isMobile() ? 'bottom' : 'top',
-    duration: DURATION[type],
-    // 同文案的并发提示（例如同时几个 401 都报「登录过期」）合并成一条
-    id: `msg:${type}:${msg}`,
-  })
-}
+export { showMsg }

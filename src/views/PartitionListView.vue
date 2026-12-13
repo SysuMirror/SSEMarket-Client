@@ -1,283 +1,229 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { useRouter } from 'vue-router'
+import { TEXT_COVER_COLORS } from '@/composables/useDetailCover'
 import { CONTENT_PARTITIONS } from '@/constants/partitions'
 
-const router = useRouter()
 const partitions = CONTENT_PARTITIONS
 
-function sendPartition(p: string) {
-  router.push(`/partition/${encodeURIComponent(p)}`)
+/** 分区名 → 封面水印图标（语义映射表；未收录的分区回落到通用图标） */
+const PARTITION_COVER_ICONS: Record<string, string> = {
+  学习交流: 'tabler:school',
+  生活日常: 'tabler:coffee',
+  社团活动: 'tabler:confetti',
+  实习就业: 'tabler:briefcase',
+  期末资料: 'tabler:file-text',
+  宿舍生活: 'tabler:home',
+  技术分享: 'tabler:code',
+  课程专区: 'tabler:book',
+  组团捞人: 'tabler:user-plus',
+  其他: 'tabler:dots',
+  // 预留常见分区，兜底之外尽量语义化
+  表白墙: 'tabler:heart',
+  二手: 'tabler:shopping-bag',
+}
+const FALLBACK_COVER_ICON = 'tabler:category'
+
+function coverIconFor(name: string): string {
+  return PARTITION_COVER_ICONS[name] ?? FALLBACK_COVER_ICON
+}
+
+/** 按分区名稳定哈希取浅彩底色（复用信息流文字帖封面同一套 6 色色板） */
+function coverColorFor(name: string): string {
+  let hash = 0
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) | 0
+  }
+  return TEXT_COVER_COLORS[(hash >>> 0) % TEXT_COVER_COLORS.length]
+}
+
+/** 跳转目标与原「进入分区」按钮完全一致：/partition/:name */
+function partitionTarget(name: string): string {
+  return `/partition/${encodeURIComponent(name)}`
 }
 </script>
 
 <template>
-  <div class="picker">
-    <h2 class="picker__title">
-      选择分区
-    </h2>
-    <div class="picker__grid">
-      <article
+  <!-- 根类名双写：特异性压过 DefaultLayout 的 `.content:not(.content--layout-fill) > *`，
+       否则页面 max-width 会被布局层的 max-width:100% 覆盖（样式注入更晚，同分特异胜出） -->
+  <div class="partitions-page partitions-page">
+    <header class="partitions-page__header">
+      <h2 class="partitions-page__title">
+        分区广场
+      </h2>
+      <p class="partitions-page__subtitle">
+        挑一个分区进去，看看大家都在聊什么。
+      </p>
+    </header>
+    <div class="partitions-page__grid">
+      <!-- 整卡即链接，hover 浮起即可点暗示，不再放按钮 -->
+      <RouterLink
         v-for="p in partitions"
         :key="p.key"
-        class="picker-card"
+        :to="partitionTarget(p.name)"
+        class="partition-card"
       >
         <div
-          class="picker-card__media"
-          :class="`picker-card__media--${p.key}`"
+          class="partition-card__cover"
+          :style="{ '--cover-bg': coverColorFor(p.name) }"
         >
           <Icon
-            :icon="p.icon"
-            class="picker-card__icon"
-            width="32"
-            height="32"
+            :icon="coverIconFor(p.name)"
+            class="partition-card__watermark"
+            width="76"
+            height="76"
             aria-hidden="true"
           />
+          <span class="partition-card__cover-name">{{ p.name }}</span>
         </div>
-        <div class="picker-card__body">
-          <h3 class="picker-card__name">
+        <div class="partition-card__body">
+          <h3 class="partition-card__name">
             {{ p.name }}
           </h3>
-          <p class="picker-card__desc">
+          <p class="partition-card__desc">
             {{ p.description }}
           </p>
-          <button
-            type="button"
-            class="picker-card__btn"
-            @click="sendPartition(p.name)"
-          >
-            进入分区
-          </button>
         </div>
-      </article>
+      </RouterLink>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-.picker {
+/* 双写根类把特异性抬到与布局层打平；本页样式注入更晚，同分特异后者胜出 */
+.partitions-page.partitions-page {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 8px 0 24px;
+  padding: 6px 2px 24px;
   box-sizing: border-box;
-  color: var(--chat-text, var(--color-text));
+  color: var(--color-text);
 }
 
-.picker__title {
-  margin: 0 0 8px;
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--chat-text, var(--color-text));
+.partitions-page__header {
+  padding: 0 2px 12px;
 }
 
-.picker__grid {
+.partitions-page__title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.partitions-page__subtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.partitions-page__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
   width: 100%;
 }
 
-@media screen and (min-width: 640px) {
-  .picker__grid {
+@media screen and (min-width: 520px) {
+  .partitions-page__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media screen and (min-width: 980px) {
-  .picker__grid {
+@media screen and (min-width: 840px) {
+  .partitions-page__grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-.picker-card {
+/* 分区卡：整卡可点，静置近无影，hover 才浮起 */
+.partition-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--chat-bg-highlight, #fff);
-  border: 1px solid var(--chat-border, #e2e8f0);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   transition:
-    border-color 0.15s ease,
+    transform 0.15s ease,
     box-shadow 0.15s ease;
 
+  /* 覆盖全局 a / a:hover 的链接色，卡片文字保持中性色 */
   &:hover {
-    border-color: var(--chat-border-strong, #cbd5e1);
-    background: color-mix(in srgb, var(--chat-bg-highlight, #fff) 90%, var(--chat-accent, #2c3d56) 10%);
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
+    transform: translateY(-1px);
+    box-shadow: var(--color-card-hover-shadow);
+    color: var(--color-text);
   }
 }
 
-.picker-card__media {
+/* 封面：按分区名稳定轮换的浅彩底 + 居中大字分区名 + 淡图标水印 */
+.partition-card__cover {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 120px;
-  aspect-ratio: 16 / 10;
-  background: var(--chat-bg-main, #f1f5f9);
+  aspect-ratio: 5 / 3;
+  background: var(--cover-bg, var(--color-tag-bg));
+  overflow: hidden;
 }
 
-.picker-card__icon {
-  flex-shrink: 0;
-  opacity: 0.95;
+/* 暗色下浅彩压暗：与卡片底色混合，避免大面积高亮色块 */
+:global(body.dark-mode) .partition-card__cover {
+  background: color-mix(in srgb, var(--cover-bg, var(--color-card)) 24%, var(--color-card));
 }
 
-.picker-card__media--study {
-  background: rgba(13, 148, 136, 0.1);
-  .picker-card__icon {
-    color: #0d9488;
-  }
-}
-.picker-card__media--daily-life {
-  background: rgba(219, 39, 119, 0.1);
-  .picker-card__icon {
-    color: #db2777;
-  }
-}
-.picker-card__media--club {
-  background: rgba(139, 92, 246, 0.1);
-  .picker-card__icon {
-    color: #8b5cf6;
-  }
-}
-.picker-card__media--internship {
-  background: rgba(29, 78, 216, 0.1);
-  .picker-card__icon {
-    color: #1d4ed8;
-  }
-}
-.picker-card__media--materials {
-  background: rgba(202, 138, 4, 0.1);
-  .picker-card__icon {
-    color: #ca8a04;
-  }
-}
-.picker-card__media--dormitory {
-  background: rgba(5, 150, 105, 0.1);
-  .picker-card__icon {
-    color: #059669;
-  }
-}
-.picker-card__media--tech {
-  background: rgba(37, 99, 235, 0.1);
-  .picker-card__icon {
-    color: #2563eb;
-  }
-}
-.picker-card__media--course {
-  background: rgba(234, 88, 12, 0.1);
-  .picker-card__icon {
-    color: #ea580c;
-  }
-}
-.picker-card__media--team-up {
-  background: rgba(249, 115, 22, 0.1);
-  .picker-card__icon {
-    color: #f97316;
-  }
-}
-.picker-card__media--misc {
-  background: rgba(120, 113, 108, 0.1);
-  .picker-card__icon {
-    color: #78716c;
-  }
+.partition-card__watermark {
+  position: absolute;
+  right: -10px;
+  bottom: -12px;
+  color: rgba(0, 0, 0, 0.09);
+  transition: transform 0.4s ease;
 }
 
-.picker-card__body {
-  padding: 14px 15px 16px;
+:global(body.dark-mode) .partition-card__watermark {
+  color: rgba(255, 255, 255, 0.12);
+}
+
+.partition-card:hover .partition-card__watermark {
+  transform: scale(1.06);
+}
+
+.partition-card__cover-name {
+  position: relative;
+  padding: 0 12px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--color-text);
+}
+
+.partition-card__body {
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
 }
 
-.picker-card__name {
-  margin: 0 0 6px;
-  font-size: 1rem;
-  font-weight: 600;
+.partition-card__name {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
   line-height: 1.3;
-  color: var(--chat-text, var(--color-text));
+  color: var(--color-text);
 }
 
-.picker-card__desc {
-  margin: 0 0 8px;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--chat-text-secondary, #64748b);
+.partition-card__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  flex: 1;
-}
-
-.picker-card__btn {
-  align-self: flex-start;
-  margin-top: auto;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: #fff;
-  background: var(--chat-accent, #2c3d56);
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    filter 0.12s ease,
-    transform 0.12s ease;
-
-  &:hover {
-    filter: brightness(1.05);
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
-}
-
-body.dark-mode .picker-card {
-  background: var(--chat-bg-highlight, #1e293b);
-  border-color: var(--chat-border, #334155);
-}
-
-body.dark-mode .picker-card__desc {
-  color: var(--chat-text-secondary, #94a3b8);
-}
-
-body.dark-mode .picker-card__media--study .picker-card__icon {
-  color: #5eead4;
-}
-body.dark-mode .picker-card__media--daily-life .picker-card__icon {
-  color: #f9a8d4;
-}
-body.dark-mode .picker-card__media--club .picker-card__icon {
-  color: #c4b5fd;
-}
-body.dark-mode .picker-card__media--internship .picker-card__icon {
-  color: #93c5fd;
-}
-body.dark-mode .picker-card__media--materials .picker-card__icon {
-  color: #fcd34d;
-}
-body.dark-mode .picker-card__media--dormitory .picker-card__icon {
-  color: #34d399;
-}
-body.dark-mode .picker-card__media--tech .picker-card__icon {
-  color: #93c5fd;
-}
-body.dark-mode .picker-card__media--course .picker-card__icon {
-  color: #fdba74;
-}
-body.dark-mode .picker-card__media--team-up .picker-card__icon {
-  color: #fdba74;
-}
-body.dark-mode .picker-card__media--misc .picker-card__icon {
-  color: #a8a29e;
 }
 </style>

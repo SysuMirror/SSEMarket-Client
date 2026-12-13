@@ -98,18 +98,20 @@ async function bindHandler() {
 <style scoped lang="scss">
 .sso-bind__hint {
   margin-top: 0.5rem;
-  font-size: 0.8125rem;
-  color: var(--chat-text-secondary);
-  line-height: 1.5;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
 }
 
 .sso-bind__link {
-  color: var(--chat-accent);
+  color: var(--color-link);
   text-decoration: none;
   font-weight: 500;
+  transition: color 0.15s ease;
 }
 
 .sso-bind__link:hover {
+  color: var(--color-link-hover);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

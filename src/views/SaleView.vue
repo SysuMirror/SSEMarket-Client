@@ -86,15 +86,15 @@ async function submit() {
       syncFeedPost.value,
     )
     if (!id) {
-      showMsg('发布失败')
+      showMsg('发布失败', 'error')
       return
     }
-    showMsg(syncFeedPost.value ? '已发布，并已同步发帖到主页' : '商品发布成功')
+    showMsg(syncFeedPost.value ? '已发布，并已同步发帖到主页' : '商品发布成功', 'success')
     router.push(shopProductPath(id))
   }
   catch (e) {
     console.error(e)
-    showMsg('发布失败')
+    showMsg('发布失败', 'error')
   }
   finally {
     submitting.value = false
@@ -131,7 +131,7 @@ function shopProductPath(id: number) {
         <div class="shop-sale__images">
           <div v-for="(url, i) in previewUrls" :key="i" class="shop-sale__img-wrap">
             <img :src="url" alt="预览">
-            <button type="button" class="shop-sale__img-del" @click="removeImage(i)">
+            <button type="button" class="shop-sale__img-del" aria-label="删除图片" @click="removeImage(i)">
               ×
             </button>
           </div>
@@ -184,66 +184,101 @@ function shopProductPath(id: number) {
 </template>
 
 <style scoped lang="scss">
+/* 发布商品：720px 内容列 + 通用内容卡表单 */
 .shop-sale {
   max-width: 720px;
   margin: 0 auto;
   padding: 4px 0 12px;
+  color: var(--color-text);
 }
 
+/* 页头：返回圆钮 + 标题 */
 .shop-sale__head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 10px;
+  margin-bottom: 10px;
 
   h1 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 20px;
     font-weight: 800;
+    color: var(--color-text);
   }
 }
 
 .shop-sale__back {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--hp-border, #e8eaed);
-  border-radius: 8px;
-  background: var(--hp-card, #fff);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
   cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
 }
 
+/* 通用内容卡：白底 + 1px 边框 + 大圆角 */
 .shop-sale__card {
-  padding: 12px;
-  border: 1px solid var(--hp-border, #e8eaed);
-  border-radius: 10px;
-  background: var(--hp-card, #fff);
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
 }
 
+/* 表单字段：标签 + 灰底胶囊输入（聚焦主色描边） */
 .shop-sale__field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
+  gap: 6px;
+  margin-bottom: 14px;
 
   span {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
-    color: var(--hp-muted, #8a9199);
+    color: var(--color-text);
   }
 
   input,
   textarea {
-    padding: 9px 11px;
-    border: 1px solid var(--hp-border, #e8eaed);
-    border-radius: 8px;
+    padding: 10px 14px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: var(--color-tag-bg);
+    color: var(--color-text);
     font-size: 14px;
     font-family: inherit;
+    outline: none;
+    transition:
+      background 0.15s ease,
+      box-shadow 0.15s ease;
+
+    &::placeholder {
+      color: var(--color-text-muted);
+    }
+
+    &:focus {
+      background: var(--color-card);
+      box-shadow: 0 0 0 1.5px var(--accent);
+    }
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 110px;
+    line-height: 1.6;
   }
 }
 
+/* 图片上传格 */
 .shop-sale__images {
   display: flex;
   flex-wrap: wrap;
@@ -254,39 +289,56 @@ function shopProductPath(id: number) {
   position: relative;
   width: 72px;
   height: 72px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
+  background: var(--color-skeleton);
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    display: block;
   }
 }
 
 .shop-sale__img-del {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 20px;
   height: 20px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
 }
 
 .shop-sale__img-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 72px;
   height: 72px;
-  border: 1px dashed var(--hp-border, #e8eaed);
-  border-radius: 8px;
-  background: var(--chat-bg-muted, #f4f5f7);
-  color: var(--hp-muted, #8a9199);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-skeleton);
+  color: var(--color-text-muted);
   cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text-secondary);
+  }
 }
 
+/* 同步发帖开关：胶囊，开启主色浅底 */
 .shop-sale__sync {
   margin-top: 4px;
 }
@@ -295,39 +347,54 @@ function shopProductPath(id: number) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
-  border: 1px solid var(--hp-border, #e8eaed);
-  border-radius: 8px;
-  background: var(--chat-bg-muted, #f4f5f7);
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
   font-size: 13px;
   font-weight: 600;
-  color: var(--hp-muted, #8a9199);
-  cursor: pointer;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
-  &--on {
-    border-color: var(--chat-accent);
-    background: var(--chat-accent-soft, #fff5eb);
-    color: var(--chat-accent);
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  &--on,
+  &--on:hover:not(:disabled) {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 }
 
 .shop-sale__sync-hint {
-  margin: 6px 0 0;
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--hp-muted, #8a9199);
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
 }
 
+/* 提交：发布类红色胶囊大按钮 */
 .shop-sale__submit {
   width: 100%;
-  margin-top: 12px;
-  padding: 11px;
+  margin-top: 14px;
+  padding: 12px;
   border: none;
-  border-radius: 10px;
-  background: var(--chat-accent);
-  color: var(--chat-unread-text, #fff);
+  border-radius: var(--radius-full);
+  background: var(--color-to-post-bg);
+  color: var(--color-to-post);
   font-size: 15px;
   font-weight: 700;
-  cursor: pointer;
+  transition: opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--color-to-post-bg);
+    color: var(--color-to-post);
+    opacity: 0.9;
+  }
 }
 </style>

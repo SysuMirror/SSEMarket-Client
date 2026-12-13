@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Icon } from '@iconify/vue'
+
 withDefaults(
   defineProps<{
     label: string
@@ -36,18 +38,28 @@ defineEmits<{
     </div>
     <div class="settings-row__right">
       <span v-if="value" class="settings-row__value">{{ value }}</span>
-      <span v-if="clickable" class="settings-row__arrow" aria-hidden="true">›</span>
+      <Icon
+        v-if="clickable"
+        class="settings-row__arrow"
+        icon="tabler:chevron-right"
+        width="16"
+        height="16"
+        aria-hidden="true"
+      />
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
+/* 设置行：48~56px 行高，行间用极淡分割线 */
 .settings-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--color-border);
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-hr);
   background: var(--color-card);
 
   &:last-child {
@@ -64,7 +76,7 @@ defineEmits<{
   }
 
   &--with-hint {
-    align-items: flex-start;
+    align-items: center;
   }
 
   &__text {
@@ -82,7 +94,7 @@ defineEmits<{
   &__hint {
     display: block;
     margin-top: 2px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-text-muted);
     line-height: 1.4;
   }
@@ -104,9 +116,8 @@ defineEmits<{
   }
 
   &__arrow {
+    flex-shrink: 0;
     color: var(--color-text-muted);
-    font-size: 14px;
-    line-height: 1;
   }
 }
 </style>

@@ -105,12 +105,13 @@ function LikeChange() {
 </template>
 
 <style lang="scss" scoped>
+/* 帖子统计行：时间戳与互动数据统一弱化为灰，点赞激活用点缀红 */
 .basic-info__time {
   margin-bottom: 4px;
 
   span {
     font-size: 12px;
-    color: var(--chat-text-secondary);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -120,10 +121,10 @@ function LikeChange() {
   justify-content: space-between;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--chat-border);
+  border-top: 1px solid var(--color-hr);
   font-size: 13px;
   font-weight: 500;
-  color: var(--chat-text);
+  color: var(--color-text-secondary);
   gap: 8px;
 }
 
@@ -148,16 +149,25 @@ function LikeChange() {
 }
 
 .basic-info__icon {
-  color: var(--chat-accent);
+  color: var(--accent);
   opacity: 1;
 }
 
 .basic-info__stat--like {
   transition: color 0.2s ease;
 
+  /* 触控热区外扩：等量 padding + 负 margin，视觉间距不变、命中区翻倍 */
+  padding: 9px;
+  margin: -9px;
+
   &.basic-info__stat--liked,
   &.basic-info__stat--liked .basic-info__icon {
-    color: #e11d48;
+    color: var(--color-like);
+  }
+
+  /* 点亮瞬间的小弹跳：liked class 挂上时播放一轮（取消点赞不播），keyframes 见全局 common-ui.scss */
+  &.basic-info__stat--liked .basic-info__icon {
+    animation: like-pop 0.3s ease;
   }
 }
 
@@ -191,6 +201,14 @@ function LikeChange() {
     height: 16px;
     flex-shrink: 0;
     opacity: 1;
+  }
+}
+
+/* 移动端统计图标放大一档：详情操作条/评论行的互动目标更易看清点中 */
+@media (max-width: 768px) {
+  .basic-info--inline .basic-info__icon {
+    width: 19px;
+    height: 19px;
   }
 }
 </style>

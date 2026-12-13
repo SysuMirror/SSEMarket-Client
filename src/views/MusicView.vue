@@ -1,98 +1,64 @@
 <script setup lang="ts">
-import type { PublishedMusicResult } from '@/api/music/synthesis'
 import type { MusicSummary } from '@/api/music/uploadMusic'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
 import { deleteMusic } from '@/api/music/controlMusic'
 import { getMusicList } from '@/api/music/getMusicList'
-import { confirmDialog } from '@/components/ConfirmDialog'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { showMsg } from '@/components/MessageBox'
-import MyWorksPanel from '@/components/music-synth/MyWorksPanel.vue'
-import SynthesisPanel from '@/components/music-synth/SynthesisPanel.vue'
 import UploadDialog from '@/components/music/UploadDialog.vue'
-import PresenceBadge from '@/components/PresenceBadge.vue'
-import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { formatDuration, musicCoverOrDefault, useMusicStore } from '@/store/musicStore'
-import { useUserStore } from '@/store/userStore'
-import { isBootstrapAdminEmail } from '@/utils/adminAccess'
-
-type MusicTab = 'library' | 'synth' | 'works'
 
 const PAGE_SIZE = 20
-const features = useFeatureFlagStore()
-const { isLogin, userInfo } = useUserStore()
+
 const { current, isPlaying, playMusic, playAll, togglePlay } = useMusicStore()
 
-const activeTab = ref<MusicTab>('library')
-const featureReady = ref(false)
 const isLoading = ref(true)
-const loadError = ref('')
 const songs = ref<MusicSummary[]>([])
 const searchInput = ref('')
 const searchKeyword = ref('')
 const page = ref(0)
 const hasMore = ref(false)
 const uploadVisible = ref(false)
-let fetchSeq = 0
 
-const synthesisEnabled = computed(() => features.isEnabled('xiaoqiu.voice.enabled'))
-const canConfigure = computed(() => isLogin.value && isBootstrapAdminEmail(userInfo.email))
 const isCurrent = (music: MusicSummary) => current.value?.musicID === music.musicID
-const emptyHint = computed(() => searchKeyword.value ? '没有找到相关音乐' : '音乐库还是空的，来上传第一首吧')
 
 async function fetchSongs() {
-  const seq = ++fetchSeq
   isLoading.value = true
-  loadError.value = ''
   try {
     const list = await getMusicList({
       search: searchKeyword.value,
       limit: PAGE_SIZE,
       offset: page.value * PAGE_SIZE,
     })
-    if (seq !== fetchSeq)
-      return
     songs.value = list
     hasMore.value = list.length === PAGE_SIZE
   }
-  catch (cause) {
-    if (seq === fetchSeq)
-      loadError.value = cause instanceof Error ? cause.message : '音乐库加载失败'
+  catch (err) {
+    showMsg(String(err))
   }
   finally {
-    if (seq === fetchSeq)
-      isLoading.value = false
+    isLoading.value = false
   }
 }
 
 function search() {
   searchKeyword.value = searchInput.value.trim()
   page.value = 0
-  void fetchSongs()
-}
-
-function clearSearch() {
-  searchInput.value = ''
-  if (!searchKeyword.value)
-    return
-  searchKeyword.value = ''
-  page.value = 0
-  void fetchSongs()
+  fetchSongs()
 }
 
 function prevPage() {
   if (page.value <= 0)
     return
   page.value -= 1
-  void fetchSongs()
+  fetchSongs()
 }
 
 function nextPage() {
   if (!hasMore.value)
     return
   page.value += 1
-  void fetchSongs()
+  fetchSongs()
 }
 
 function playSong(music: MusicSummary) {
@@ -102,779 +68,593 @@ function playSong(music: MusicSummary) {
     playMusic(music)
 }
 
-function onSongKeydown(event: KeyboardEvent, music: MusicSummary) {
-  if (event.target !== event.currentTarget)
-    return
-  playSong(music)
-}
-
 function playEverything() {
-  if (songs.value.length > 0)
-    playAll(songs.value, 0)
+  if (songs.value.length === 0)
+    return
+  playAll(songs.value, 0)
 }
 
 async function removeSong(music: MusicSummary) {
-  if (!await confirmDialog({ message: `确定删除「${music.title}」吗？`, confirmText: '删除', danger: true }))
+  if (!window.confirm(`确定删除「${music.title}」吗？`))
     return
   try {
     await deleteMusic(music.musicID)
     showMsg('删除成功')
     await fetchSongs()
   }
-  catch (cause) {
-    showMsg(cause instanceof Error ? cause.message : '删除失败')
+  catch (err) {
+    showMsg(String(err))
   }
 }
 
-function onUploadPublished(music: MusicSummary) {
+function onPublished(music: MusicSummary) {
   page.value = 0
   searchKeyword.value = ''
   searchInput.value = ''
-  void fetchSongs()
+  fetchSongs()
   playMusic(music)
 }
 
-async function onSynthesisPublished(result: PublishedMusicResult) {
-  showMsg('作品已发布到平台音乐库', 'success')
-  page.value = 0
-  searchKeyword.value = ''
-  searchInput.value = ''
-  void fetchSongs()
-  if ('musicID' in result) {
-    playMusic(result)
-    return
-  }
-  try {
-    const list = await getMusicList({ ids: [result.music_id] })
-    if (list[0])
-      playMusic(list[0])
-  }
-  catch {
-    // 发布已成功；单曲元数据读取失败时不影响音乐库刷新。
-  }
-}
+onMounted(fetchSongs)
 
-function playPublished(music: MusicSummary) {
-  playMusic(music)
-}
-
-function goCreate() {
-  activeTab.value = 'synth'
-}
-
-onMounted(() => {
-  void fetchSongs()
-  void features.refresh().finally(() => {
-    featureReady.value = true
-  })
-})
+const emptyHint = computed(() =>
+  searchKeyword.value ? '没有找到相关音乐' : '还没有音乐，来上传第一首吧',
+)
 </script>
 
 <template>
-  <div class="music-page">
-    <header class="music-hero">
-      <div class="music-hero__copy">
-        <span class="music-hero__eyebrow">SSE MARKET · MUSIC</span>
-        <h1>音乐</h1>
-        <p>发现社区里的好音乐，也让熟悉的旋律换成你的声音。</p>
-        <div class="music-hero__presence">
-          <PresenceBadge
-            scene="music"
-            :target-id="isPlaying && current ? current.musicID : 0"
-            label="正在听这首歌"
-          />
-        </div>
-      </div>
-      <div class="music-hero__disc" aria-hidden="true">
-        <span class="music-hero__disc-ring" />
-        <Icon icon="tabler:disc" width="54" height="54" />
+  <div class="music-view">
+    <header class="music-view__toolbar">
+      <h1 class="music-view__title">
+        <Icon icon="tabler:disc" width="20" height="20" aria-hidden="true" />
+        音乐
+      </h1>
+      <div class="music-view__actions">
+        <form
+          class="music-view__search"
+          @submit.prevent="search"
+        >
+          <input
+            v-model="searchInput"
+            type="text"
+            placeholder="搜索歌曲 / 歌手 / 专辑"
+          >
+          <button
+            type="submit"
+            aria-label="搜索"
+          >
+            <Icon icon="tabler:search" width="16" height="16" aria-hidden="true" />
+          </button>
+        </form>
+        <!-- 播放全部：主色实心胶囊；上传音乐：幽灵描边胶囊，两者同高 40px -->
+        <button
+          type="button"
+          class="btn music-view__btn music-view__btn--primary"
+          :disabled="songs.length === 0"
+          @click="playEverything"
+        >
+          <Icon icon="tabler:player-play" width="16" height="16" aria-hidden="true" />
+          播放全部
+        </button>
+        <button
+          type="button"
+          class="btn music-view__btn music-view__btn--ghost"
+          @click="uploadVisible = true"
+        >
+          <Icon icon="tabler:cloud-upload" width="16" height="16" aria-hidden="true" />
+          上传音乐
+        </button>
       </div>
     </header>
 
-    <nav class="music-tabs" role="tablist" aria-label="音乐功能">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'library'"
-        :class="{ 'music-tabs__item--active': activeTab === 'library' }"
-        @click="activeTab = 'library'"
+    <div
+      v-if="isLoading"
+      class="music-view__state"
+    >
+      加载中…
+    </div>
+
+    <template v-else>
+      <div
+        v-if="songs.length === 0"
+        class="music-view__state music-view__state--empty"
       >
-        <Icon icon="tabler:library" width="18" height="18" />
-        音乐库
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'synth'"
-        :class="{ 'music-tabs__item--active': activeTab === 'synth' }"
-        @click="activeTab = 'synth'"
+        <Icon icon="tabler:music" width="36" height="36" aria-hidden="true" />
+        <p>{{ emptyHint }}</p>
+      </div>
+
+      <div
+        v-else
+        class="song-list"
       >
-        <Icon icon="tabler:sparkles" width="18" height="18" />
-        AI 合成
-        <Icon v-if="featureReady && !synthesisEnabled" icon="tabler:lock" class="music-tabs__lock" width="13" height="13" />
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'works'"
-        :class="{ 'music-tabs__item--active': activeTab === 'works' }"
-        @click="activeTab = 'works'"
-      >
-        <Icon icon="tabler:disc" width="18" height="18" />
-        我的作品
-        <Icon v-if="featureReady && !synthesisEnabled" icon="tabler:lock" class="music-tabs__lock" width="13" height="13" />
-      </button>
-    </nav>
-
-    <main class="music-content">
-      <section v-show="activeTab === 'library'" class="library-panel" aria-label="平台音乐库">
-        <div class="library-toolbar">
-          <div class="library-toolbar__title">
-            <h2>平台音乐库</h2>
-            <p>大家上传与发布的音乐，都在这里。</p>
-          </div>
-          <div class="library-actions">
-            <form class="library-search" @submit.prevent="search">
-              <Icon icon="tabler:search" width="17" height="17" />
-              <input v-model="searchInput" type="search" placeholder="搜索歌曲 / 歌手 / 专辑" aria-label="搜索音乐库">
-              <button v-if="searchInput" type="button" aria-label="清空搜索" @click="clearSearch">
-                <Icon icon="tabler:x" width="15" height="15" />
-              </button>
-              <button type="submit" class="library-search__submit" aria-label="搜索">
-                <Icon icon="tabler:arrow-right" width="16" height="16" />
-              </button>
-            </form>
-            <button type="button" class="library-btn library-btn--secondary" :disabled="songs.length === 0" @click="playEverything">
-              <Icon icon="tabler:player-play-filled" width="16" height="16" />
-              播放全部
-            </button>
-            <button type="button" class="library-btn library-btn--primary" @click="uploadVisible = true">
-              <Icon icon="tabler:cloud-upload" width="17" height="17" />
-              上传音乐
-            </button>
-          </div>
-        </div>
-
-        <div v-if="isLoading" class="song-list song-list--loading" aria-busy="true" aria-label="正在加载音乐">
-          <div v-for="index in 5" :key="index" class="song-row skeleton-row">
-            <span class="skeleton skeleton--index" />
-            <span class="skeleton skeleton--cover" />
-            <span class="skeleton skeleton--info" />
-            <span class="skeleton skeleton--meta" />
-          </div>
-        </div>
-
-        <div v-else-if="loadError" class="library-state library-state--error" role="alert">
-          <span class="library-state__icon"><Icon icon="tabler:wifi-off" width="30" height="30" /></span>
-          <h3>音乐库加载失败</h3>
-          <p>{{ loadError }}</p>
-          <button type="button" @click="fetchSongs">
-            <Icon icon="tabler:refresh" width="16" height="16" />
-            重试
-          </button>
-        </div>
-
-        <div v-else-if="songs.length === 0" class="library-state">
-          <span class="library-state__icon"><Icon icon="tabler:music" width="32" height="32" /></span>
-          <h3>{{ searchKeyword ? '没有找到相关音乐' : '音乐库还是空的' }}</h3>
-          <p>{{ emptyHint }}</p>
-          <button v-if="searchKeyword" type="button" @click="clearSearch">
-            清空搜索
-          </button>
-          <button v-else type="button" @click="uploadVisible = true">
-            上传第一首音乐
-          </button>
-        </div>
-
-        <template v-else>
-          <div class="song-list">
-            <div class="song-list__head" aria-hidden="true">
-              <span>#</span>
-              <span>歌曲</span>
-              <span>时长</span>
-              <span>播放</span>
-              <span>上传者</span>
-              <span />
-            </div>
+        <div
+          v-for="(music, index) in songs"
+          :key="music.musicID"
+          class="song-row"
+          :class="{ current: isCurrent(music) }"
+          @click="playSong(music)"
+        >
+          <div class="index">
+            <span
+              v-if="!isCurrent(music)"
+              class="num"
+            >{{ page * PAGE_SIZE + index + 1 }}</span>
             <div
-              v-for="(music, index) in songs"
-              :key="music.musicID"
-              class="song-row"
-              :class="{ 'song-row--current': isCurrent(music) }"
-              role="button"
-              tabindex="0"
-              :aria-label="`${isCurrent(music) && isPlaying ? '暂停' : '播放'} ${music.title}`"
-              @click="playSong(music)"
-              @keydown.enter.prevent="onSongKeydown($event, music)"
-              @keydown.space.prevent="onSongKeydown($event, music)"
+              v-else
+              class="equalizer"
+              :class="{ paused: !isPlaying }"
             >
-              <div class="song-index">
-                <span v-if="!isCurrent(music)" class="song-index__number">{{ page * PAGE_SIZE + index + 1 }}</span>
-                <div v-else class="equalizer" :class="{ 'equalizer--paused': !isPlaying }" aria-hidden="true">
-                  <span /><span /><span />
-                </div>
-              </div>
-
-              <img
-                class="song-cover"
-                :src="musicCoverOrDefault(music)"
-                alt=""
-                loading="lazy"
-                @error="music.hasCover = false"
-              >
-
-              <div class="song-info">
-                <div class="song-info__title">
-                  <span>{{ music.title }}</span>
-                  <span v-if="isCurrent(music)" class="song-info__playing">{{ isPlaying ? '正在播放' : '已暂停' }}</span>
-                </div>
-                <div class="song-info__artist">
-                  {{ music.artist || '未知歌手' }}<template v-if="music.album">
-                    · {{ music.album }}
-                  </template>
-                </div>
-              </div>
-
-              <div class="song-duration">
-                {{ formatDuration(music.durationSec) }}
-              </div>
-              <div class="song-plays">
-                <Icon icon="tabler:player-play-filled" width="13" height="13" />
-                {{ music.playCount }}
-              </div>
-              <div class="song-uploader" :title="music.uploaderName || `用户${music.uploaderID}`">
-                {{ music.uploaderName || `用户${music.uploaderID}` }}
-              </div>
-              <button
-                v-if="music.isOwner"
-                type="button"
-                class="song-delete"
-                title="删除音乐"
-                aria-label="删除音乐"
-                @click.stop="removeSong(music)"
-              >
-                <Icon icon="tabler:trash" width="16" height="16" />
-              </button>
-              <span v-else class="song-delete-placeholder" />
+              <span /><span /><span />
             </div>
           </div>
 
-          <div v-if="songs.length > 0" class="pagination">
-            <button type="button" :disabled="page === 0" @click="prevPage">
-              <Icon icon="tabler:chevron-left" width="16" height="16" />
-              上一页
-            </button>
-            <span>第 {{ page + 1 }} 页</span>
-            <button type="button" :disabled="!hasMore" @click="nextPage">
-              下一页
-              <Icon icon="tabler:chevron-right" width="16" height="16" />
+          <!-- 封面：行 hover 时蒙半透明黑 + 白色圆形播放钮，点击即播该曲 -->
+          <div class="cover-wrap">
+            <img
+              class="cover"
+              :src="musicCoverOrDefault(music)"
+              alt="封面"
+              loading="lazy"
+              @error="music.hasCover = false"
+            >
+            <button
+              type="button"
+              class="cover-play"
+              title="播放"
+              @click.stop="playSong(music)"
+            >
+              <span
+                class="cover-play__badge"
+                aria-hidden="true"
+              >
+                <Icon icon="tabler:player-play" width="15" height="15" />
+              </span>
             </button>
           </div>
-        </template>
-      </section>
 
-      <section v-show="activeTab === 'synth'" aria-label="AI 音乐合成">
-        <div v-if="!featureReady" class="tab-loading">
-          <LoadingSpinner :size="20" />
-          正在加载功能配置…
+          <div class="info">
+            <div class="title">
+              {{ music.title }}
+            </div>
+            <div class="artist">
+              {{ music.artist || '未知歌手' }}<template v-if="music.album">
+                · {{ music.album }}
+              </template>
+            </div>
+          </div>
+
+          <div class="duration">
+            {{ formatDuration(music.durationSec) }}
+          </div>
+          <div class="plays">
+            <Icon
+              icon="tabler:player-play-filled"
+              width="12"
+              height="12"
+              aria-hidden="true"
+            />
+            {{ music.playCount }}
+          </div>
+          <div class="uploader">
+            {{ music.uploaderName || `用户${music.uploaderID}` }}
+          </div>
+
+          <button
+            v-if="music.isOwner"
+            type="button"
+            class="delete"
+            title="删除"
+            @click.stop="removeSong(music)"
+          >
+            <Icon icon="tabler:trash" />
+          </button>
+          <span
+            v-else
+            class="delete-placeholder"
+          />
         </div>
-        <SynthesisPanel
-          v-else
-          :enabled="synthesisEnabled"
-          :can-configure="canConfigure"
-          @published="onSynthesisPublished"
-          @play="playPublished"
-        />
-      </section>
+      </div>
 
-      <section v-show="activeTab === 'works'" aria-label="我的音乐作品">
-        <div v-if="!featureReady" class="tab-loading">
-          <LoadingSpinner :size="20" />
-          正在加载功能配置…
-        </div>
-        <MyWorksPanel
-          v-else
-          :enabled="synthesisEnabled"
-          :active="activeTab === 'works'"
-          :can-configure="canConfigure"
-          @create="goCreate"
-          @published="onSynthesisPublished"
-          @play="playPublished"
-        />
-      </section>
-    </main>
+      <div
+        v-if="songs.length > 0"
+        class="pagination"
+      >
+        <button
+          type="button"
+          class="btn page-btn"
+          :disabled="page === 0"
+          @click="prevPage"
+        >
+          <Icon icon="tabler:chevron-left" />
+          上一页
+        </button>
+        <span class="page-info">第 {{ page + 1 }} 页</span>
+        <button
+          type="button"
+          class="btn page-btn"
+          :disabled="!hasMore"
+          @click="nextPage"
+        >
+          下一页
+          <Icon icon="tabler:chevron-right" />
+        </button>
+      </div>
+    </template>
 
-    <UploadDialog v-model="uploadVisible" @published="onUploadPublished" />
+    <UploadDialog v-model="uploadVisible" @published="onPublished" />
   </div>
 </template>
 
-<style scoped lang="scss">
-.music-page {
-  --music-accent: var(--nova-accent, #2563eb);
-  --music-accent-hover: var(--nova-accent-hover, #1d4ed8);
-  --music-accent-ink: var(--nova-accent-ink, #fff);
-  --music-bg: var(--nova-bg, var(--color-bg, #f5f7fb));
-  --music-surface: var(--nova-surface, var(--color-card, #fff));
-  --music-soft: var(--nova-surface-2, #f1f5fb);
-  --music-tint: var(--nova-accent-tint, #edf4ff);
-  --music-ink: var(--nova-ink, var(--color-text, #1e293b));
-  --music-muted: var(--nova-muted, var(--color-text-secondary, #64748b));
-  --music-line: var(--nova-line, var(--color-border, rgba(71, 85, 105, 0.14)));
-  --music-success: var(--nova-success, #059669);
-  --music-warning: var(--nova-warning, #d97706);
-  --music-danger: var(--nova-danger, #dc2626);
-  --music-shadow: var(--nova-shadow, 0 14px 40px rgba(15, 23, 42, 0.055));
-
+<style lang="scss" scoped>
+.music-view {
   width: 100%;
-  max-width: 1120px;
+  /* 歌单容器定宽居中：歌曲少时不再左右拉伸，留白自然 */
+  max-width: 900px;
   margin: 0 auto;
-  padding: 22px 16px calc(52px + var(--music-bar-h, 0px));
-  color: var(--music-ink);
+  padding: 0 2px 32px;
+  box-sizing: border-box;
+  color: var(--color-text);
 }
 
-.music-hero {
-  position: relative;
+/* ===== 顶部工具条：标题 + 搜索/操作 ===== */
+.music-view__toolbar {
   display: flex;
-  min-height: 190px;
   align-items: center;
   justify-content: space-between;
-  gap: 28px;
-  overflow: hidden;
-  padding: clamp(24px, 4vw, 38px);
-  border: 1px solid var(--music-line);
-  border-radius: 26px;
-  background:
-    radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--music-accent) 13%, transparent), transparent 17rem),
-    linear-gradient(135deg, var(--music-surface), color-mix(in srgb, var(--music-tint) 58%, var(--music-surface)));
-  box-shadow: var(--music-shadow);
-}
-
-.music-hero__copy {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-}
-
-.music-hero__eyebrow {
-  color: var(--music-accent);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-}
-
-.music-hero h1 {
-  margin: 9px 0 8px;
-  font-size: clamp(30px, 5vw, 42px);
-  font-weight: 780;
-  letter-spacing: -0.045em;
-  line-height: 1.1;
-}
-
-.music-hero p {
-  max-width: 520px;
-  margin: 0;
-  color: var(--music-muted);
-  font-size: 13px;
-  line-height: 1.75;
-}
-
-.music-hero__presence {
-  margin-top: 16px;
-}
-
-.music-hero__disc {
-  position: relative;
-  display: grid;
-  width: 132px;
-  height: 132px;
-  flex: 0 0 132px;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--music-accent) 18%, var(--music-line));
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--music-surface) 78%, transparent);
-  color: var(--music-accent);
-  box-shadow: 0 20px 50px color-mix(in srgb, var(--music-accent) 13%, transparent);
-}
-
-.music-hero__disc-ring {
-  position: absolute;
-  inset: 14px;
-  border: 1px dashed color-mix(in srgb, var(--music-accent) 28%, transparent);
-  border-radius: 50%;
-}
-
-.music-tabs {
-  display: flex;
-  gap: 20px;
-  width: fit-content;
-  max-width: 100%;
-  margin: 20px 0 22px;
-  padding: 0;
-  overflow-x: auto;
-  border: 0;
-  border-bottom: 1px solid var(--music-line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  scrollbar-width: none;
-}
-
-.music-tabs button {
-  display: inline-flex;
-  min-height: 40px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 9px 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--music-muted);
-  font-size: 13px;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease;
-
-  &:hover {
-    color: var(--music-ink);
-  }
-
-  &:focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--music-accent) 24%, transparent);
-    outline-offset: 1px;
-  }
-}
-
-.music-tabs__item--active {
-  border-bottom-color: var(--music-accent);
-  background: transparent;
-  color: var(--music-ink) !important;
-  box-shadow: none;
-}
-
-.music-tabs__lock {
-  opacity: 0.65;
-}
-
-.music-content {
-  min-width: 0;
-}
-
-.library-toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 16px;
-}
-
-.library-toolbar__title h2 {
-  margin: 0 0 5px;
-  font-size: 19px;
-  font-weight: 720;
-  letter-spacing: -0.02em;
-}
-
-.library-toolbar__title p {
-  margin: 0;
-  color: var(--music-muted);
-  font-size: 12px;
-}
-
-.library-actions {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  gap: 10px 12px;
+  padding: 2px 2px 12px;
 }
 
-.library-search {
+.music-view__title {
   display: flex;
-  width: min(290px, 100%);
-  height: 40px;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+
+  .iconify {
+    color: var(--accent);
+  }
+}
+
+@media screen and (min-width: 769px) {
+  /* PC 端有侧栏「音乐」入口，标题让位于搜索与操作 */
+  .music-view__title {
+    display: none;
+  }
+}
+
+.music-view__actions {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 6px 0 12px;
-  border: 1px solid var(--music-line);
-  border-radius: 12px;
-  background: var(--music-surface);
-  color: var(--music-muted);
+  flex-wrap: wrap;
+}
+
+/* 搜索框：对齐顶栏搜索写法——胶囊底、无边框，focus 主色描边环 */
+.music-view__search {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 5px 0 16px;
+  background: var(--color-tag-bg);
+  border-radius: var(--radius-full);
+  transition:
+    box-shadow 0.15s ease,
+    background 0.15s ease;
 
   &:focus-within {
-    border-color: var(--music-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--music-accent) 10%, transparent);
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
 
   input {
-    min-width: 0;
-    flex: 1;
-    border: 0;
-    outline: 0;
+    width: 200px;
+    border: none;
+    outline: none;
     background: transparent;
-    color: var(--music-ink);
-    font-size: 12px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--color-text);
 
     &::placeholder {
-      color: var(--music-muted);
+      color: var(--color-text-muted);
     }
   }
 
   button {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    flex: none;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-full);
     background: transparent;
-    color: var(--music-muted);
-    cursor: pointer;
-  }
+    color: var(--color-text-secondary);
 
-  .library-search__submit {
-    background: var(--music-soft);
-    color: var(--music-accent);
+    &:hover {
+      background: var(--color-hover);
+      color: var(--accent);
+    }
   }
 }
 
-.library-btn {
-  display: inline-flex;
+/* 工具条按钮：播放全部（主色实心）/ 上传音乐（幽灵描边），统一 40px 高胶囊 */
+.music-view__btn {
   height: 40px;
-  align-items: center;
-  justify-content: center;
+  padding: 0 18px;
   gap: 6px;
-  padding: 0 13px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+  font-size: 14px;
 
-  &--secondary {
-    border-color: var(--music-line);
-    background: var(--music-surface);
-    color: var(--music-ink);
+  &--primary {
+    background: var(--accent);
+    color: var(--color-button);
 
     &:hover:not(:disabled) {
-      border-color: var(--music-accent);
-      color: var(--music-accent);
+      background: var(--accent-hover);
+      color: var(--color-button);
     }
   }
 
-  &--primary {
-    border-color: var(--music-accent);
-    background: var(--music-accent);
-    color: var(--music-accent-ink);
+  &--ghost {
+    background: transparent;
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-text);
 
-    &:hover {
-      border-color: var(--music-accent-hover);
-      background: var(--music-accent-hover);
+    &:hover:not(:disabled) {
+      background: var(--color-hover);
+      color: var(--color-text);
     }
   }
 
   &:disabled {
+    opacity: 0.5;
     cursor: not-allowed;
-    opacity: 0.45;
   }
 }
 
+/* ===== 加载 / 空状态 ===== */
+.music-view__state {
+  padding: 64px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-muted);
+
+  &--empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+
+    p {
+      margin: 0;
+    }
+  }
+}
+
+/* ===== 歌曲列表：无边框行列表，行 hover 圆角底色，靠内容本身呈现 ===== */
 .song-list {
-  overflow: hidden;
-  border: 1px solid var(--music-line);
-  border-radius: 18px;
-  background: var(--music-surface);
-  box-shadow: var(--music-shadow);
-}
-
-.song-list__head,
-.song-row {
-  display: grid;
-  grid-template-columns: 34px 50px minmax(0, 1fr) 56px 66px 96px 30px;
-  align-items: center;
-  gap: 13px;
-}
-
-.song-list__head {
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--music-line);
-  background: var(--music-soft);
-  color: var(--music-muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-
-  span:nth-child(3),
-  span:nth-child(4),
-  span:nth-child(5) {
-    text-align: right;
-  }
-}
-
-.song-row {
-  position: relative;
-  min-height: 72px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--music-line);
-  cursor: pointer;
-  transition: background 150ms ease;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-
-  &:hover,
-  &:focus-visible {
-    background: var(--music-soft);
-    outline: none;
-  }
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--music-accent) 45%, transparent);
-  }
-
-  &--current {
-    background: color-mix(in srgb, var(--music-tint) 62%, var(--music-surface));
-  }
-}
-
-.song-index {
-  display: grid;
-  place-items: center;
-  color: var(--music-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.song-cover {
-  width: 50px;
-  height: 50px;
-  border-radius: 11px;
-  object-fit: cover;
-  background: var(--music-soft);
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.1);
-}
-
-.song-info {
-  min-width: 0;
-}
-
-.song-info__title {
   display: flex;
-  min-width: 0;
+  flex-direction: column;
+}
+
+.song-row {
+  display: flex;
   align-items: center;
-  gap: 8px;
-
-  > span:first-child {
-    overflow: hidden;
-    font-size: 14px;
-    font-weight: 650;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.song-info__playing {
-  flex: none;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--music-accent) 11%, transparent);
-  color: var(--music-accent);
-  font-size: 9px;
-  font-weight: 700;
-}
-
-.song-row--current .song-info__title > span:first-child {
-  color: var(--music-accent);
-}
-
-.song-info__artist {
-  margin-top: 4px;
-  overflow: hidden;
-  color: var(--music-muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.song-duration,
-.song-plays,
-.song-uploader {
-  color: var(--music-muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.song-plays {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-}
-
-.song-uploader {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.song-delete,
-.song-delete-placeholder {
-  width: 30px;
-  height: 30px;
-}
-
-.song-delete {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--music-muted);
-  opacity: 0;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition:
-    opacity 150ms ease,
-    color 150ms ease,
-    background 150ms ease;
-
-  .song-row:hover &,
-  .song-row:focus-within & {
-    opacity: 1;
-  }
+  transition: background 0.15s ease;
 
   &:hover {
-    background: color-mix(in srgb, var(--music-danger) 10%, transparent);
-    color: var(--music-danger);
+    background: var(--color-hover);
+
+    /* 行 hover：歌名点色 + 封面浮出播放钮 + 删除钮浮现 */
+    .info .title {
+      color: var(--accent);
+    }
+
+    .cover-play {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .delete {
+      opacity: 0.6;
+    }
+  }
+
+  /* 当前播放行：浅主色底 + 音柱 + 歌名点色，一眼可辨 */
+  &.current {
+    background: var(--accent-soft);
+
+    .info .title {
+      color: var(--accent);
+    }
+  }
+
+  .index {
+    width: 26px;
+    text-align: center;
+    flex-shrink: 0;
+
+    .num {
+      font-size: 12px;
+      color: var(--color-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  /* 封面 44px：hover 蒙半透明黑 + 白色圆形播放钮 */
+  .cover-wrap {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 8px;
+  }
+
+  .cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--color-skeleton);
+  }
+
+  .cover-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    visibility: hidden;
+    cursor: pointer;
+    transition:
+      opacity 0.15s ease,
+      visibility 0.15s ease,
+      background 0.15s ease,
+      transform 0.1s ease;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.52);
+    }
+
+    &:active {
+      transform: scale(0.94);
+    }
+
+    /* 白色圆形播放钮（半透明白，深浅主题通用） */
+    .cover-play__badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.92);
+      color: rgba(0, 0, 0, 0.75);
+    }
+  }
+
+  .info {
+    flex: 1;
+    min-width: 0;
+
+    .title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--color-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.15s ease;
+    }
+
+    .artist {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 3px;
+    }
+  }
+
+  /* 时长 / 播放数 / 上传者：12px 弱化灰，数字等宽排列 */
+  .duration,
+  .plays,
+  .uploader {
+    font-size: 12px;
+    color: var(--color-text-muted);
+    flex-shrink: 0;
+  }
+
+  .duration {
+    width: 48px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .plays {
+    width: 64px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .uploader {
+    width: 90px;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    color: var(--color-text-secondary);
+    opacity: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition:
+      opacity 0.15s ease,
+      color 0.15s ease,
+      background 0.15s ease;
+
+    &:hover {
+      opacity: 1;
+      background: var(--color-like-soft);
+      color: var(--color-like);
+    }
+  }
+
+  .delete-placeholder {
+    width: 30px;
+    flex-shrink: 0;
   }
 }
 
+/* 触屏设备无 hover：删除钮常显弱化态，保证可达 */
+@media screen and (hover: none) {
+  .song-row .delete {
+    opacity: 0.6;
+  }
+}
+
+/* 当前曲目跳动条 */
 .equalizer {
   display: inline-flex;
-  height: 15px;
   align-items: flex-end;
   gap: 2px;
+  height: 14px;
 
   span {
     width: 3px;
-    border-radius: 2px;
-    background: var(--music-accent);
-    animation: equalizer-bounce 0.9s ease-in-out infinite;
+    background: var(--accent);
+    border-radius: 1px;
+    animation: eq-bounce 0.9s ease-in-out infinite;
 
     &:nth-child(1) {
       height: 60%;
@@ -891,333 +671,78 @@ onMounted(() => {
     }
   }
 
-  &--paused span {
+  &.paused span {
     animation-play-state: paused;
   }
 }
 
-@keyframes equalizer-bounce {
+@keyframes eq-bounce {
   0%,
   100% {
     transform: scaleY(0.4);
   }
+
   50% {
     transform: scaleY(1);
   }
 }
 
+/* ===== 分页：与歌单底部留 24px，幽灵描边胶囊与工具条同语言 ===== */
 .pagination {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  margin-top: 18px;
-  color: var(--music-muted);
-  font-size: 12px;
+  gap: 14px;
+  margin-top: 24px;
 
-  button {
-    display: inline-flex;
-    min-height: 36px;
-    align-items: center;
-    gap: 4px;
-    padding: 7px 11px;
-    border: 1px solid var(--music-line);
-    border-radius: 10px;
-    background: var(--music-surface);
-    color: var(--music-ink);
-    font-size: 12px;
-    cursor: pointer;
+  .page-btn {
+    height: 36px;
+    padding: 0 18px;
+    font-size: 13px;
+    background: transparent;
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-text-secondary);
 
     &:hover:not(:disabled) {
-      border-color: var(--music-accent);
-      color: var(--music-accent);
+      background: var(--color-hover);
+      color: var(--color-text);
     }
 
     &:disabled {
+      opacity: 0.45;
       cursor: not-allowed;
-      opacity: 0.4;
-    }
-  }
-}
-
-.library-state,
-.tab-loading {
-  display: flex;
-  min-height: 320px;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  padding: 32px 20px;
-  border: 1px solid var(--music-line);
-  border-radius: 20px;
-  background: var(--music-surface);
-  color: var(--music-muted);
-  text-align: center;
-}
-
-.library-state__icon {
-  display: grid;
-  width: 68px;
-  height: 68px;
-  place-items: center;
-  margin-bottom: 16px;
-  border-radius: 20px;
-  background: var(--music-tint);
-  color: var(--music-accent);
-}
-
-.library-state h3 {
-  margin: 0 0 7px;
-  color: var(--music-ink);
-  font-size: 17px;
-}
-
-.library-state p {
-  max-width: 420px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.library-state button {
-  display: inline-flex;
-  min-height: 38px;
-  align-items: center;
-  gap: 6px;
-  margin-top: 16px;
-  padding: 8px 14px;
-  border: 1px solid var(--music-line);
-  border-radius: 11px;
-  background: var(--music-surface);
-  color: var(--music-accent);
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.library-state--error .library-state__icon {
-  background: color-mix(in srgb, var(--music-danger) 10%, transparent);
-  color: var(--music-danger);
-}
-
-.tab-loading {
-  min-height: 260px;
-  gap: 10px;
-  font-size: 13px;
-}
-
-.song-list--loading {
-  padding: 4px 0;
-}
-
-.skeleton-row {
-  cursor: default;
-}
-
-.skeleton {
-  display: block;
-  border-radius: 7px;
-  background: linear-gradient(
-    90deg,
-    var(--music-soft) 25%,
-    color-mix(in srgb, var(--music-line) 55%, var(--music-soft)) 50%,
-    var(--music-soft) 75%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease infinite;
-}
-
-.skeleton--index {
-  width: 14px;
-  height: 12px;
-  justify-self: center;
-}
-
-.skeleton--cover {
-  width: 50px;
-  height: 50px;
-  border-radius: 11px;
-}
-
-.skeleton--info {
-  width: min(280px, 80%);
-  height: 30px;
-}
-
-.skeleton--meta {
-  width: 46px;
-  height: 12px;
-  justify-self: end;
-}
-
-@keyframes skeleton-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
-
-:global(body.dark-mode) .music-page {
-  --music-accent: #3d9bff;
-  --music-accent-hover: #6db4ff;
-  --music-accent-ink: #06182b;
-  --music-bg: #0e1116;
-  --music-surface: #161b23;
-  --music-soft: #1c222c;
-  --music-tint: rgba(61, 155, 255, 0.13);
-  --music-ink: #eef2f7;
-  --music-muted: #8995a6;
-  --music-line: #29313d;
-  --music-success: #35c48d;
-  --music-warning: #f5b53d;
-  --music-danger: #ff6b7e;
-  --music-shadow: 0 18px 50px rgba(0, 0, 0, 0.2), 0 2px 8px rgba(0, 0, 0, 0.14);
-}
-
-@media (max-width: 920px) {
-  .library-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .library-actions {
-    justify-content: flex-start;
-  }
-
-  .library-search {
-    flex: 1 1 240px;
-  }
-
-  .song-list__head,
-  .song-row {
-    grid-template-columns: 30px 48px minmax(0, 1fr) 52px 30px;
-  }
-
-  .song-list__head span:nth-child(5),
-  .song-list__head span:nth-child(6),
-  .song-plays,
-  .song-uploader {
-    display: none;
-  }
-}
-
-@media (max-width: 600px) {
-  .music-page {
-    padding: 14px 12px calc(42px + var(--music-bar-h, 0px));
-  }
-
-  .music-hero {
-    min-height: 176px;
-    align-items: flex-start;
-    padding: 24px 20px;
-    border-radius: 21px;
-  }
-
-  .music-hero__disc {
-    width: 82px;
-    height: 82px;
-    flex-basis: 82px;
-    margin-top: 4px;
-
-    .iconify {
-      width: 36px;
-      height: 36px;
     }
   }
 
-  .music-hero__disc-ring {
-    inset: 9px;
-  }
-
-  .music-hero p {
-    max-width: 260px;
+  .page-info {
     font-size: 12px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* 移动端精简列：隐藏播放数/上传者，收紧间距 */
+@media screen and (max-width: 768px) {
+  .song-row {
+    gap: 12px;
+    padding: 10px 8px;
+
+    .uploader,
+    .plays {
+      display: none;
+    }
+
+    /* 封面 44px 已与 PC 统一，无需缩放 */
   }
 
-  .music-tabs {
-    width: 100%;
-    margin: 14px 0 18px;
-  }
-
-  .music-tabs button {
+  .music-view__search {
     flex: 1;
-    padding: 8px 10px;
-    font-size: 12px;
-  }
+    min-width: 0;
 
-  .library-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .library-search {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-
-  .song-list__head {
-    display: none;
-  }
-
-  .song-list {
-    border-radius: 15px;
-  }
-
-  .song-row {
-    grid-template-columns: 22px 44px minmax(0, 1fr) 40px 28px;
-    min-height: 66px;
-    gap: 9px;
-    padding: 10px 11px;
-  }
-
-  .song-cover {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-  }
-
-  .song-info__title > span:first-child {
-    font-size: 13px;
-  }
-
-  .song-info__playing {
-    display: none;
-  }
-
-  .song-delete,
-  .song-delete-placeholder {
-    width: 28px;
-    height: 28px;
-  }
-
-  .song-delete {
-    opacity: 0.65;
-  }
-
-  .pagination {
-    gap: 10px;
-  }
-}
-
-@media (max-width: 380px) {
-  .music-hero__disc {
-    display: none;
-  }
-
-  .music-tabs button {
-    gap: 5px;
-    padding-right: 7px;
-    padding-left: 7px;
-    font-size: 11px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .equalizer span,
-  .skeleton {
-    animation: none !important;
+    input {
+      width: 100%;
+      min-width: 0;
+    }
   }
 }
 </style>

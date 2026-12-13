@@ -69,6 +69,8 @@ export interface AllInfo {
   avatarURL: string
   ban: string
   email: string
+  /** 用户身份（teacher/organization/…，空或 student 时无角标展示） */
+  identity?: string
   /** @deprecated 与 emailNotificationBlocked 同义，true 表示已禁用邮件通知 */
   emailpush: boolean
   /** 与 emailpush 相同，语义更清晰 */

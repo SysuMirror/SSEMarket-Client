@@ -1,11 +1,48 @@
+/* 信息流全局布局层：瀑布流 + 单列列表共用 */
+
+.feed-list {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 瀑布流：列等宽、纵向排布；卡片高度天然参差形成错落。
+   列距对齐主流瀑布流社区的宽松节奏（PC ~24px） */
+.feed-list__columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.feed-list__col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+@media screen and (max-width: 768px) {
+  .feed-list__columns {
+    gap: 8px;
+  }
+
+  .feed-list__col {
+    gap: 10px;
+  }
+}
+
+/* 单列列表（管理视图 / dense 卡） */
+.feed-list__item {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 10px;
+}
+
 .feed-card {
   transition:
     box-shadow 0.15s ease,
     transform 0.1s ease;
-}
-
-.post-card__head {
-  align-items: center;
 }
 
 .post-card__title {
@@ -17,59 +54,21 @@
   color: var(--color-text-secondary);
 }
 
-.post-card.new-post {
-  position: relative;
-}
-
-.post-card.new-post::before {
-  content: 'NEW';
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm, 4px);
-  background: var(--color-unread-bg);
-  color: var(--color-unread-text);
-  z-index: 10;
-  font-weight: 600;
-}
-
-.feed-list__item {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  margin-left: 0;
-  margin-right: 0;
-  margin-top: 8px;
-  margin-bottom: 8px;
-}
-
 .feed-list__footer {
   text-align: center;
-  padding: 20px 0 16px;
+  padding: 18px 0 8px;
   font-size: 13px;
   font-weight: 500;
   color: var(--color-text-muted);
 }
 
-@media screen and (min-width: 768px) {
-  .feed-list__item {
-    width: calc(100% - 24px);
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  .feed-card.post-card:hover {
-    box-shadow: var(--color-card-hover-shadow);
-    transform: translateY(-1px);
-  }
+.feed-list__footer--loading {
+  opacity: 0.7;
 }
 
-@media screen and (max-width: 768px) {
-  .feed-list__item {
-    width: calc(100% - 16px);
-    margin-top: 6px;
-    margin-bottom: 6px;
+@media screen and (min-width: 769px) {
+  .feed-list__item .feed-card:hover {
+    box-shadow: var(--color-card-hover-shadow);
+    transform: translateY(-1px);
   }
 }

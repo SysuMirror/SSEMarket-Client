@@ -631,9 +631,8 @@ onMounted(() => {
 .pat-panel {
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: 20px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-  padding: 18px;
+  border-radius: var(--radius-lg);
+  padding: 16px;
   margin-bottom: 12px;
 }
 
@@ -654,14 +653,14 @@ onMounted(() => {
 
 .pat-panel__title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 15px;
   font-weight: 600;
   color: var(--color-text);
 }
 
 .pat-panel__subtitle {
-  margin: 0.35rem 0 0;
-  font-size: 0.825rem;
+  margin: 6px 0 0;
+  font-size: 13px;
   color: var(--color-text-muted);
   line-height: 1.5;
 }
@@ -673,7 +672,7 @@ onMounted(() => {
   padding: 14px;
   background: var(--color-bg);
   border: 1px dashed var(--color-border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   margin-bottom: 16px;
 }
 
@@ -692,16 +691,16 @@ onMounted(() => {
 .pat-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 11px 14px;
-  font-size: 15px;
+  padding: 10px 12px;
+  font-size: 14px;
   font-family: inherit;
   color: var(--color-text);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  background: var(--color-tag-bg);
+  border: none;
+  border-radius: var(--radius-md);
   outline: none;
   transition:
-    border-color 0.15s ease,
+    background 0.15s ease,
     box-shadow 0.15s ease;
 
   &::placeholder {
@@ -709,8 +708,8 @@ onMounted(() => {
   }
 
   &:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    background: var(--color-card);
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
 }
 
@@ -725,7 +724,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 9px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background: var(--color-card);
   color: var(--color-text-secondary);
@@ -771,9 +770,9 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 11px 18px;
-  border-radius: 14px;
-  font-size: 15px;
+  padding: 10px 18px;
+  border-radius: var(--radius-full);
+  font-size: 14px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
@@ -781,17 +780,22 @@ onMounted(() => {
   transition:
     background 0.15s ease,
     border-color 0.15s ease,
-    filter 0.15s ease,
+    color 0.15s ease,
     transform 0.12s ease;
   -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    transform: scale(0.97);
+  }
 
   &--primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--color-button);
 
     &:hover:not(:disabled) {
-      filter: brightness(1.05);
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
     }
 
     &:disabled {
@@ -801,8 +805,8 @@ onMounted(() => {
   }
 
   &--secondary {
-    background: var(--color-bg);
-    border-color: var(--color-border-strong);
+    background: var(--color-tag-bg);
+    border-color: transparent;
     color: var(--accent);
 
     &:hover {
@@ -812,20 +816,18 @@ onMounted(() => {
   }
 
   &--danger {
-    background: var(--color-card);
-    border-color: rgba(239, 68, 68, 0.35);
-    color: #ef4444;
+    background: var(--color-error-soft);
+    border-color: transparent;
+    color: var(--color-error);
 
     &:hover {
-      background: rgba(239, 68, 68, 0.06);
-      border-color: rgba(239, 68, 68, 0.55);
+      border-color: var(--color-error);
     }
   }
 
   &--small {
-    padding: 7px 12px;
+    padding: 6px 13px;
     font-size: 13px;
-    border-radius: 10px;
   }
 }
 
@@ -846,7 +848,7 @@ onMounted(() => {
 .pat-item {
   padding: 14px;
   border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--color-bg);
   margin-bottom: 10px;
 
@@ -881,13 +883,13 @@ onMounted(() => {
     display: inline-flex;
     align-items: center;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     font-size: 11px;
     font-weight: 600;
 
     &--ok {
-      background: rgba(34, 197, 94, 0.12);
-      color: #22c55e;
+      background: var(--color-success-soft);
+      color: var(--color-success);
     }
 
     &--muted {
@@ -903,7 +905,7 @@ onMounted(() => {
     color: var(--color-text-muted);
     background: var(--color-card);
     padding: 3px 8px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
   }
 
@@ -918,7 +920,7 @@ onMounted(() => {
     display: inline-flex;
     align-items: center;
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     font-size: 11px;
     font-weight: 500;
     background: var(--accent-soft);
@@ -945,7 +947,8 @@ onMounted(() => {
 .pat-modal {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
+  /* 半透明黑色遮罩：亮暗通用 */
+  background: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -955,8 +958,9 @@ onMounted(() => {
 
   &__box {
     background: var(--color-card);
-    border-radius: 18px;
-    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-float);
     max-width: 560px;
     width: 100%;
     padding: 20px;
@@ -980,26 +984,29 @@ onMounted(() => {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #22c55e;
+    min-width: 0;
+    color: var(--color-success);
   }
 
   &__title {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 16px;
     font-weight: 600;
     color: var(--color-text);
+    word-break: break-word;
   }
 
   &__close {
+    flex-shrink: 0;
     background: transparent;
     border: none;
     color: var(--color-text-muted);
     cursor: pointer;
     padding: 4px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
 
     &:hover {
-      background: var(--color-bg);
+      background: var(--color-hover);
       color: var(--color-text);
     }
   }
@@ -1007,7 +1014,7 @@ onMounted(() => {
   &__warn {
     margin: 0 0 12px;
     font-size: 13px;
-    color: #f59e0b;
+    color: var(--color-warning);
     line-height: 1.5;
   }
 
@@ -1024,7 +1031,7 @@ onMounted(() => {
     padding: 12px;
     background: var(--color-bg);
     border: 1px solid var(--color-border);
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 13px;
     color: var(--color-text);
@@ -1105,7 +1112,7 @@ onMounted(() => {
     padding: 10px 12px;
     background: var(--color-bg);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
     color: var(--color-text);
@@ -1116,7 +1123,7 @@ onMounted(() => {
     padding: 1px 6px;
     background: var(--color-bg);
     border: 1px solid var(--color-border);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
     color: var(--accent);
@@ -1127,7 +1134,7 @@ onMounted(() => {
     padding: 12px;
     background: var(--color-bg);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
     line-height: 1.5;
@@ -1148,7 +1155,7 @@ onMounted(() => {
     display: inline-block;
     margin-left: 8px;
     padding: 1px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     font-size: 11px;
     font-weight: 500;
     background: var(--accent-soft);
@@ -1167,7 +1174,7 @@ onMounted(() => {
     padding: 12px;
     background: var(--color-bg);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
 
     &:last-child {
       margin-bottom: 0;
@@ -1197,7 +1204,7 @@ onMounted(() => {
     }
 
     th {
-      background: var(--color-card);
+      background: var(--color-tag-bg);
       font-weight: 600;
       color: var(--color-text);
       white-space: nowrap;

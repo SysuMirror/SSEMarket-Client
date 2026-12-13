@@ -49,11 +49,8 @@ function viewDetail() {
       </p>
       <div class="resume-card__meta">
         <span>{{ resume.uploader }}</span>
-        <span class="resume-card__dot">·</span>
         <span>{{ fileSizeText }}</span>
-        <span class="resume-card__dot">·</span>
         <span>{{ resume.viewNum }} 次浏览</span>
-        <span class="resume-card__dot">·</span>
         <span>{{ resume.downloadNum }} 次下载</span>
       </div>
       <div class="resume-card__footer">
@@ -65,26 +62,32 @@ function viewDetail() {
 </template>
 
 <style scoped lang="scss">
+/* 文档式简历卡：轻卡片，hover 浮起，按压轻缩 */
 .resume-card {
   display: flex;
   gap: 0.85rem;
-  padding: 1rem 1.1rem;
-  border-radius: var(--radius-lg, 8px);
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
   border: none;
-  background: var(--color-card, #fff);
+  background: var(--color-card);
   color: var(--color-text);
   cursor: pointer;
   box-shadow: var(--color-card-shadow);
   transition:
     box-shadow 0.15s ease,
-    transform 0.1s ease;
+    transform 0.15s ease;
 
   &:hover {
     box-shadow: var(--color-card-hover-shadow);
     transform: translateY(-1px);
   }
+
+  &:active {
+    transform: scale(0.985);
+  }
 }
 
+/* 文件类型图标位：主色软底 */
 .resume-card__icon-wrap {
   flex-shrink: 0;
   width: 48px;
@@ -92,8 +95,8 @@ function viewDetail() {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md, 8px);
-  background: var(--color-button-bg-secondary, #f1f5f9);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
 }
 
 .resume-card__icon {
@@ -107,9 +110,9 @@ function viewDetail() {
 
 .resume-card__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.4;
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -118,39 +121,40 @@ function viewDetail() {
   white-space: nowrap;
 }
 
+/* 匿名徽标：标签灰胶囊 */
 .resume-card__badge {
   flex-shrink: 0;
-  font-size: 0.65rem;
+  font-size: 11px;
   font-weight: 500;
-  padding: 0.1rem 0.35rem;
-  border-radius: var(--radius-sm, 4px);
-  background: var(--color-button-bg-secondary, #f1f5f9);
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
   color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
+  border: none;
 }
 
 .resume-card__desc {
   margin: 0.35rem 0 0;
-  font-size: 0.8125rem;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--color-text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
+/* 元信息：12px 次要灰，项间留缝替代分隔符 */
 .resume-card__meta {
   margin-top: 0.5rem;
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--color-text-secondary);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem;
-}
-
-.resume-card__dot {
-  opacity: 0.6;
+  column-gap: 10px;
+  row-gap: 2px;
 }
 
 .resume-card__footer {
@@ -158,12 +162,16 @@ function viewDetail() {
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.72rem;
+  font-size: 12px;
   color: var(--color-text-secondary);
 }
 
 .resume-card__type {
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+
+.resume-card__time {
+  color: var(--color-text-muted);
 }
 </style>

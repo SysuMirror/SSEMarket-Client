@@ -8,11 +8,22 @@
   --hp-card: var(--color-card);
   --hp-text: var(--color-text);
   --hp-muted: var(--color-text-secondary);
+  --hp-faint: var(--color-text-muted);
   --hp-border: var(--color-border);
-  --hp-bar-bg: var(--color-bg);
+  --hp-hover: var(--color-hover);
+  /* 评分分布条：底为标签灰，填充走主色 */
+  --hp-bar-bg: var(--color-tag-bg);
+  --hp-bar-fill: var(--accent);
   --hp-score-bg: var(--accent);
   --hp-score-fg: var(--color-button, #fff);
   --hp-score-shadow: var(--accent-soft);
+  /* 星级与互动色 */
+  --hp-star-on: var(--accent);
+  --hp-star-off: var(--color-border-strong);
+  --hp-like: var(--color-like);
+  --hp-like-soft: var(--color-like-soft);
+  --hp-danger: var(--color-error);
+  --hp-danger-soft: var(--color-error-soft);
 }
 
 .rating-page {
@@ -20,6 +31,12 @@
   min-height: 100%;
 }
 
+.rating-detail-page {
+  background: var(--hp-bg);
+  min-height: 100%;
+}
+
+/* 列表保持单列信息流，禁止瀑布流 */
 .rating-feed.post-list--rating {
   width: 100%;
   max-width: 720px;
@@ -36,9 +53,4 @@
 .rating-feed.post-list--rating .feed-list__footer {
   color: var(--hp-muted);
   font-size: 13px;
-}
-
-.rating-detail-page {
-  background: var(--hp-bg);
-  min-height: 100%;
 }

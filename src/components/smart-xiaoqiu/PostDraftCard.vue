@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PostDraftPayload, TimelinePostDraft } from '@/composables/useOpsAgentStream'
 import { computed, ref } from 'vue'
+import { Icon } from '@iconify/vue'
 import { submitDraft, uploadDraftImage } from '@/api/post/draft'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { showMsg } from '@/components/MessageBox'
@@ -281,8 +282,8 @@ function handleCancel() {
         <div class="draft-photos">
           <div v-for="(url, i) in photos" :key="i" class="draft-photo">
             <img :src="url" alt="">
-            <button v-if="!submitting" type="button" class="draft-photo__remove" @click="removePhoto(i)">
-              ×
+            <button v-if="!submitting" type="button" class="draft-photo__remove" :aria-label="`删除第 ${i + 1} 张图片`" @click="removePhoto(i)">
+              <Icon icon="tabler:x" width="12" height="12" aria-hidden="true" />
             </button>
           </div>
           <button
@@ -291,7 +292,8 @@ function handleCancel() {
             class="draft-photo__add"
             @click="photoInput?.click()"
           >
-            + 上传
+            <Icon icon="tabler:photo-plus" width="18" height="18" aria-hidden="true" />
+            上传
           </button>
           <input
             ref="photoInput"
@@ -322,22 +324,24 @@ function handleCancel() {
     <div v-else class="draft-card__success">
       <p>已发布成功！</p>
       <RouterLink v-if="successUrl" :to="successUrl" class="draft-card__link">
-        查看帖子 →
+        查看帖子
+        <Icon icon="tabler:arrow-right" width="13" height="13" aria-hidden="true" />
       </RouterLink>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* 通用内容卡：卡底 + 大圆角 + 细描边，静置无阴影 */
 .draft-card {
   width: 100%;
   max-width: var(--xq-bubble-max, 640px);
-  border-radius: 12px;
-  border: 1px solid var(--xq-border, #e2e8f0);
-  background: var(--xq-surface, #fff);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
   overflow: hidden;
   font-size: 14px;
-  color: var(--xq-text, #1e293b);
+  color: var(--color-text);
 }
 
 .draft-card__head {
@@ -345,22 +349,24 @@ function handleCancel() {
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: var(--xq-step-bg, #f8fafc);
-  border-bottom: 1px solid var(--xq-border, #e2e8f0);
+  background: var(--color-tag-bg);
+  border-bottom: 1px solid var(--color-border);
 }
 
+/* 徽标：主色系 pill */
 .draft-card__badge {
   font-size: 11px;
   padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--xq-accent-soft, #ede9fe);
-  color: var(--xq-accent-deep, #6d28d9);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
+/* 商品草稿用暖色点缀区分 */
 .draft-card--product .draft-card__badge {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
 }
 
 .draft-card__title {
@@ -371,15 +377,15 @@ function handleCancel() {
 .draft-card__status {
   margin-left: auto;
   font-size: 11px;
-  color: var(--xq-text-muted, #94a3b8);
+  color: var(--color-text-muted);
 }
 
 .draft-card__status--ok {
-  color: #16a34a;
+  color: var(--color-success);
 }
 
 .draft-card__status--err {
-  color: #dc2626;
+  color: var(--color-error);
 }
 
 .draft-card__body {
@@ -397,23 +403,25 @@ function handleCancel() {
 
 .draft-field__label {
   font-size: 12px;
-  color: var(--xq-text-secondary, #475569);
+  color: var(--color-text-secondary);
   font-weight: 500;
 }
 
+/* 输入框：标签底无边框，聚焦主色描边 */
 .draft-field__input {
   padding: 8px 10px;
-  border: 1px solid var(--xq-border, #e2e8f0);
-  border-radius: 8px;
-  background: var(--xq-surface, #fff);
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-tag-bg);
   font: inherit;
   color: inherit;
+  transition: box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .draft-field__input:focus {
   outline: none;
-  border-color: var(--xq-accent, #8b5cf6);
-  box-shadow: 0 0 0 3px var(--xq-accent-ring, rgba(139, 92, 246, 0.15));
+  background: var(--color-card);
+  box-shadow: 0 0 0 1.5px var(--accent);
 }
 
 .draft-field__input--textarea {
@@ -457,6 +465,11 @@ function handleCancel() {
   gap: 6px;
   font-size: 13px;
   cursor: pointer;
+  color: var(--color-text-secondary);
+}
+
+.draft-checkbox input {
+  accent-color: var(--accent);
 }
 
 .draft-photos {
@@ -469,9 +482,9 @@ function handleCancel() {
   position: relative;
   width: 64px;
   height: 64px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
-  border: 1px solid var(--xq-border, #e2e8f0);
+  border: 1px solid var(--color-border);
 }
 
 .draft-photo img {
@@ -484,39 +497,46 @@ function handleCancel() {
   position: absolute;
   top: 2px;
   right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 18px;
   height: 18px;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.6);
-  color: #fff;
+  color: var(--color-button);
   border: none;
-  font-size: 12px;
-  line-height: 1;
   cursor: pointer;
 }
 
 .draft-photo__add {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   width: 64px;
   height: 64px;
-  border-radius: 8px;
-  border: 1px dashed var(--xq-border, #cbd5e1);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-border-strong);
   background: transparent;
-  color: var(--xq-text-muted, #94a3b8);
+  color: var(--color-text-muted);
   font-size: 12px;
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 .draft-photo__add:hover {
-  border-color: var(--xq-accent, #8b5cf6);
-  color: var(--xq-accent, #8b5cf6);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .draft-card__error {
   margin: 0;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #b91c1c;
+  border-radius: var(--radius-md);
+  background: var(--color-error-soft);
+  color: var(--color-error);
   font-size: 12px;
 }
 
@@ -529,11 +549,12 @@ function handleCancel() {
 
 .draft-btn {
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   border: none;
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .draft-btn:disabled {
@@ -541,19 +562,26 @@ function handleCancel() {
   cursor: not-allowed;
 }
 
+/* 次要按钮：幽灵描边 */
 .draft-btn--cancel {
   background: transparent;
-  color: var(--xq-text-secondary, #64748b);
-  border: 1px solid var(--xq-border, #e2e8f0);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
+.draft-btn--cancel:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* 主按钮：主色底白字 */
 .draft-btn--confirm {
-  background: var(--xq-accent, #8b5cf6);
-  color: #fff;
+  background: var(--accent);
+  color: var(--color-button);
 }
 
 .draft-btn--confirm:hover:not(:disabled) {
-  background: var(--xq-accent-deep, #7c3aed);
+  background: var(--accent-hover);
 }
 
 .draft-card__success {
@@ -563,13 +591,15 @@ function handleCancel() {
 
 .draft-card__success p {
   margin: 0 0 8px;
-  color: #16a34a;
+  color: var(--color-success);
   font-weight: 500;
 }
 
 .draft-card__link {
-  display: inline-block;
-  color: var(--xq-accent-deep, #6d28d9);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
   text-decoration: none;
   font-size: 13px;
 }

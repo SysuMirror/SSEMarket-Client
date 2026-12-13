@@ -1,22 +1,26 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
-import { computed } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
-
-import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import { pinPost, unpinPost } from '@/api/browse/getPost'
+
+import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
+import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import { showMsg } from '@/components/MessageBox'
+import { captureDetailCover, textCoverColorFor } from '@/composables/useDetailCover'
 import { applyPostMutation, usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
 import { debounceAsync } from '@/utils/debounced'
+import { levelShortHandler, levelToneHandler } from '@/utils/level'
+import { extractPostImages } from '@/utils/postImages'
 import { isPostOwner } from '@/utils/postOwner'
 
 import BasicInfo from '../BasicInfo.vue'
 import UserAvatar from '../UserAvatar.vue'
 import UserButton from '../UserButton.vue'
-import CoinThrowButton from '../CoinThrowButton.vue'
+import VoteLink from '../VoteLink.vue'
 import BasicCard from './BasicCard.vue'
 
 const { isDense, post, isNew, noSave = false } = defineProps<{
@@ -26,73 +30,126 @@ const { isDense, post, isNew, noSave = false } = defineProps<{
   noSave?: boolean
 }>()
 
+// pin/unpin 后需要刷新主页置顶列表。
+// emit 事件让父级(HomeView)调用 store.refreshPinned。
+const pinEmits = defineEmits<{ pinChange: [pinned: boolean] }>()
+
 const router = useRouter()
 
 const { updatePost } = usePostStore()
 
 const { userInfo } = useUserStore()
 
+const isSelf = computed(() => isPostOwner(post, userInfo))
+
 // 是否显示置顶按钮:仅自己的帖子可见,后端校验主页分区+权限。
 // 非主页帖点置顶会被后端拒绝,不影响系统。
 const canPinPost = computed(() => isSelf.value)
 
-/** 提取帖子预览图：优先 Photos（| 分割），不足时从 Content 提取 markdown 图片 */
-const previewImages = computed<string[]>(() => {
-  const imgs: string[] = []
-  if (post.Photos) {
-    imgs.push(...post.Photos.split('|').filter(Boolean))
-  }
-  if (imgs.length < 9 && post.Content) {
-    // 匹配 ![alt](url)，支持跨行 URL
-    const mdImgRe = /!\[[^\]]*?\]\(\s*([^)]+?)\s*\)/gs
-    let m: RegExpExecArray | null
-    while (imgs.length < 9 && (m = mdImgRe.exec(post.Content)) !== null) {
-      const url = m[1].trim().replace(/\s+/g, '')
-      if (url && !imgs.includes(url))
-        imgs.push(url)
-    }
-  }
-  return imgs.slice(0, 9)
+/** 提取帖子预览图：共享工具（与详情弹层媒体区同源，避免两处逻辑漂移） */
+const previewImages = computed<string[]>(() => extractPostImages(post, 9))
+
+/** 封面图：瀑布流卡片只展示首图，其余以数量角标提示 */
+const coverImage = computed(() => previewImages.value[0] || '')
+const coverCount = computed(() => previewImages.value.length)
+
+/** 封面淡入：网络加载期间 img 透明、露容器 skeleton 占位底色，加载完成后淡入 */
+const coverLoaded = ref(false)
+/** 封面加载失败：img 保持透明，改显占位图标避免死白 */
+const coverFailed = ref(false)
+const coverImgEl = ref<HTMLImageElement | null>(null)
+
+onMounted(() => {
+  const el = coverImgEl.value
+  // KeepAlive 恢复或浏览器缓存命中时 load 事件可能已错过：已完整解码则直接置就绪
+  if (el?.complete && el.naturalWidth > 0)
+    coverLoaded.value = true
 })
 
-/** 摘要文本：去掉 markdown 图片语法，只保留纯文本 */
-const excerptText = computed(() => {
-  const raw = post.Content || ''
-  const cleaned = raw.replace(/!\[[^\]]*?\]\([^)]*?\)/g, '').trim()
-  return cleaned.slice(0, 100) || 'loading'
+// 同一卡片实例换帖复用时重置淡入与失败态，让新封面重新走占位到淡入
+watch(coverImage, () => {
+  coverLoaded.value = false
+  coverFailed.value = false
 })
+
+function onCoverError() {
+  coverFailed.value = true
+}
+
+/** PC 端点卡片打开详情弹层（路由由 PostDetail 按 isPC 决定形态），移动端普通跳转 */
+const isPC = inject<Ref<boolean>>('isPC', ref(false))
+const detailRoute = computed(() => `/postdetail/${post.PostID}`)
+
+/** 纯文字帖的浅彩引号封面：按 PostID 稳定轮换色板，暗色由 CSS 压暗混色 */
+const textCoverColor = computed(() => textCoverColorFor(post.PostID))
+
+/** 点击瞬间捕获封面视口矩形，供详情弹层做容器生长动效（FLIP）；同时携带帖子摘要供弹层乐观渲染 */
+function onCardClick(e: MouseEvent) {
+  if (!isPC.value || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+    return
+  const link = e.currentTarget as HTMLElement
+  const coverEl = link.querySelector<HTMLElement>('[data-note-cover]')
+  if (!coverEl)
+    return
+  const rect = coverEl.getBoundingClientRect()
+  if (rect.width < 8 || rect.height < 8)
+    return
+  captureDetailCover({
+    src: coverImage.value,
+    pastel: coverImage.value ? undefined : textCoverColor.value,
+    title: post.Title,
+    x: rect.left,
+    y: rect.top,
+    width: rect.width,
+    height: rect.height,
+    radius: 12,
+  })
+  // 阻断链接默认导航，改为带帖子摘要的编程跳转：弹层生长动画期间右栏即有内容
+  e.preventDefault()
+  router.push({
+    path: detailRoute.value,
+    state: {
+      postPreview: JSON.stringify({
+        PostID: post.PostID,
+        Title: post.Title,
+        Content: post.Content,
+        PostTime: post.PostTime,
+        Photos: post.Photos,
+        UserAvatar: post.UserAvatar,
+        UserName: post.UserName,
+        UserIdentity: post.UserIdentity,
+        UserScore: post.UserScore,
+        IsAnonymous: post.IsAnonymous,
+        IsLiked: post.IsLiked,
+        IsSaved: post.IsSaved,
+        Like: post.Like,
+        Comment: post.Comment,
+        Browse: post.Browse,
+      }),
+    },
+  })
+}
 
 /** 热门评论纯文本预览:去掉 markdown 图片语法,只保留文字 */
 const hotCommentExcerpt = computed(() => {
   const raw = post.HotComment?.content || ''
-  const cleaned = raw.replace(/!\[[^\]]*?\]\([^)]*?\)/g, '').trim()
+  const cleaned = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()
   if (cleaned.length <= 50)
     return cleaned
   return `${cleaned.slice(0, 50)}…`
 })
 
-/** 热门评论内嵌图片(最多 3 张,避免卡片过高) */
-const hotCommentImages = computed<string[]>(() => {
-  const content = post.HotComment?.content || ''
-  if (!content)
-    return []
-  const mdImgRe = /!\[[^\]]*?\]\(\s*([^)]+?)\s*\)/gs
-  const imgs: string[] = []
-  let m: RegExpExecArray | null
-  while (imgs.length < 3 && (m = mdImgRe.exec(content)) !== null) {
-    const url = m[1].trim().replace(/\s+/g, '')
-    if (url)
-      imgs.push(url)
-  }
-  return imgs
+/** 卡片脚部悬停提示用的完整时间 */
+const postTimeText = computed(() => {
+  return new Date(post.PostTime).toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 })
-
-/** 点击热门评论预览块跳转帖子详情 */
-function goDetail() {
-  router.push(`/postdetail/${post.PostID}`)
-}
-
-const isSelf = computed(() => isPostOwner(post, userInfo))
 
 const profileOwnerId = computed(() => {
   const p = post
@@ -108,7 +165,7 @@ async function like() {
     useCustomEvent('like')
   }
   catch (e) {
-    showMsg('失败')
+    showMsg('失败', 'error')
     console.error(e)
   }
 }
@@ -123,14 +180,14 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
           userInfo.phone,
         )
         if (!ok) {
-          showMsg(msg || '失败了:-(')
+          showMsg(msg || '失败了:-(', 'error')
           return
         }
         useCustomEvent('save', isSaved ?? !post.IsSaved)
       }
       catch (e) {
         console.error(e)
-        showMsg('失败了:-(')
+        showMsg('失败了:-(', 'error')
       }
       break
     }
@@ -141,7 +198,7 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
       }
       catch (error) {
         console.error(error)
-        showMsg('删除失败，请稍后再试')
+        showMsg('删除失败，请稍后再试', 'error')
       }
       break
     }
@@ -150,11 +207,11 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
         const nextPrivate = !post.IsPrivate
         await updatePostPrivacy(post.PostID, userInfo.phone, nextPrivate)
         useCustomEvent('privacy', nextPrivate)
-        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开')
+        showMsg(nextPrivate ? '已设为仅自己可见' : '已公开', 'success')
       }
       catch (error) {
         console.error(error)
-        showMsg('设置失败，请稍后再试')
+        showMsg('设置失败，请稍后再试', 'error')
       }
       break
     }
@@ -162,17 +219,17 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
       try {
         const { ok, msg } = await pinPost(post.PostID)
         if (!ok) {
-          showMsg(msg || '置顶失败')
+          showMsg(msg || '置顶失败', 'error')
           return
         }
         post.IsPinned = true
-        showMsg('已置顶 1 小时')
+        showMsg('已置顶 1 小时', 'success')
         // 通知上层刷新置顶列表(主页场景下 store 会重置 pinnedPosts)
         usePinCustomEvent(true)
       }
       catch (error) {
         console.error(error)
-        showMsg('置顶失败，请稍后再试')
+        showMsg('置顶失败，请稍后再试', 'error')
       }
       break
     }
@@ -180,25 +237,22 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
       try {
         const { ok, msg } = await unpinPost(post.PostID)
         if (!ok) {
-          showMsg(msg || '取消置顶失败')
+          showMsg(msg || '取消置顶失败', 'error')
           return
         }
         post.IsPinned = false
-        showMsg('已取消置顶')
+        showMsg('已取消置顶', 'success')
         usePinCustomEvent(false)
       }
       catch (error) {
         console.error(error)
-        showMsg('取消置顶失败，请稍后再试')
+        showMsg('取消置顶失败，请稍后再试', 'error')
       }
       break
     }
   }
 }
 
-// pin/unpin 后需要刷新主页置顶列表。
-// emit 事件让父级(HomeView)调用 store.refreshPinned。
-const pinEmits = defineEmits<{ pinChange: [pinned: boolean] }>()
 function usePinCustomEvent(pinned: boolean) {
   pinEmits('pinChange', pinned)
 }
@@ -217,35 +271,15 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
 </script>
 
 <template>
-  <BasicCard class="feed-card post-card" :class="[{ 'post-card--dense': isDense, 'new-post': isNew, 'post-card--pinned': post.IsPinned }]">
-    <div v-if="isDense && isSelf" class="post-card__dense-toolbar">
+  <!-- 紧凑管理模式（个人主页管理等）：保留原列表卡结构 -->
+  <BasicCard v-if="isDense" class="feed-card post-card post-card--dense" :class="{ 'new-post': isNew }">
+    <div v-if="isSelf" class="post-card__dense-toolbar">
       <UserButton
         class="post-card__toolbar"
         compact
         no-save
         :is-self="true"
         :is-private="!!post.IsPrivate"
-        :can-pin="canPinPost"
-        :is-pinned="!!post.IsPinned"
-        @user-action="handleUserActionDebounce"
-      />
-    </div>
-    <div v-show="!isDense" class="post-card__head">
-      <UserAvatar
-        :src="post.UserAvatar"
-        :user-id="profileOwnerId"
-        :user-identity="post.UserIdentity"
-        :user-name="post.UserName"
-        :user-score="post.UserScore"
-        :user-title="post.UserTitle"
-        :user-phone="post.UserTelephone"
-      />
-      <UserButton
-        class="post-card__toolbar"
-        :is-saved="post.IsSaved"
-        :is-self="isSelf"
-        :is-private="!!post.IsPrivate"
-        :no-save="noSave"
         :can-pin="canPinPost"
         :is-pinned="!!post.IsPinned"
         @user-action="handleUserActionDebounce"
@@ -265,101 +299,136 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
           {{ post.Title || '' }}
         </h3>
       </div>
-      <p v-show="!isDense" class="post-card__excerpt">
-        {{ excerptText }}
-      </p>
-      <div v-if="!isDense && previewImages.length" class="post-card__image-grid" :class="`post-card__image-grid--${Math.min(previewImages.length, 9)}`">
-        <img
-          v-for="(img, i) in previewImages"
-          :key="i"
-          :src="img"
-          loading="lazy" decoding="async"
-          class="post-card__image-item"
-          alt=""
-        >
-      </div>
-      <div
-        v-if="!isDense && post.HotComment && (hotCommentExcerpt || hotCommentImages.length)"
-        class="post-card__hot-comment"
-        @click.prevent.stop="goDetail"
-      >
-        <div v-if="hotCommentImages.length" class="post-card__hot-comment-images">
-          <img
-            v-for="(img, i) in hotCommentImages"
-            :key="i"
-            :src="img"
-            loading="lazy" decoding="async"
-            class="post-card__hot-comment-image"
-            alt=""
-          >
-        </div>
-        <span class="post-card__hot-comment-name">{{ post.HotComment.userName || '匿名用户' }}:</span>
-        <span v-if="hotCommentExcerpt" class="post-card__hot-comment-text">{{ hotCommentExcerpt }}</span>
-        <span v-if="post.HotComment.likeNum > 0" class="post-card__hot-comment-likes">
-          <Icon icon="tabler:heart" width="11" height="11" aria-hidden="true" />
-          {{ post.HotComment.likeNum }}
-        </span>
-      </div>
     </RouterLink>
     <div class="extension-slot">
       <slot name="center-extension" />
     </div>
     <BasicInfo
-      :is-dense="isDense"
+      :is-dense="true"
       :time="post.PostTime"
       :browse="post.Browse"
       :comment="post.Comment"
       :is-like="post.IsLiked"
       :like="post.Like"
       @like-change="like"
-    >
-      <template v-if="!isDense" #stats-trailing>
-        <CoinThrowButton
-          target-type="post"
-          :target-i-d="post.PostID"
-          :my-coins="post.MyCoins ?? 0"
-          :coin-num="post.Coin ?? 0"
-          :self="isSelf"
-          variant="muted"
-        />
-      </template>
-    </BasicInfo>
+    />
   </BasicCard>
+
+  <!-- 瀑布流笔记卡：封面 + 标题 + 作者/互动脚部 -->
+  <article
+    v-else
+    class="note-card"
+    :class="{ 'note-card--pinned': post.IsPinned }"
+  >
+    <RouterLink class="note-card__link" :to="detailRoute" @click="onCardClick">
+      <div v-if="coverImage" data-note-cover class="note-card__cover">
+        <img
+          ref="coverImgEl"
+          :src="coverImage"
+          loading="lazy"
+          decoding="async"
+          class="note-card__cover-img"
+          :class="{ 'note-card__cover-img--loaded': coverLoaded }"
+          alt=""
+          @load="coverLoaded = true"
+          @error="onCoverError"
+        >
+        <span v-if="coverFailed" class="note-card__cover-failed" aria-hidden="true">
+          <Icon icon="tabler:photo-off" width="24" height="24" />
+        </span>
+        <span v-if="coverCount > 1" class="note-card__cover-count">
+          <Icon icon="tabler:photos" width="13" height="13" aria-hidden="true" />
+          {{ coverCount }}
+        </span>
+      </div>
+      <div v-else data-note-cover class="note-card__text-cover" :style="{ '--text-cover-bg': textCoverColor }">
+        <Icon icon="tabler:quote-filled" width="30" height="30" class="note-card__text-cover-quote" aria-hidden="true" />
+        <p class="note-card__text-cover-title">
+          {{ post.Title || '' }}
+        </p>
+        <span class="note-card__text-cover-mark" aria-hidden="true" />
+      </div>
+      <div class="note-card__body">
+        <div v-if="post.IsPinned || post.IsPrivate || isNew" class="note-card__chips">
+          <span v-if="post.IsPinned" class="note-card__chip note-card__chip--pin">
+            <Icon icon="tabler:pinned-filled" width="11" height="11" aria-hidden="true" />
+            置顶
+          </span>
+          <span v-if="isNew" class="note-card__chip note-card__chip--new">NEW</span>
+          <span v-if="post.IsPrivate" class="note-card__chip">仅自己可见</span>
+        </div>
+        <h3 v-if="coverImage" class="note-card__title">
+          {{ post.Title || '' }}
+        </h3>
+        <p v-if="post.HotComment && hotCommentExcerpt" class="note-card__hot">
+          <Icon icon="tabler:message-circle" width="13" height="13" aria-hidden="true" />
+          <span class="note-card__hot-text">{{ post.HotComment.userName || '匿名用户' }}：{{ hotCommentExcerpt }}</span>
+        </p>
+      </div>
+    </RouterLink>
+    <div class="extension-slot">
+      <slot name="right-extension" />
+    </div>
+    <footer class="note-card__footer">
+      <UserAvatar
+        class="note-card__avatar"
+        size="compact"
+        :src="post.UserAvatar"
+        :user-id="profileOwnerId"
+        :user-identity="post.UserIdentity"
+        :user-score="0"
+        :user-phone="post.UserTelephone"
+      />
+      <span class="note-card__author" :title="postTimeText">{{ post.UserName }}</span>
+      <span
+        v-if="post.UserScore >= 0 && !post.IsAnonymous"
+        class="note-card__level"
+        :class="`lv-tone-${levelToneHandler(post.UserScore)}`"
+        :title="`作者等级（经验 ${post.UserScore}）`"
+      >{{ levelShortHandler(post.UserScore) }}</span>
+      <VoteLink :post-i-d="post.PostID" variant="muted" class="note-card__vote" />
+      <span class="note-card__spacer" />
+      <button
+        type="button"
+        class="note-card__stat"
+        :class="{ 'note-card__stat--liked': post.IsLiked }"
+        :aria-pressed="!!post.IsLiked"
+        aria-label="点赞"
+        @click.prevent.stop="like"
+      >
+        <Icon :icon="post.IsLiked ? 'tabler:heart-filled' : 'tabler:heart'" width="17" height="17" aria-hidden="true" />
+        <span>{{ post.Like < 0 ? 0 : post.Like }}</span>
+      </button>
+      <RouterLink class="note-card__stat note-card__stat--muted" :to="`/postdetail/${post.PostID}`" aria-label="评论数">
+        <Icon icon="tabler:message-circle" width="17" height="17" aria-hidden="true" />
+        <span>{{ post.Comment < 0 ? 0 : post.Comment }}</span>
+      </RouterLink>
+    </footer>
+    <div class="extension-slot">
+      <slot name="center-extension" />
+    </div>
+    <!-- 收藏/置顶/可见性等管理操作：悬停浮现在封面右上角 -->
+    <div v-if="isSelf || !noSave" class="note-card__actions">
+      <UserButton
+        compact
+        :is-saved="post.IsSaved"
+        :is-self="isSelf"
+        :is-private="!!post.IsPrivate"
+        :no-save="noSave"
+        :can-pin="canPinPost"
+        :is-pinned="!!post.IsPinned"
+        @user-action="handleUserActionDebounce"
+      />
+    </div>
+  </article>
 </template>
 
 <style scoped lang="scss">
+/* ===== 紧凑管理卡（dense） ===== */
 .post-card__dense-toolbar {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 4px;
-}
-
-.post-card__head {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-
-  :deep(.user) {
-    --userImage: 28px;
-    flex: 1;
-    min-width: 0;
-    width: auto;
-    height: auto;
-    min-height: var(--userImage);
-    font-size: 0.8125rem;
-  }
-
-  :deep(.user__cluster) {
-    align-items: center;
-    gap: 6px;
-  }
-
-  :deep(.user-name) {
-    font-size: 0.8125rem;
-  }
 }
 
 .post-card__toolbar {
@@ -377,30 +446,8 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   margin-top: 2px;
 }
 
-.post-card--pinned {
-  position: relative;
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important;
-  background: color-mix(in srgb, var(--accent) 12%, var(--color-card, #fff)) !important;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent),
-    0 6px 20px -6px color-mix(in srgb, var(--accent) 45%, transparent) !important;
-
-  /* 左侧 accent 色条,作为最明显的视觉锚点 */
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 4px;
-    max-width: 4px;
-    min-width: 4px;
-    box-sizing: border-box;
-    pointer-events: none;
-    border-radius: var(--radius-lg, 8px) 0 0 var(--radius-lg, 8px);
-    background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 60%, transparent));
-    z-index: 1;
-  }
+.post-card--dense .post-card__title-wrap {
+  margin-top: 0;
 }
 
 .post-card__pinned-badge {
@@ -432,150 +479,392 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
 
 .post-card__title {
   margin: 0 0 4px;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.35;
   color: var(--color-text);
-}
-
-.post-card__excerpt {
-  margin: 0 0 6px;
-  font-size: 1rem;
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  /* 防溢出：长英文/URL 在列表卡标题内断行，不撑破容器 */
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
-/* 九宫格图片预览 */
-.post-card__image-grid {
-  display: grid;
-  gap: 4px;
-  margin: 4px 0 6px;
-  width: 100%;
+.extension-slot {
+  position: relative;
 }
 
-/* 1 张：大图 */
-.post-card__image-grid--1 {
-  grid-template-columns: 1fr;
-  max-width: 60%;
+/* ===== 瀑布流笔记卡 ===== */
+.note-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  -webkit-tap-highlight-color: transparent;
+}
 
-  .post-card__image-item {
-    aspect-ratio: 4 / 3;
+.note-card__link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+
+  /* 触控按压反馈：内容轻微变暗（对齐参考产品的按压手感），松手即复 */
+  &:active {
+    opacity: 0.82;
   }
 }
 
-/* 2-3 张：一行 */
-.post-card__image-grid--2,
-.post-card__image-grid--3 {
-  grid-template-columns: repeat(var(--cols), 1fr);
+.note-card__cover {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-skeleton);
+  /* 隔离子元素 transform，修复 Safari 圆角裁剪失效 */
+  transform: translateZ(0);
 }
 
-.post-card__image-grid--2 { --cols: 2; }
-.post-card__image-grid--3 { --cols: 3; }
-
-/* 4 张：2x2 */
-.post-card__image-grid--4 {
-  grid-template-columns: repeat(2, 1fr);
-  max-width: 70%;
-}
-
-/* 5-6 张：3 列 */
-.post-card__image-grid--5,
-.post-card__image-grid--6 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-/* 7-9 张：3x3 九宫格 */
-.post-card__image-grid--7,
-.post-card__image-grid--8,
-.post-card__image-grid--9 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-/* 非 1 张时，正方形 */
-.post-card__image-grid:not(.post-card__image-grid--1) .post-card__image-item {
-  aspect-ratio: 1 / 1;
-}
-
-.post-card__image-item {
+/* 封面加载淡入：就绪前 img 透明露容器 skeleton 占位底色，完成后 0.4s 淡入 */
+.note-card__cover-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: var(--radius-sm, 4px);
   display: block;
+  opacity: 0;
+  transition: opacity 0.4s ease;
 }
 
-/* 热门评论预览块:参考国内 App 习惯,柔和底色,避免抢主视觉 */
-.post-card__hot-comment {
+.note-card__cover-img--loaded {
+  opacity: 1;
+}
+
+/* 封面加载失败：skeleton 底上居中占位图标，避免死白 */
+.note-card__cover-failed {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0 2px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm, 6px);
-  background: color-mix(in srgb, var(--color-text) 4%, transparent);
-  color: var(--color-text-secondary);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  justify-content: center;
+  color: var(--color-text-muted);
+}
 
-  &:hover {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    color: var(--color-text);
+/* 悬停：封面加暗遮罩（与主流瀑布流社区一致），无位移无缩放 */
+.note-card__cover::after,
+.note-card__text-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0);
+  transition: background 0.15s ease;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .note-card:hover .note-card__cover::after,
+  .note-card:hover .note-card__text-cover::after {
+    background: rgba(0, 0, 0, 0.08);
   }
 }
 
-.post-card__hot-comment-images {
-  display: flex;
-  gap: 4px;
-  width: 100%;
-  margin-bottom: 2px;
-}
-
-.post-card__hot-comment-image {
-  width: 80px;
-  height: 80px;
-  object-fit: cover;
-  border-radius: var(--radius-sm, 4px);
-  display: block;
-}
-
-.post-card__hot-comment-name {
-  flex-shrink: 0;
-  color: var(--color-text);
+.note-card__cover-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 12px;
   font-weight: 500;
-  white-space: nowrap;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
-.post-card__hot-comment-text {
-  flex: 1;
+.note-card__body {
+  padding: 8px 2px 0;
+  min-width: 0;
+}
+
+.note-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.note-card__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+
+  &--pin {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  &--new {
+    background: var(--color-unread-bg);
+    color: var(--color-unread-text);
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+}
+
+.note-card__title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--color-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  /* 老版 WebKit 在 -webkit-box 截断容器里 anywhere 不生效，补 break-word 兜底 */
+  word-break: break-word;
+}
+
+.note-card__hot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  min-width: 0;
+}
+
+.note-card__hot-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.post-card__hot-comment-likes {
+/* 纯文字帖：浅彩引号封面（按 PostID 轮换色板，暗色下压暗混色） */
+.note-card__text-cover {
+  position: relative;
+  box-sizing: border-box;
+  aspect-ratio: 3 / 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px 18px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--text-cover-bg, var(--color-tag-bg));
+}
+
+.note-card__text-cover-quote {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  color: rgba(0, 0, 0, 0.22);
+}
+
+.note-card__text-cover-title {
+  margin: 0;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--color-text);
+  display: -webkit-box;
+  /* 179px 窄列里标题收敛到四行：保持「文字即封面」的构图但不再占满，
+     与图片卡两行标题的信息量差距收窄 */
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  /* 老版 WebKit 在 -webkit-box 截断容器里 anywhere 不生效，补 break-word 兜底，
+     防长英文/URL 在浅彩文字卡内横向撑破裁切 */
+  word-break: break-word;
+}
+
+.note-card__text-cover-mark {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+/* 置顶帖：封面/文字卡加主色描边锚点 */
+.note-card--pinned {
+  .note-card__cover,
+  .note-card__text-cover {
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}
+
+.note-card__footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 2px 0;
+  min-width: 0;
+}
+
+.note-card__avatar {
+  flex-shrink: 0;
+}
+
+/* 信息流小头像（20px）不叠身份角标——占比过大且无法辨识，作者身份进详情页可见 */
+.note-card__footer :deep(.user-identity) {
+  display: none;
+}
+
+/* UserAvatar 根元素自带 --userImage 声明，须在同一元素上覆盖 */
+.note-card__avatar.user--compact {
+  --userImage: 20px;
+}
+
+.note-card__author {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  max-width: 38%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 作者等级短徽章：Lv 数字形式，按等级段着色（低灰/中蓝/高橙/顶级红） */
+.note-card__level {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.note-card__vote {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.note-card__spacer {
+  flex: 1;
+}
+
+.note-card__stat {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   flex-shrink: 0;
-  color: var(--color-text-tertiary, var(--color-text-secondary));
-  font-size: 11px;
+  margin: 0;
+  padding: 3px 7px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
   font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  &--liked,
+  &--liked:hover {
+    background: transparent;
+    color: var(--color-like);
+  }
+
+  &--muted {
+    text-decoration: none;
+  }
 }
 
-.post-card--dense .post-card__title-wrap {
-  margin-top: 0;
+/* 点亮瞬间的小弹跳：keyframes 定义在全局 common-ui.scss，与数据条/评论点赞共用同一动效 */
+.note-card__stat--liked svg {
+  animation: like-pop 0.3s ease;
 }
 
-.extension-slot {
-  position: relative;
+/* 手机单列：封面改为横向比例，避免文字帖 3:4 高封面造成大块留白。 */
+@media screen and (max-width: 768px) {
+  .note-card__cover,
+  .note-card__text-cover {
+    aspect-ratio: 16 / 10;
+  }
+
+  .note-card__text-cover {
+    padding: 18px 20px;
+  }
+
+  .note-card__text-cover-title {
+    font-size: 17px;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* 窄列（移动端双列）：隐藏投票入口与评论数，保留作者名与点赞数。
+   双类名 + 置于基础规则之后，避免同权重 display 被覆盖 */
+@media screen and (max-width: 480px) {
+  .note-card__vote,
+  .note-card__stat.note-card__stat--muted {
+    display: none;
+  }
+
+  .note-card__author {
+    max-width: 46%;
+  }
+}
+
+.note-card__actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  border-radius: var(--radius-full);
+  background: var(--color-nav-bg);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  padding: 2px 4px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.note-card:hover .note-card__actions,
+.note-card:focus-within .note-card__actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .note-card__actions {
+    opacity: 1;
+  }
+}
+</style>
+
+<style lang="scss">
+/* 非 scoped：scoped 内 :global(body.dark-mode) 后代选择器会被编译器丢弃，
+   暗色下浅彩文字卡压暗必须走独立全局块 */
+body.dark-mode .note-card__text-cover {
+  background: color-mix(in srgb, var(--text-cover-bg, #ffffff) 22%, #262626);
+}
+
+body.dark-mode .note-card__text-cover-quote {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+body.dark-mode .note-card__text-cover-mark {
+  background: rgba(255, 255, 255, 0.3);
 }
 </style>

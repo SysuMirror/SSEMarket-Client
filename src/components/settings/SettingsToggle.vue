@@ -37,12 +37,15 @@ defineEmits<{
 </template>
 
 <style scoped lang="scss">
+/* 开关行：48~56px 行高；开关激活色用主色 */
 .settings-toggle {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--color-border);
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-hr);
   background: var(--color-card);
 
   &:last-child {
@@ -64,7 +67,7 @@ defineEmits<{
   &__hint {
     display: block;
     margin-top: 2px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--color-text-muted);
     line-height: 1.4;
   }
@@ -72,12 +75,12 @@ defineEmits<{
   &__switch {
     position: relative;
     flex-shrink: 0;
-    width: 38px;
+    width: 40px;
     height: 22px;
     padding: 0;
     border: none;
-    border-radius: 11px;
-    background: var(--color-button-bg-secondary);
+    border-radius: var(--radius-full);
+    background: var(--color-tag-bg);
     cursor: pointer;
     transition: background 0.2s ease;
     -webkit-tap-highlight-color: transparent;
@@ -99,13 +102,14 @@ defineEmits<{
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #fff;
+    /* 旋钮恒为白：取 token 中「彩色底上的白」 */
+    background: var(--color-unread-text);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
     transition: transform 0.2s ease;
   }
 
   &__switch--on &__knob {
-    transform: translateX(16px);
+    transform: translateX(18px);
   }
 }
 </style>

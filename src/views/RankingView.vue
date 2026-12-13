@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import type { PostCoinRankItem, UserCoinRankItem } from '@/api/rank/rank'
+import type { UserRankItem, VoteRankItem } from '@/api/vote/vote'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import { getPostCoinRanking, getUserCoinRanking } from '@/api/rank/rank'
+import { getPostRanking, getUserRanking } from '@/api/vote/vote'
 import { showMsg } from '@/components/MessageBox'
 
 type RankTab = 'post' | 'user'
 
 const activeTab = ref<RankTab>('post')
-const postRanking = ref<PostCoinRankItem[]>([])
-const userRanking = ref<UserCoinRankItem[]>([])
+const postRanking = ref<VoteRankItem[]>([])
+const userRanking = ref<UserRankItem[]>([])
 const loading = ref(true)
 const avatarFailed = ref<Record<number, boolean>>({})
 
 const subtitle = computed(() => {
   if (activeTab.value === 'post')
-    return '按投币数排序 · 前 100 名'
-  return '按收到的投币数排序 · 前 100 名'
+    return '按得票数排序，前 100 名'
+  return '获赞与获票合计，前 100 名'
 })
 
 const currentList = computed(() => {
@@ -62,18 +62,18 @@ function userNameAvatarText(userName: string) {
   return chars[0].toUpperCase()
 }
 
-function displayUserName(item: UserCoinRankItem) {
+function displayUserName(item: UserRankItem) {
   return item.userName?.trim() || '匿名用户'
 }
 
-function userAvatarSrc(item: UserCoinRankItem) {
+function userAvatarSrc(item: UserRankItem) {
   if (avatarFailed.value[item.userID])
     return ''
   const url = item.avatarURL?.trim()
   return url || ''
 }
 
-function shouldShowAvatarFallback(item: UserCoinRankItem) {
+function shouldShowAvatarFallback(item: UserRankItem) {
   return avatarFailed.value[item.userID] || !item.avatarURL?.trim()
 }
 
@@ -94,9 +94,9 @@ async function loadRanking() {
   avatarFailed.value = {}
   try {
     if (activeTab.value === 'post')
-      postRanking.value = await getPostCoinRanking()
+      postRanking.value = await getPostRanking()
     else
-      userRanking.value = await getUserCoinRanking()
+      userRanking.value = await getUserRanking()
   }
   catch (e) {
     console.error(e)
@@ -119,55 +119,48 @@ onMounted(() => {
 <template>
   <div class="ranking-page">
     <header class="ranking-page__hero">
-      <div class="ranking-page__hero-glow" aria-hidden="true" />
-      <div class="ranking-page__hero-inner">
-        <div class="ranking-page__hero-top">
-          <div class="ranking-page__hero-text">
-            <h1 class="ranking-page__title">
-              排行榜
-            </h1>
-            <p class="ranking-page__subtitle">
-              {{ subtitle }}
-            </p>
-          </div>
-          <RouterLink to="/coin" class="ranking-page__cta">
-            去投币
-          </RouterLink>
+      <div class="ranking-page__hero-top">
+        <div class="ranking-page__hero-text">
+          <h1 class="ranking-page__title">
+            排行榜
+          </h1>
+          <p class="ranking-page__subtitle">
+            {{ subtitle }}
+          </p>
         </div>
+        <RouterLink to="/vote" class="ranking-page__cta">
+          去投票
+        </RouterLink>
+      </div>
 
-        <div
-          class="ranking-page__switch"
-          role="tablist"
-          aria-label="榜单类型"
+      <!-- 榜单切换：频道式胶囊 chips -->
+      <div
+        class="ranking-page__switch"
+        role="tablist"
+        aria-label="榜单类型"
+      >
+        <button
+          type="button"
+          class="ranking-page__switch-option"
+          :class="{ 'ranking-page__switch-option--active': activeTab === 'post' }"
+          role="tab"
+          :aria-selected="activeTab === 'post'"
+          @click="activeTab = 'post'"
         >
-          <span
-            class="ranking-page__switch-thumb"
-            :class="{ 'ranking-page__switch-thumb--user': activeTab === 'user' }"
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            class="ranking-page__switch-option"
-            :class="{ 'ranking-page__switch-option--active': activeTab === 'post' }"
-            role="tab"
-            :aria-selected="activeTab === 'post'"
-            @click="activeTab = 'post'"
-          >
-            <Icon icon="tabler:flame" width="16" height="16" aria-hidden="true" />
-            优质榜
-          </button>
-          <button
-            type="button"
-            class="ranking-page__switch-option"
-            :class="{ 'ranking-page__switch-option--active': activeTab === 'user' }"
-            role="tab"
-            :aria-selected="activeTab === 'user'"
-            @click="activeTab = 'user'"
-          >
-            <Icon icon="tabler:users" width="16" height="16" aria-hidden="true" />
-            用户榜
-          </button>
-        </div>
+          <Icon icon="tabler:flame" width="15" height="15" aria-hidden="true" />
+          优质榜
+        </button>
+        <button
+          type="button"
+          class="ranking-page__switch-option"
+          :class="{ 'ranking-page__switch-option--active': activeTab === 'user' }"
+          role="tab"
+          :aria-selected="activeTab === 'user'"
+          @click="activeTab = 'user'"
+        >
+          <Icon icon="tabler:users" width="15" height="15" aria-hidden="true" />
+          用户榜
+        </button>
       </div>
     </header>
 
@@ -189,7 +182,7 @@ onMounted(() => {
       <!-- 空状态 -->
       <div v-else-if="isEmpty" class="ranking-page__empty">
         <div class="ranking-page__empty-icon-wrap">
-          <Icon icon="tabler:chart-bar-off" width="32" height="32" aria-hidden="true" />
+          <Icon icon="tabler:chart-bar-off" width="36" height="36" aria-hidden="true" />
         </div>
         <p class="ranking-page__empty-title">
           暂无数据
@@ -217,16 +210,16 @@ onMounted(() => {
                 <Icon
                   v-if="rankMedalIcon(index)"
                   :icon="rankMedalIcon(index)"
-                  width="14"
-                  height="14"
+                  width="13"
+                  height="13"
                   aria-hidden="true"
                 />
                 <span v-else>{{ index + 1 }}</span>
               </span>
               <span class="ranking-page__podium-title">{{ item.title }}</span>
               <span class="ranking-page__podium-stat">
-                <Icon icon="tabler:coin-filled" width="12" height="12" aria-hidden="true" />
-                {{ formatCount(item.coinNum) }} 币
+                <Icon icon="tabler:heart-filled" width="12" height="12" aria-hidden="true" />
+                {{ formatCount(item.voteCount) }} 票
               </span>
               <span v-if="item.partition" class="ranking-page__podium-tag">{{ item.partition }}</span>
             </RouterLink>
@@ -247,8 +240,8 @@ onMounted(() => {
                 <Icon
                   v-if="rankMedalIcon(index)"
                   :icon="rankMedalIcon(index)"
-                  width="14"
-                  height="14"
+                  width="13"
+                  height="13"
                   aria-hidden="true"
                 />
                 <span v-else>{{ index + 1 }}</span>
@@ -261,7 +254,7 @@ onMounted(() => {
                   v-if="!shouldShowAvatarFallback(item)"
                   :src="userAvatarSrc(item)"
                   :alt="displayUserName(item)"
-                  loading="lazy" decoding="async"
+                  loading="lazy"
                   @error="onUserAvatarError(item.userID)"
                 >
                 <span v-else class="ranking-page__podium-avatar-fallback">
@@ -270,14 +263,13 @@ onMounted(() => {
               </span>
               <span class="ranking-page__podium-title">{{ displayUserName(item) }}</span>
               <span class="ranking-page__podium-stat">
-                <Icon icon="tabler:coin-filled" width="12" height="12" aria-hidden="true" />
-                {{ formatCount(item.receivedCoins) }} 币
+                合计 {{ formatCount(item.rankScore) }}
               </span>
             </RouterLink>
           </template>
         </div>
 
-        <!-- 第 4 名起 -->
+        <!-- 第 4 名起：行式条目 -->
         <ol v-if="activeTab === 'post' && postRestList.length" class="ranking-page__list">
           <li
             v-for="(item, idx) in postRestList"
@@ -296,8 +288,8 @@ onMounted(() => {
                     {{ item.partition }}
                   </span>
                   <span class="ranking-page__stat">
-                    <Icon icon="tabler:coin" width="13" height="13" aria-hidden="true" />
-                    {{ formatCount(item.coinNum) }} 币
+                    <Icon icon="tabler:heart" width="13" height="13" aria-hidden="true" />
+                    {{ formatCount(item.voteCount) }} 票
                   </span>
                 </span>
               </span>
@@ -322,7 +314,7 @@ onMounted(() => {
                   v-if="!shouldShowAvatarFallback(item)"
                   :src="userAvatarSrc(item)"
                   :alt="displayUserName(item)"
-                  loading="lazy" decoding="async"
+                  loading="lazy"
                   @error="onUserAvatarError(item.userID)"
                 >
                 <span v-else class="ranking-page__avatar-fallback">
@@ -332,9 +324,14 @@ onMounted(() => {
               <span class="ranking-page__content">
                 <span class="ranking-page__name">{{ displayUserName(item) }}</span>
                 <span class="ranking-page__meta">
+                  <span class="ranking-page__stat">
+                    赞 {{ formatCount(item.receivedLikeNum) }}
+                  </span>
+                  <span class="ranking-page__stat">
+                    票 {{ formatCount(item.receivedVoteNum) }}
+                  </span>
                   <span class="ranking-page__stat ranking-page__stat--total">
-                    <Icon icon="tabler:coin" width="13" height="13" aria-hidden="true" />
-                    收到 {{ formatCount(item.receivedCoins) }} 币
+                    合计 {{ formatCount(item.rankScore) }}
                   </span>
                 </span>
               </span>
@@ -348,41 +345,17 @@ onMounted(() => {
 </template>
 
 <style scoped lang="scss">
-/* 小红书卡片感 + Apple 留白与圆角 + 华为克制配色 */
 .ranking-page {
-  --rank-gold: #f5a623;
-  --rank-silver: #8e9aaf;
-  --rank-bronze: #c77b4a;
-  --rank-card-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
-  --rank-card-radius: 16px;
-
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
   padding: 0 16px calc(2rem + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
 .ranking-page__hero {
-  position: relative;
-  margin: 0 -16px 12px;
-  padding: 12px 16px 0;
-  overflow: hidden;
-}
-
-.ranking-page__hero-glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(var(--chat-accent-rgb, 44, 61, 86), 0.12), transparent 70%),
-    linear-gradient(180deg, var(--chat-bg-main) 0%, transparent 100%);
-  pointer-events: none;
-}
-
-.ranking-page__hero-inner {
-  position: relative;
-  z-index: 1;
+  margin: 0 0 14px;
 }
 
 .ranking-page__hero-top {
@@ -399,11 +372,11 @@ onMounted(() => {
 
 .ranking-page__title {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
   letter-spacing: -0.02em;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
 .ranking-page__subtitle {
@@ -411,76 +384,64 @@ onMounted(() => {
   font-size: 13px;
   line-height: 1.4;
   font-weight: 400;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
 }
 
-/* iOS 风格分段控件 */
+/* 榜单切换：频道式胶囊 chips（激活浅灰底，克制不用主色） */
 .ranking-page__switch {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: 100%;
-  height: 40px;
-  margin: 10px 0 12px;
-  padding: 3px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.05);
-  box-sizing: border-box;
-}
-
-.ranking-page__switch-thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  height: calc(100% - 6px);
-  border-radius: 10px;
-  background: #fff;
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.08),
-    0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
-  pointer-events: none;
-
-  &--user {
-    transform: translateX(100%);
-  }
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
 }
 
 .ranking-page__switch-option {
-  position: relative;
-  z-index: 1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 16px;
   border: none;
-  border-radius: 10px;
-  background: transparent !important;
-  color: var(--chat-text-secondary);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
   font-size: 14px;
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  transition: color 0.2s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+
   &--active {
-    color: var(--chat-text);
-    font-weight: 600;
+    color: var(--color-text);
+    background: var(--color-tag-bg);
+    font-weight: 700;
+
+    &:hover {
+      color: var(--color-text);
+      background: var(--color-tag-bg);
+    }
   }
 }
 
-/* 领奖台 */
+/* 领奖台：左银、中金、右铜 */
 .ranking-page__podium {
   display: grid;
   grid-template-columns: 1fr 1.12fr 1fr;
   gap: 8px;
   align-items: end;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   min-height: 0;
 
-  /* 领奖台顺序：左银、中金、右铜 */
   .ranking-page__podium-card:nth-child(1) {
     order: 2;
   }
@@ -494,6 +455,7 @@ onMounted(() => {
   }
 }
 
+/* 领奖台卡：可点按列表卡，hover 才浮起；冠军卡微升 + 浮影 */
 .ranking-page__podium-card {
   display: flex;
   flex-direction: column;
@@ -502,15 +464,19 @@ onMounted(() => {
   padding: 14px 10px 12px;
   text-decoration: none;
   color: inherit;
-  background: var(--color-card, #fff);
-  border-radius: var(--rank-card-radius);
-  box-shadow: var(--rank-card-shadow);
-  border: 1px solid rgba(0, 0, 0, 0.04);
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
   -webkit-tap-highlight-color: transparent;
   min-width: 0;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--color-card-hover-shadow);
+  }
 
   &:active {
     transform: scale(0.98);
@@ -519,69 +485,57 @@ onMounted(() => {
   &--center {
     padding-top: 18px;
     padding-bottom: 16px;
-    transform: translateY(-6px);
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+    transform: translateY(-4px);
+
+    &:hover {
+      transform: translateY(-5px);
+      box-shadow: var(--color-card-hover-shadow);
+    }
 
     &:active {
-      transform: translateY(-6px) scale(0.98);
+      transform: translateY(-4px) scale(0.98);
     }
-  }
-
-  &--gold {
-    border-color: rgba(245, 166, 35, 0.25);
-    background: linear-gradient(180deg, #fffdf7 0%, #fff 40%);
-  }
-
-  &--silver {
-    border-color: rgba(142, 154, 175, 0.2);
-    background: linear-gradient(180deg, #fafbfc 0%, #fff 40%);
-  }
-
-  &--bronze {
-    border-color: rgba(199, 123, 74, 0.2);
-    background: linear-gradient(180deg, #fffaf6 0%, #fff 40%);
   }
 }
 
+/* 名次徽标：第一名点缀红 soft 底，二三名主色 soft 底 */
 .ranking-page__podium-rank {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
+  gap: 2px;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
 
   &--gold {
-    color: #fff;
-    background: linear-gradient(135deg, #f5c842, var(--rank-gold));
-    box-shadow: 0 2px 8px rgba(245, 166, 35, 0.4);
+    color: var(--color-like);
+    background: var(--color-like-soft);
   }
 
-  &--silver {
-    color: #fff;
-    background: linear-gradient(135deg, #b8c4d4, var(--rank-silver));
-    box-shadow: 0 2px 6px rgba(142, 154, 175, 0.35);
-  }
-
+  &--silver,
   &--bronze {
-    color: #fff;
-    background: linear-gradient(135deg, #d4956a, var(--rank-bronze));
-    box-shadow: 0 2px 6px rgba(199, 123, 74, 0.35);
+    color: var(--accent);
+    background: var(--accent-soft);
   }
 }
 
 .ranking-page__podium-avatar {
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--chat-bg-main);
-  border: 2px solid rgba(0, 0, 0, 0.06);
+  background: var(--color-tag-bg);
+  border: 2px solid var(--color-border);
+  box-sizing: border-box;
 
   .ranking-page__podium-card--center & {
     width: 52px;
@@ -589,15 +543,12 @@ onMounted(() => {
   }
 
   &--gold {
-    border-color: rgba(245, 166, 35, 0.5);
+    border-color: var(--color-like-soft);
   }
 
-  &--silver {
-    border-color: rgba(142, 154, 175, 0.45);
-  }
-
+  &--silver,
   &--bronze {
-    border-color: rgba(199, 123, 74, 0.45);
+    border-color: var(--accent-soft);
   }
 
   img {
@@ -610,7 +561,7 @@ onMounted(() => {
 .ranking-page__podium-avatar-fallback {
   font-size: 16px;
   font-weight: 600;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
   letter-spacing: 0.02em;
 
   .ranking-page__podium-card--center & {
@@ -624,7 +575,7 @@ onMounted(() => {
   font-weight: 600;
   line-height: 1.35;
   text-align: center;
-  color: var(--chat-text);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -644,72 +595,75 @@ onMounted(() => {
   font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .ranking-page__podium-tag {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: 10px;
   font-weight: 500;
-  color: var(--chat-accent);
-  background: var(--chat-accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
-/* 列表 */
+/* 第 4 名起：行式条目收进一张内容卡，行 hover 浅灰 */
 .ranking-page__list {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.ranking-page__item + .ranking-page__item {
+  border-top: 1px solid var(--color-hr);
 }
 
 .ranking-page__row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 64px;
-  padding: 12px 14px;
+  min-height: 60px;
+  padding: 10px 14px;
   text-decoration: none;
   color: inherit;
-  background: var(--color-card, #fff);
-  border-radius: 14px;
-  box-shadow: var(--rank-card-shadow);
-  border: 1px solid rgba(0, 0, 0, 0.04);
-  transition:
-    background 0.15s ease,
-    transform 0.15s ease;
+  transition: background 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
+  &:hover {
+    background: var(--color-hover);
+  }
+
   &:active {
-    transform: scale(0.995);
-    background: rgba(0, 0, 0, 0.02);
+    opacity: 0.8;
   }
 }
 
 .ranking-page__rank-num {
   flex-shrink: 0;
   width: 28px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  color: var(--chat-text-tips);
+  color: var(--color-text-muted);
 }
 
 .ranking-page__avatar {
   flex-shrink: 0;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--chat-bg-main), rgba(0, 0, 0, 0.04));
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: var(--color-tag-bg);
+  border: 1px solid var(--color-border);
+  box-sizing: border-box;
 
   img {
     width: 100%;
@@ -721,7 +675,7 @@ onMounted(() => {
 .ranking-page__avatar-fallback {
   font-size: 14px;
   font-weight: 600;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
   letter-spacing: 0.02em;
 }
 
@@ -735,7 +689,7 @@ onMounted(() => {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--chat-text);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -745,18 +699,18 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
+  gap: 4px 10px;
   margin-top: 3px;
 }
 
 .ranking-page__tag {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: 11px;
   font-weight: 500;
-  color: var(--chat-accent);
-  background: var(--chat-accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .ranking-page__stat {
@@ -766,30 +720,25 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
 
   &--total {
-    color: var(--chat-text);
+    color: var(--color-text);
     font-weight: 600;
   }
 }
 
-.ranking-page__stat-divider {
-  color: var(--chat-text-tips);
-  font-size: 10px;
-}
-
 .ranking-page__chevron {
   flex-shrink: 0;
-  color: var(--chat-text-tips);
-  opacity: 0.5;
+  color: var(--color-text-muted);
+  opacity: 0.6;
 }
 
-/* 骨架屏 */
+/* 骨架屏：占位灰 + 呼吸脉动 */
 .ranking-page__loading {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .ranking-page__podium-skeleton {
@@ -801,10 +750,9 @@ onMounted(() => {
 
 .ranking-page__podium-skeleton-card {
   height: 120px;
-  border-radius: var(--rank-card-radius);
-  background: linear-gradient(90deg, var(--chat-bg-main) 0%, rgba(0, 0, 0, 0.04) 50%, var(--chat-bg-main) 100%);
-  background-size: 200% 100%;
-  animation: rank-shimmer 1.2s ease-in-out infinite;
+  border-radius: var(--radius-lg);
+  background: var(--color-skeleton);
+  animation: rank-pulse 1.2s ease-in-out infinite;
 
   &:nth-child(2) {
     height: 140px;
@@ -817,68 +765,69 @@ onMounted(() => {
 }
 
 .ranking-page__list-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .ranking-page__row-skeleton {
-  height: 64px;
-  border-radius: 14px;
-  background: linear-gradient(90deg, var(--chat-bg-main) 0%, rgba(0, 0, 0, 0.04) 50%, var(--chat-bg-main) 100%);
-  background-size: 200% 100%;
-  animation: rank-shimmer 1.2s ease-in-out infinite;
+  height: 60px;
+  background: var(--color-skeleton);
+  animation: rank-pulse 1.2s ease-in-out infinite;
+
+  & + .ranking-page__row-skeleton {
+    border-top: 1px solid var(--color-bg);
+  }
 }
 
-@keyframes rank-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
+@keyframes rank-pulse {
+  0%,
   100% {
-    background-position: -200% 0;
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
   }
 }
 
-/* 空状态 */
+/* 空状态：图标 + 一句话 */
 .ranking-page__empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 48px 24px;
   text-align: center;
-  background: var(--color-card, #fff);
-  border-radius: var(--rank-card-radius);
-  box-shadow: var(--rank-card-shadow);
-  border: 1px solid rgba(0, 0, 0, 0.04);
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
 }
 
 .ranking-page__empty-icon-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   margin-bottom: 14px;
-  border-radius: 50%;
-  color: var(--chat-text-tips);
-  background: var(--chat-bg-main);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  background: var(--color-tag-bg);
 }
 
 .ranking-page__empty-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--chat-text);
+  color: var(--color-text);
 }
 
 .ranking-page__empty-hint {
   margin: 6px 0 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--chat-text-secondary);
+  color: var(--color-text-secondary);
 }
 
-/* 右上角胶囊按钮 */
+/* 右上角主色胶囊按钮 */
 .ranking-page__cta {
   display: inline-flex;
   align-items: center;
@@ -886,68 +835,31 @@ onMounted(() => {
   flex-shrink: 0;
   line-height: 1;
   min-height: 34px;
-  padding: 7px 14px;
+  padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
   font-family: inherit;
   text-decoration: none;
   white-space: nowrap;
-  color: #fff;
-  background: var(--chat-accent);
-  border: none;
-  border-radius: 999px;
+  color: var(--color-button);
+  background: var(--accent);
+  border-radius: var(--radius-full);
   box-sizing: border-box;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
   transition:
-    transform 0.15s ease,
-    opacity 0.15s ease;
+    background 0.15s ease,
+    transform 0.1s ease;
 
   &:hover {
-    opacity: 0.92;
-    color: #fff;
+    background: var(--accent-hover);
+    color: var(--color-button);
   }
 
   &:active {
     transform: scale(0.97);
-    opacity: 0.88;
   }
 }
 
-/* 暗色模式 */
-body.dark-mode .ranking-page {
-  --rank-card-shadow: 0 2px 16px rgba(0, 0, 0, 0.25);
-}
-
-body.dark-mode .ranking-page__switch {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-body.dark-mode .ranking-page__switch-thumb {
-  background: var(--chat-bg-elevated);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-}
-
-body.dark-mode .ranking-page__podium-card,
-body.dark-mode .ranking-page__row,
-body.dark-mode .ranking-page__empty {
-  background: var(--chat-bg-elevated);
-  border-color: var(--chat-border);
-}
-
-body.dark-mode .ranking-page__podium-card--gold {
-  background: linear-gradient(180deg, rgba(245, 166, 35, 0.12) 0%, var(--chat-bg-elevated) 50%);
-}
-
-body.dark-mode .ranking-page__podium-card--silver {
-  background: linear-gradient(180deg, rgba(142, 154, 175, 0.1) 0%, var(--chat-bg-elevated) 50%);
-}
-
-body.dark-mode .ranking-page__podium-card--bronze {
-  background: linear-gradient(180deg, rgba(199, 123, 74, 0.1) 0%, var(--chat-bg-elevated) 50%);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ranking-page__switch-thumb,
   .ranking-page__podium-card,
   .ranking-page__row,
   .ranking-page__cta,

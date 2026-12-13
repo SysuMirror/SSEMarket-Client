@@ -1,35 +1,18 @@
 <script setup lang="ts">
 import type { CustomFormData } from '@/composables/FormExam'
 
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { Icon } from '@iconify/vue'
+import { ref } from 'vue'
 
 import { getInfo } from '@/api/info/getInfo'
 import { userLogin } from '@/api/LoginAndRegister/login'
-import { reportDailyVisit } from '@/api/coin/coin'
-import { onSsoProbeSettled, ssoMode, ssoTry } from '@/api/sso/sso'
+import { ssoLoginURL } from '@/api/sso/sso'
 import FormContainer from '@/components/FormContainer.vue'
 import { showMsg } from '@/components/MessageBox'
 
 import { useUserStore } from '@/store/userStore'
 
-const route = useRoute()
-const router = useRouter()
-const { token, refreshToken, setToken, setRefreshToken, setUserInfo } = useUserStore()
-
-const fallbackNotice = ref(false)
-/** 统一身份模式（sso/fallback）：注册与改密都归 UniSSO，本地入口仅 disabled 时保留。 */
-const ssoManaged = ref(false)
-const modeError = ref('')
-/** 用户开始输入表单后，晚到的静默成功不再自动跳转（交给密码登录）。 */
-const userTyped = ref(false)
-
-const ssoErrorTexts: Record<string, string> = {
-  state: '登录状态已过期或已使用，请重新发起统一登录',
-  exchange: '统一登录服务暂时不可用，请稍后重试',
-  conflict: '该统一身份已绑定其他集市账号',
-  internal: '该账号没有软件工程学院内部权限，无法登录集市',
-}
+const { setToken, setRefreshToken, setUserInfo } = useUserStore()
 
 const form = ref<CustomFormData[]>([
   {
@@ -58,232 +41,205 @@ async function loginHandler() {
     return
   }
   try {
-    const result = await userLogin(email, password)
-    if (!result) {
-      showMsg('登录失败')
-      return
-    }
-    if (rememberMe.value) {
-      localStorage.setItem('rememberMe', 'true')
-    }
-    else {
-      localStorage.removeItem('rememberMe')
-    }
-    setToken(result.token)
-    setRefreshToken(result.refresh_token)
-    const info = await getInfo()
-    setUserInfo(info)
-    // 每日进入网页 +1 币（后端按日期幂等，重复登录不会重复发）
-    void reportDailyVisit()
-  }
-  catch (error) {
-    console.error('登录失败', error)
-    showMsg(error instanceof Error && error.message ? error.message : '登录失败')
-  }
-}
-
-function redirectTarget(): string {
-  const query = route.query
-  const redirect = typeof query.redirect === 'string' ? query.redirect : ''
-  if (!(redirect.startsWith('/') && !redirect.startsWith('//')))
-    return '/'
-  // 守卫把深链拆成 redirect + 其余 query 键（如 /connect 的 appid/redirect_uri/
-  // scope/response_type/state）。只回 redirect 会丢参数，这里补回来（同 AuthLayout）。
-  const otherParams = new URLSearchParams()
-  for (const key in query) {
-    if (key === 'redirect' || key === 'error')
-      continue
-    const value = query[key]
-    if (typeof value === 'string' && value)
-      otherParams.append(key, value)
-  }
-  if (!otherParams.toString())
-    return redirect
-  return `${redirect}${redirect.includes('?') ? '&' : '?'}${otherParams.toString()}`
-}
-
-// 去 UniSSO 注册时把当前回跳目标带过去；注册完成后由 SSO 校验并整页跳回集市。
-const ssoRegisterUrl = computed(() => {
-  const target = new URL(router.resolve(redirectTarget()).href, window.location.origin).href
-  return `https://sso.ssemarket.cn/register?redirect_uri=${encodeURIComponent(target)}`
-})
-
-/** 已有本地会话或共享 Cookie 能静默兑换时，直接进入登录态；否则留在表单。 */
-async function tryAutoLogin(): Promise<boolean> {
-  if (token.value || refreshToken.value) {
-    const info = await getInfo()
-    if (info && info.userID && info.userID !== 0) {
-      setUserInfo(info)
-      void reportDailyVisit()
-      return true
-    }
-  }
-  const silent = await ssoTry()
-  if (silent.state !== 'ok')
-    return false
-  setToken(silent.token)
-  setRefreshToken(silent.refresh_token)
-  const info = await getInfo()
-  setUserInfo(info)
-  void reportDailyVisit()
-  return true
-}
-
-watch(
-  () => [form.value[0].value, form.value[1].value],
-  () => {
-    userTyped.value = true
-  },
-)
-
-onMounted(async () => {
-  const error = typeof route.query.error === 'string' ? route.query.error : ''
-  if (error) {
-    modeError.value = ssoErrorTexts[error] ?? '统一登录失败，请重试'
-  }
-  // 慢链路下静默探测可能晚于 UI 上界才成功：落定后若用户尚未开始输入，自动进入登录态，
-  // 免去"首访停在登录页、手动刷新才登录"的时序竞态（同 iwiki 加固）。
-  const stopSsoLate = onSsoProbeSettled(async (result) => {
-    if (result.state !== 'ok' || userTyped.value || token.value || refreshToken.value)
-      return
-    if (!route.path.startsWith('/auth'))
-      return
-    try {
+    if (email && password) {
+      const result = await userLogin(email, password)
+      if (!result) {
+        showMsg('登录失败', 'error')
+        return
+      }
+      if (rememberMe.value) {
+        localStorage.setItem('rememberMe', 'true')
+      }
+      else {
+        localStorage.removeItem('rememberMe')
+      }
       setToken(result.token)
       setRefreshToken(result.refresh_token)
       const info = await getInfo()
-      if (info && info.userID && info.userID !== 0) {
-        setUserInfo(info)
-        void reportDailyVisit()
-        router.replace(redirectTarget())
-      }
+      setUserInfo(info)
     }
-    catch {
-      // 兑换/取用户信息失败：留在登录表单，交给密码登录
-    }
-  })
-  onUnmounted(() => stopSsoLate())
-  // 进入登录页先试静默 SSO（共享父域 Cookie），成功则无跳转直接进入已登录态。
-  if (await tryAutoLogin()) {
-    router.replace(redirectTarget())
-    return
   }
-  // 登录无感：主模式同一表单，密码由后端转 unisso M2M 校验；仅在探测判定故障时提示兜底。
-  const info = await ssoMode()
-  if (info) {
-    ssoManaged.value = info.mode !== 'disabled'
-    if (info.mode === 'fallback')
-      fallbackNotice.value = true
+  catch (error) {
+    console.error('登录失败', error)
+    showMsg('登录失败', 'error')
   }
-})
+}
+
+function gotoSSOLogin() {
+  window.location.href = ssoLoginURL()
+}
 </script>
 
 <template>
   <FormContainer
     title="欢迎回来"
-    :subtitle="fallbackNotice ? '统一身份服务暂不可用，已启用本地登录兜底' : '使用邮箱登录你的账号'"
+    subtitle="使用邮箱登录你的账号"
     form-name="登录"
     :form-data="form"
     @submit-form="loginHandler"
   >
-    <p v-if="modeError" class="auth-sso__error">
-      {{ modeError }}
-    </p>
     <label class="auth-row auth-check">
+      <!-- 原生 input 仍承载 v-model，仅视觉隐藏；勾选框为纯展示的自定义样式 -->
       <input v-model="rememberMe" type="checkbox" class="auth-check__input">
+      <span class="auth-check__box" aria-hidden="true">
+        <Icon class="auth-check__icon" icon="tabler:check" width="14" height="14" />
+      </span>
       <span class="auth-check__text">记住我</span>
     </label>
-    <p v-if="fallbackNotice" class="auth-sso__hint">
-      统一身份服务暂时不可用，本次登录使用本地密码校验。恢复后将自动切回统一校验。
-    </p>
     <div class="auth-links">
-      <template v-if="ssoManaged">
-        <a class="auth-link" :href="ssoRegisterUrl">
-          注册账号
-        </a>
-        <span class="auth-links__sep" aria-hidden="true">·</span>
-        <a class="auth-link" href="https://sso.ssemarket.cn/reset-password">
-          忘记密码
-        </a>
-      </template>
-      <template v-else>
-        <router-link class="auth-link" to="/auth/register">
-          注册账号
-        </router-link>
-        <span class="auth-links__sep" aria-hidden="true">·</span>
-        <router-link class="auth-link" to="/auth/reset">
-          忘记密码
-        </router-link>
-      </template>
+      <router-link class="auth-link" to="/auth/register">
+        注册账号
+      </router-link>
+      <router-link class="auth-link" to="/auth/reset">
+        忘记密码
+      </router-link>
+    </div>
+    <div class="auth-sso">
+      <div class="auth-sso__divider">
+        <span>或</span>
+      </div>
+      <button type="button" class="auth-sso__btn" @click="gotoSSOLogin">
+        <Icon icon="tabler:key" width="20" height="20" aria-hidden="true" />
+        <span>使用 UniSSO 登录</span>
+      </button>
     </div>
   </FormContainer>
 </template>
 
 <style scoped lang="scss">
-.auth-sso__hint {
-  margin: 0.5rem 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--chat-text-secondary);
-}
-
-.auth-sso__error {
-  margin: 0 0 0.5rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: #d9534f;
-}
-
 .auth-row {
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
+/* 记住我：自定义勾选框（原生 input 视觉隐藏但保留可聚焦与 v-model 语义） */
 .auth-check {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
-  font-size: 0.875rem;
-  color: var(--chat-text-secondary);
+  font-size: 14px;
+  color: var(--color-text-secondary);
   user-select: none;
 }
 
 .auth-check__input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--chat-accent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
+}
+
+.auth-check__box {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-button);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+/* 勾选图标默认隐藏，选中后显现 */
+.auth-check__box :deep(svg) {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.auth-check__input:checked + .auth-check__box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.auth-check__input:checked + .auth-check__box :deep(svg) {
+  opacity: 1;
+}
+
+/* 键盘聚焦时给出可见焦点环 */
+.auth-check__input:focus-visible + .auth-check__box {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .auth-check__text {
   line-height: 1.4;
 }
 
+/* 注册 / 找回密码链接 */
 .auth-links {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
-  margin-top: 1rem;
-  font-size: 0.875rem;
-}
-
-.auth-links__sep {
-  color: var(--chat-border-strong);
-  user-select: none;
+  gap: 0.35rem 1rem;
+  margin-top: 0.875rem;
+  font-size: 14px;
 }
 
 .auth-link {
-  color: var(--chat-accent);
+  color: var(--color-link);
   text-decoration: none;
   font-weight: 500;
-  transition: color 0.2s ease;
+  transition: color 0.15s ease;
 }
 
 .auth-link:hover {
-  color: var(--chat-text);
+  color: var(--color-link-hover);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+/* SSO 分隔线 + 描边按钮（与主登录钮形成主次层级，hover 泛主色） */
+.auth-sso {
+  margin-top: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.auth-sso__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 1.125rem;
+  color: var(--color-text-muted);
+  font-size: 12px;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--color-hr);
+  }
+}
+
+.auth-sso__btn {
+  width: 100%;
+  height: 42px;
+  margin-top: 0.875rem;
+  gap: 8px;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
 }
 </style>

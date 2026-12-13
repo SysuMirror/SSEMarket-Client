@@ -1111,8 +1111,19 @@ body.dark-mode .nova-shell {
     background: var(--nova-surface);
     box-shadow: var(--nova-shadow-lg);
     backdrop-filter: none;
+    color: var(--nova-ink);
     transform: translateX(-102%);
     transition: transform 220ms var(--nova-ease);
+  }
+
+  .nova-nav__item,
+  .nova-nav__item:hover {
+    color: var(--nova-ink);
+  }
+
+  .nova-nav__item--active,
+  .nova-nav__item--active:hover {
+    color: var(--nova-accent);
   }
 
   .nova-shell--nav-open .nova-sidebar {

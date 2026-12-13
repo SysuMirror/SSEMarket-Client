@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import LoadingSpinner from '../LoadingSpinner.vue'
-import ExpRulesModal from './ExpRulesModal.vue'
+import { Icon } from '@iconify/vue'
 
 defineProps<{
   avatarSrc: string
@@ -14,48 +12,33 @@ defineProps<{
   score: number
   expTarget: number
   nextLevelLabel: string
-  /** 站内币余额；undefined = 后端没给（不显示） */
-  coins?: number
-  /** 头像上传中：遮罩转圈并禁止再次选择 */
-  uploading?: boolean
 }>()
-
 defineEmits<{
   uploadAvatar: [event: Event]
   editProfile: []
   avatarError: []
 }>()
-
-const showRules = ref(false)
 </script>
 
 <template>
   <section class="settings-hero">
     <div class="settings-hero__card">
       <div class="settings-hero__main">
-        <label class="settings-hero__avatar-wrap" :class="{ 'settings-hero__avatar-wrap--busy': uploading }" title="点击更换头像">
+        <label class="settings-hero__avatar-wrap" title="点击更换头像">
           <img
             class="settings-hero__avatar"
             :src="avatarSrc"
             alt="头像"
             loading="lazy"
-            decoding="async"
             @error="$emit('avatarError')"
           >
-          <span v-if="uploading" class="settings-hero__avatar-busy" aria-label="头像上传中">
-            <LoadingSpinner :size="22" />
-          </span>
-          <span v-if="!uploading" class="settings-hero__avatar-badge" aria-hidden="true">
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-              <path d="M9 4h6l1 2h3v14H5V6h3l1-2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-              <circle cx="12" cy="13" r="3" stroke="currentColor" stroke-width="2" />
-            </svg>
+          <span class="settings-hero__avatar-badge" aria-hidden="true">
+            <Icon icon="tabler:camera" width="11" height="11" />
           </span>
           <input
             type="file"
             accept="image/*"
             class="settings-hero__file-input"
-            :disabled="uploading"
             @change="$emit('uploadAvatar', $event)"
           >
         </label>
@@ -69,21 +52,7 @@ const showRules = ref(false)
           <div class="settings-hero__level-row">
             <span class="settings-hero__level-badge" :class="levelClass">{{ levelLabel }}</span>
             <span class="settings-hero__exp-text">{{ score }} / {{ expTarget }} 经验</span>
-            <span v-if="coins !== undefined" class="settings-hero__coins">{{ coins }} 币</span>
-            <button
-              type="button"
-              class="settings-hero__help-btn"
-              aria-label="查看经验规则"
-              title="经验规则"
-              @click="showRules = true"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" />
-                <path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.33c-.7.27-1 .83-1 1.57v.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                <circle cx="12" cy="17" r="1.2" fill="currentColor" />
-              </svg>
-            </button>
-            <span class="settings-hero__next-level">{{ nextLevelLabel }}</span>
+            <span class="settings-hero__next-level">下一级 {{ nextLevelLabel }}</span>
           </div>
           <div
             class="settings-hero__progress"
@@ -97,14 +66,15 @@ const showRules = ref(false)
         </div>
       </div>
       <button type="button" class="settings-hero__edit-btn" @click="$emit('editProfile')">
+        <Icon icon="tabler:pencil" width="14" height="14" aria-hidden="true" />
         编辑资料
       </button>
     </div>
-    <ExpRulesModal :open="showRules" @close="showRules = false" />
   </section>
 </template>
 
 <style scoped lang="scss">
+/* 资料头卡：通用内容卡（卡底 + 1px 边框 + 大圆角，无阴影），头像可点换 */
 .settings-hero {
   position: relative;
 
@@ -112,8 +82,8 @@ const showRules = ref(false)
     position: relative;
     padding: 16px;
     background: var(--color-card);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--color-card-shadow);
   }
 
   &__main {
@@ -127,11 +97,10 @@ const showRules = ref(false)
     flex-shrink: 0;
     width: 60px;
     height: 60px;
-    border-radius: 0;
+    border-radius: 50%;
     overflow: hidden;
     cursor: pointer;
-    border: 2px solid var(--color-card);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    background: var(--color-skeleton);
   }
 
   &__avatar {
@@ -139,36 +108,22 @@ const showRules = ref(false)
     width: 100%;
     height: 100%;
     object-fit: cover;
-    background: var(--accent);
-  }
-
-  &__avatar-wrap--busy {
-    cursor: progress;
-  }
-
-  &__avatar-busy {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.45);
-    color: #fff;
   }
 
   &__avatar-badge {
     position: absolute;
-    bottom: -2px;
-    right: -2px;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 20px;
     height: 20px;
     border-radius: 50%;
     background: var(--color-card);
     border: 1px solid var(--color-border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-secondary);
+    color: var(--accent);
+    box-sizing: border-box;
   }
 
   &__file-input {
@@ -211,10 +166,10 @@ const showRules = ref(false)
   &__level-badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
+    padding: 2px 9px;
     border-radius: var(--radius-full);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     background: var(--accent-soft);
     color: var(--accent);
   }
@@ -225,43 +180,15 @@ const showRules = ref(false)
     font-variant-numeric: tabular-nums;
   }
 
-  &__help-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    background: none;
-    border: 0;
-    color: var(--color-text-muted);
-    cursor: pointer;
-    transition: color 0.15s ease;
-
-    &:hover {
-      color: var(--accent);
-    }
-  }
-
   &__next-level {
     font-size: 11px;
     color: var(--color-text-muted);
   }
 
-  &__coins {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: var(--radius-full);
-    font-size: 11px;
-    font-weight: 600;
-    color: #b45309;
-    background: rgba(180, 83, 9, 0.1);
-    font-variant-numeric: tabular-nums;
-  }
-
   &__progress {
-    margin-top: 6px;
-    height: 4px;
-    background: var(--color-button-bg-secondary);
+    margin-top: 8px;
+    height: 5px;
+    background: var(--color-tag-bg);
     border-radius: var(--radius-full);
     overflow: hidden;
   }
@@ -274,20 +201,30 @@ const showRules = ref(false)
   }
 
   &__edit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     margin-top: 14px;
     width: 100%;
-    padding: 9px 12px;
-    background: var(--color-button-bg-secondary);
+    padding: 9px 16px;
+    background: var(--color-tag-bg);
     border: none;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-full);
     font-size: 13px;
     font-weight: 500;
+    font-family: inherit;
     color: var(--color-text);
     cursor: pointer;
     transition: background 0.15s ease;
 
     &:hover {
       background: var(--color-hover);
+      color: var(--color-text);
+    }
+
+    &:active {
+      transform: scale(0.98);
     }
   }
 }

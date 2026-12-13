@@ -36,6 +36,7 @@ defineEmits<{
 </template>
 
 <style scoped lang="scss">
+/* 输入框：浅灰底无边框，聚焦主色描边（与顶栏搜索框同款交互） */
 .settings-input {
   display: block;
   margin-bottom: 12px;
@@ -46,7 +47,7 @@ defineEmits<{
 
   &__label {
     display: block;
-    margin-bottom: 5px;
+    margin-bottom: 6px;
     font-size: 12px;
     color: var(--color-text-secondary);
   }
@@ -58,12 +59,12 @@ defineEmits<{
     font-size: 14px;
     font-family: inherit;
     color: var(--color-text);
-    background: var(--color-card);
-    border: 1px solid var(--color-border-strong);
+    background: var(--color-tag-bg);
+    border: none;
     border-radius: var(--radius-md);
     outline: none;
     transition:
-      border-color 0.15s ease,
+      background 0.15s ease,
       box-shadow 0.15s ease;
 
     &::placeholder {
@@ -71,8 +72,8 @@ defineEmits<{
     }
 
     &:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-soft);
+      background: var(--color-card);
+      box-shadow: 0 0 0 1.5px var(--accent);
     }
   }
 }

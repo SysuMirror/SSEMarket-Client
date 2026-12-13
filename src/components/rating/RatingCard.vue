@@ -57,9 +57,7 @@ async function like(e: Event) {
         </h3>
         <div class="hp-rating-card__meta">
           <span>{{ totalRatings }} 人评</span>
-          <span class="hp-rating-card__dot">·</span>
           <span>{{ post.comment }} 评</span>
-          <span class="hp-rating-card__dot">·</span>
           <span>{{ post.browse }} 阅</span>
         </div>
       </div>
@@ -81,19 +79,21 @@ async function like(e: Event) {
 </template>
 
 <style scoped lang="scss">
+/* 轻卡片：白底大圆角，静置近无影，hover 浮起 */
 .hp-rating-card {
   display: flex;
   align-items: stretch;
   gap: 0;
-  background: var(--color-card, #fff);
+  background: var(--hp-card, var(--color-card));
   border: none;
-  border-radius: var(--radius-lg, 8px);
+  border-radius: var(--radius-lg);
   box-shadow: var(--color-card-shadow);
   overflow: hidden;
-  transition: box-shadow 0.15s ease;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
 
   &:hover {
     box-shadow: var(--color-card-hover-shadow);
+    transform: translateY(-1px);
   }
 }
 
@@ -102,8 +102,8 @@ async function like(e: Event) {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 10px;
+  gap: 10px;
+  padding: 12px 10px 12px 14px;
   color: inherit;
   text-decoration: none;
 }
@@ -113,61 +113,62 @@ async function like(e: Event) {
   min-width: 0;
 }
 
+/* 分区入口：主色软底胶囊 */
 .hp-rating-card__zone {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-bottom: 3px;
-  padding: 1px 6px 1px 4px;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: var(--radius-sm, 4px);
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--hp-primary, var(--accent));
+  background: var(--hp-primary-soft, var(--accent-soft));
+  border-radius: var(--radius-full);
   text-decoration: none;
+  transition: opacity 0.15s ease;
 
   &:hover {
-    text-decoration: underline;
+    opacity: 0.8;
   }
 }
 
 .hp-rating-card__title {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.35;
-  color: var(--color-text);
+  line-height: 1.4;
+  color: var(--hp-text, var(--color-text));
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .hp-rating-card__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  margin-top: 3px;
-  font-size: 11px;
-  color: var(--color-text-secondary);
+  column-gap: 10px;
+  row-gap: 2px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--hp-muted, var(--color-text-secondary));
 }
 
-.hp-rating-card__dot {
-  opacity: 0.6;
-}
-
+/* 均分大数字块：主色底白字 */
 .hp-rating-card__score {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  height: 44px;
-  padding: 0 6px;
-  border-radius: var(--radius-md, 8px);
-  background: var(--accent);
-  color: var(--color-button, #fff);
+  min-width: 46px;
+  height: 46px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  background: var(--hp-score-bg, var(--accent));
+  color: var(--hp-score-fg, var(--color-button, #fff));
 }
 
 .hp-rating-card__score-num {
@@ -177,6 +178,7 @@ async function like(e: Event) {
   font-variant-numeric: tabular-nums;
 }
 
+/* 点赞竖条：互动红只给激活态 */
 .hp-rating-card__like {
   flex-shrink: 0;
   display: flex;
@@ -184,17 +186,22 @@ async function like(e: Event) {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 40px;
+  width: 42px;
   padding: 0 4px;
   border: none;
-  border-left: 1px solid var(--color-border);
+  border-left: 1px solid var(--hp-border, var(--color-border));
   background: transparent;
-  font-size: 10px;
-  color: var(--color-text-secondary);
+  font-size: 11px;
+  color: var(--hp-muted, var(--color-text-secondary));
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--hp-hover, var(--color-hover));
+  }
 
   &--on {
-    color: var(--color-error, #ef4444);
+    color: var(--hp-like, var(--color-like));
   }
 }
 </style>

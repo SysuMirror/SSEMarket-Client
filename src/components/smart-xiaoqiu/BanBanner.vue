@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { Icon } from '@iconify/vue'
 import { fetchBanStatus } from '@/api/opsagent/ban'
 import { showMsg } from '@/components/MessageBox'
 
@@ -78,67 +79,81 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="banned" class="ban-pill xq-teleport" role="status">
-      <span class="ban-dot" aria-hidden="true" />
-      <span class="ban-text">
-        你已被封禁，<span class="ban-count" aria-hidden="true">{{ fmt(remaining) }}</span>后解封，期间无法重新登录
-      </span>
-      <span v-if="reason" class="ban-reason">原因：{{ reason }}</span>
-      <span class="sr-only">账号已封禁，期间无法重新登录，请等待解封</span>
-    </div>
+    <Transition name="ban-banner">
+      <div v-if="banned" class="ban-banner xq-teleport" role="status">
+        <span class="ban-banner__icon" aria-hidden="true">
+          <Icon icon="tabler:gavel" width="15" height="15" />
+        </span>
+        <span class="ban-banner__text">
+          账号封禁中<b class="ban-banner__count">{{ fmt(remaining) }}</b>后解封
+        </span>
+        <span v-if="reason" class="ban-banner__reason">{{ reason }}</span>
+        <span class="sr-only">账号已封禁，期间无法重新登录，请等待解封</span>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
 <style scoped>
-.ban-pill {
+/* 封禁状态条：悬浮胶囊——钉在全站顶栏下方居中，出现/消失零布局影响 */
+.ban-banner {
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top, 0px));
+  top: calc(var(--layout-nav-h, 3.5rem) + 10px);
   left: 50%;
   transform: translateX(-50%);
-  z-index: 2500;   /* 高于站点顶栏(2100)/底栏(2000)，低于小秋弹窗(2600) */
+  z-index: 2200;   /* 高于站点顶栏(2100)/底栏(2000)，低于小秋弹窗(2600) */
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(92vw, 520px);
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(239, 83, 80, 0.26);
-  background: color-mix(in srgb, var(--xq-surface) 78%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
-  color: var(--xq-text-secondary);
-  font-size: 12px;
-  line-height: 1.4;
-  pointer-events: none;   /* 纯状态提示，绝不挡点击 */
-  animation: ban-fade-in 0.5s ease;
-}
-
-.ban-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ef5350;
-  opacity: 0.75;
-  animation: ban-pulse 2.4s ease-in-out infinite;
-}
-
-.ban-text {
-  overflow: hidden;
+  max-width: min(92vw, 560px);
+  padding: 7px 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--color-error) 22%, transparent);
+  background: var(--color-card);
+  box-shadow: var(--color-card-hover-shadow);
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
   white-space: nowrap;
+}
+
+.ban-banner__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+}
+
+.ban-banner__count {
+  margin: 0 3px;
+  color: var(--color-error);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ban-banner__reason {
+  flex: none;
+  padding-left: 8px;
+  border-left: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.ban-count {
-  color: #e53935;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  margin: 0 2px;
+.ban-banner-enter-active,
+.ban-banner-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-.ban-reason {
-  flex: none;
-  color: var(--xq-text-muted);
+.ban-banner-enter-from,
+.ban-banner-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-8px);
 }
 
 .sr-only {
@@ -150,41 +165,9 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-@keyframes ban-fade-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -6px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-
-@keyframes ban-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-
-  50% {
-    opacity: 0.85;
-  }
-}
-
 @media (max-width: 600px) {
-  .ban-reason {
+  .ban-banner__reason {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ban-pill {
-    animation: none;
-  }
-
-  .ban-dot {
-    animation: none;
   }
 }
 </style>

@@ -37,12 +37,15 @@ defineEmits<{
 </template>
 
 <style scoped>
+/* 播放器外壳：大圆角 + 黑底（视频 letterbox 装饰黑） */
 .video-player {
   overflow: hidden;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: #000;
+  /* 隔离子元素，修复 Safari 圆角裁剪失效 */
+  transform: translateZ(0);
 }
 
 .video-player__failed {
@@ -51,9 +54,9 @@ defineEmits<{
   gap: 12px;
   width: 100%;
   height: 100%;
-  color: #e2e8f0;
+  color: #fff;
   text-align: center;
-  background: #0f172a;
+  background: rgba(0, 0, 0, 0.85);
 }
 
 .video-player__failed p {
@@ -62,6 +65,12 @@ defineEmits<{
 }
 
 .video-player__failed a {
-  color: #38bdf8;
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.video-player__failed a:hover {
+  text-decoration: underline;
 }
 </style>

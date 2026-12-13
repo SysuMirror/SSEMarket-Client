@@ -395,24 +395,26 @@ watch(() => route.params.id, () => {
 </template>
 
 <style scoped lang="scss">
-/* Fluent + Apple HIG：分组单卡、清晰层级、无悬浮操作条 */
+/* 简历详情：左侧信息卡 + 右侧预览卡，全 token 取色 */
 .fr {
-  --fr-font: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', sans-serif;
-  --fr-accent: #0078d4;
-  --fr-accent-h: #106ebe;
-  --fr-ok: #107c10;
-  --fr-danger: #d13438;
-  --fr-surface: var(--chat-bg-elevated, #fff);
-  --fr-stroke: var(--chat-border, rgba(0, 0, 0, 0.08));
-  --fr-text: var(--chat-text, #1d1d1f);
-  --fr-muted: var(--chat-text-secondary, #6e6e73);
-  --fr-radius: 12px;
+  --fr-accent: var(--accent);
+  --fr-accent-h: var(--accent-hover);
+  --fr-ok: var(--color-success);
+  --fr-ok-soft: var(--color-success-soft);
+  --fr-danger: var(--color-error);
+  --fr-danger-soft: var(--color-error-soft);
+  --fr-like: var(--color-like);
+  --fr-like-soft: var(--color-like-soft);
+  --fr-surface: var(--color-card);
+  --fr-stroke: var(--color-border);
+  --fr-text: var(--color-text);
+  --fr-muted: var(--color-text-secondary);
+  --fr-radius: var(--radius-lg);
   --fr-gap: 20px;
 
   max-width: 1040px;
   margin: 0 auto;
   padding: 0 16px 28px;
-  font-family: var(--fr-font);
   font-size: 14px;
   line-height: 1.4;
   color: var(--fr-text);
@@ -434,13 +436,14 @@ watch(() => route.params.id, () => {
   height: 36px;
   margin-left: -8px;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--fr-accent);
   cursor: pointer;
+  transition: background 0.15s ease;
 
-  &:active {
-    background: rgba(0, 0, 0, 0.06);
+  &:hover {
+    background: var(--color-hover);
   }
 }
 
@@ -449,6 +452,7 @@ watch(() => route.params.id, () => {
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.02em;
+  color: var(--fr-text);
 }
 
 .fr__layout {
@@ -464,7 +468,6 @@ watch(() => route.params.id, () => {
   border: 1px solid var(--fr-stroke);
   border-radius: var(--fr-radius);
   padding: 16px 18px 18px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 .fr__hero {
@@ -473,6 +476,7 @@ watch(() => route.params.id, () => {
   align-items: flex-start;
 }
 
+/* 文件类型图标位：主色/点缀红/语义绿软底 */
 .fr__file-icon {
   flex-shrink: 0;
   display: flex;
@@ -480,13 +484,13 @@ watch(() => route.params.id, () => {
   justify-content: center;
   width: 48px;
   height: 48px;
-  border-radius: 10px;
-  background: rgba(0, 120, 212, 0.1);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
   color: var(--fr-accent);
 
   &--pdf {
-    background: rgba(209, 52, 56, 0.1);
-    color: #d13438;
+    background: var(--fr-like-soft);
+    color: var(--fr-like);
   }
 
   &--jpg,
@@ -494,8 +498,8 @@ watch(() => route.params.id, () => {
   &--png,
   &--webp,
   &--gif {
-    background: rgba(13, 148, 136, 0.12);
-    color: #0d9488;
+    background: var(--fr-ok-soft);
+    color: var(--fr-ok);
   }
 }
 
@@ -513,6 +517,7 @@ watch(() => route.params.id, () => {
   word-break: break-word;
 }
 
+/* 状态胶囊 */
 .fr__chips {
   display: flex;
   flex-wrap: wrap;
@@ -520,21 +525,21 @@ watch(() => route.params.id, () => {
 }
 
 .fr__chip {
-  padding: 2px 8px;
+  padding: 2px 9px;
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.06);
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
   color: var(--fr-muted);
 
   &--muted {
-    background: rgba(0, 120, 212, 0.1);
+    background: var(--accent-soft);
     color: var(--fr-accent);
   }
 
   &--ok {
-    background: rgba(16, 124, 16, 0.1);
+    background: var(--fr-ok-soft);
     color: var(--fr-ok);
   }
 }
@@ -546,6 +551,7 @@ watch(() => route.params.id, () => {
   font-size: 14px;
   line-height: 1.5;
   color: var(--fr-muted);
+  overflow-wrap: anywhere;
 
   &--empty {
     font-style: italic;
@@ -553,6 +559,7 @@ watch(() => route.params.id, () => {
   }
 }
 
+/* 编辑态输入：标签灰胶囊输入 + 主色描边聚焦 */
 .fr__edit {
   display: flex;
   flex-direction: column;
@@ -577,19 +584,24 @@ watch(() => route.params.id, () => {
 .fr__edit-input,
 .fr__edit-textarea {
   width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--fr-stroke);
-  border-radius: 8px;
-  background: var(--fr-surface);
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-tag-bg);
   color: var(--fr-text);
   font-family: inherit;
   font-size: 14px;
   box-sizing: border-box;
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
 
   &:focus {
     outline: none;
-    border-color: var(--fr-accent);
-    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.15);
+    background: var(--fr-surface);
+    box-shadow: 0 0 0 1.5px var(--fr-accent);
   }
 }
 
@@ -663,15 +675,16 @@ watch(() => route.params.id, () => {
   border-top: 1px solid var(--fr-stroke);
 }
 
+/* 胶囊按钮组：主色主按钮 / 主色软底次要 / 语义红幽灵 */
 .fr__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -684,7 +697,7 @@ watch(() => route.params.id, () => {
     flex: 1;
     min-width: 88px;
     background: var(--fr-accent);
-    color: #fff;
+    color: var(--color-button, #fff);
 
     &:hover:not(:disabled) {
       background: var(--fr-accent-h);
@@ -694,11 +707,11 @@ watch(() => route.params.id, () => {
   &--secondary {
     flex: 1;
     min-width: 72px;
-    background: rgba(0, 120, 212, 0.1);
+    background: var(--accent-soft);
     color: var(--fr-accent);
 
     &:hover:not(:disabled) {
-      background: rgba(0, 120, 212, 0.16);
+      opacity: 0.8;
     }
   }
 
@@ -707,7 +720,7 @@ watch(() => route.params.id, () => {
     color: var(--fr-danger);
 
     &:hover:not(:disabled) {
-      background: rgba(209, 52, 56, 0.08);
+      background: var(--fr-danger-soft);
     }
   }
 
@@ -724,7 +737,6 @@ watch(() => route.params.id, () => {
   border: 1px solid var(--fr-stroke);
   border-radius: var(--fr-radius);
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 .fr__preview-body {
@@ -778,7 +790,6 @@ watch(() => route.params.id, () => {
   background: var(--fr-surface);
   border: 1px solid var(--fr-stroke);
   border-radius: var(--fr-radius);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 .fr__state-icon-wrap {
@@ -788,8 +799,8 @@ watch(() => route.params.id, () => {
   width: 56px;
   height: 56px;
   margin-bottom: 4px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.04);
+  border-radius: var(--radius-full);
+  background: var(--color-tag-bg);
   color: var(--fr-muted);
 }
 
@@ -821,9 +832,9 @@ watch(() => route.params.id, () => {
 .fr__spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid var(--fr-stroke);
+  border: 2px solid var(--color-border-strong);
   border-top-color: var(--fr-accent);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   animation: fr-spin 0.65s linear infinite;
 }
 
@@ -865,17 +876,5 @@ watch(() => route.params.id, () => {
     flex: 1 1 100%;
     justify-content: center;
   }
-}
-
-@media (min-width: 769px) {
-  .fr__nav-back:hover {
-    background: rgba(0, 0, 0, 0.05);
-  }
-}
-
-:global(body.dark-mode) .fr {
-  --fr-accent: #4ba0e8;
-  --fr-accent-h: #62abf0;
-  --fr-ok: #54b054;
 }
 </style>

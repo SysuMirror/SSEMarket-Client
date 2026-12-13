@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import type { StaffAlias } from '@/api/staff/staff'
+import type { Ref } from 'vue'
 import type { Comment } from '@/types/comment'
-import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { delComment, sendPComment } from '@/api/editPostAndComment/editComment'
 import { likeRatingComment } from '@/api/rating'
 import {
   likePostComment,
 } from '@/api/SaveAndLike/SaveAndLike'
 
-import { fetchThreadStaffAliases } from '@/composables/useStaffAliases'
 import { useUserStore } from '@/store/userStore'
 import { debounceAsync } from '@/utils/debounced'
 import { buildMentionPrefix } from '@/utils/mention'
@@ -16,7 +15,6 @@ import { scrollElementBelowHeader } from '@/utils/scrollBelowHeader'
 import BasicInfo from '../BasicInfo.vue'
 
 import CommentToolbar from '../comment/CommentToolbar.vue'
-import StaffReplyToggle from '../comment/StaffReplyToggle.vue'
 import MarkdownContainer from '../MarkdownContainer.vue'
 import { showMsg } from '../MessageBox'
 import UserAvatar from '../UserAvatar.vue'
@@ -44,28 +42,20 @@ const commentContent = ref('')
 const showSubComment = ref(false)
 const commentSubmitting = ref(false)
 
-/* 「以职位身份回复」：仅被 @ 的开发人员会拿到非空 aliases（普通用户恒空，UI 不渲染） */
-const staffAliases = ref<StaffAlias[]>([])
-const staffReplyAs = ref(0)
-
-watch(commentButtonIsShow, async (open) => {
-  if (!open || staffAliases.value.length > 0)
-    return
-  staffAliases.value = await fetchThreadStaffAliases(postId)
-})
+/**
+ * 详情页底部「说点什么」编辑器展开时广播的收起信号（PostDetailView provide）：
+ * 底部编辑器与楼层内联编辑器互斥，不同时在屏；本卡被其他页面复用时无此注入
+ */
+const dismissInlineReplies = inject<Ref<number>>('dismissInlineReplies')
+if (dismissInlineReplies) {
+  watch(dismissInlineReplies, () => {
+    commentButtonIsShow.value = false
+  })
+}
 
 const { userInfo } = useUserStore()
 
 type CommentWithAuthorKeys = Comment & { authorID?: number, author_id?: number }
-
-/**
- * 是否显示删除入口。
- * 优先用服务端判定的 IsOwn：开发人员「以职位身份」发的评论对外署名是职位小号，
- * 按 phone 比对判不出本人（那样开发人员删不掉自己的回复）。老响应没有该字段时退回 phone 比对。
- */
-const canManageComment = computed(() =>
-  comment.IsOwn === true || userInfo.phone === comment.AuthorTelephone,
-)
 
 const commentAuthorProfileId = computed(() => {
   const c = comment as CommentWithAuthorKeys
@@ -100,15 +90,12 @@ async function sendCommentFunc() {
       userTelephone: userInfo.phone,
       postID: postId,
       pcommentID: comment.PcommentID,
-      asStaffUserID: staffReplyAs.value,
-      targetUserID: commentAuthorProfileId.value,
     }
 
     const res = await sendPComment(sendingData)
     if (res) {
       commentContent.value = ''
       commentButtonIsShow.value = false
-      staffReplyAs.value = 0
       return true
     }
     return false
@@ -189,6 +176,12 @@ function toggleReply() {
     if (prefix)
       commentContent.value = prefix
   }
+  // 展开的编辑器滚入可视区：位于屏幕下部时键盘一弹就把它推出视野
+  if (opening) {
+    void nextTick(() => {
+      root.value?.querySelector('.comment-compose')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  }
 }
 
 async function like() {
@@ -235,7 +228,6 @@ async function like() {
           :user-identity="comment.AuthorIdentity"
           :user-name="comment.Author"
           :user-score="comment.AuthorScore"
-          :user-title="comment.AuthorTitle"
         />
       </div>
       <time class="comment-row__time" :datetime="String(comment.CommentTime)">{{ formattedTime }}</time>
@@ -243,7 +235,7 @@ async function like() {
         compact
         class="comment-row__actions"
         :no-save="true"
-        :is-self="canManageComment"
+        :is-self="userInfo.phone === comment.AuthorTelephone"
         :show-privacy="false"
         @user-action="deleteDebounced"
       />
@@ -295,7 +287,6 @@ async function like() {
       v-if="commentButtonIsShow && commentable"
       class="comment-compose"
     >
-      <StaffReplyToggle v-model="staffReplyAs" :aliases="staffAliases" />
       <MarkdownEditor
         v-model="commentContent"
         compact
