@@ -40,6 +40,10 @@ function coverColorFor(name: string): string {
 function partitionTarget(name: string): string {
   return `/partition/${encodeURIComponent(name)}`
 }
+
+function stickerFor(sticker?: string): string {
+  return sticker ? `${import.meta.env.BASE_URL}${sticker.replace(/^\//, '')}` : ''
+}
 </script>
 
 <template>
@@ -66,7 +70,15 @@ function partitionTarget(name: string): string {
           class="partition-card__cover"
           :style="{ '--cover-bg': coverColorFor(p.name) }"
         >
+          <img
+            v-if="p.sticker"
+            :src="stickerFor(p.sticker)"
+            class="partition-card__sticker"
+            alt=""
+            aria-hidden="true"
+          >
           <Icon
+            v-else
             :icon="coverIconFor(p.name)"
             class="partition-card__watermark"
             width="76"
@@ -165,9 +177,36 @@ function partitionTarget(name: string): string {
   align-items: center;
   justify-content: center;
   width: 100%;
-  aspect-ratio: 5 / 3;
+  aspect-ratio: 16 / 10;
   background: var(--cover-bg, var(--color-tag-bg));
   overflow: hidden;
+}
+
+.partition-card__sticker {
+  position: absolute;
+  right: -10px;
+  bottom: -14px;
+  width: 116px;
+  height: 116px;
+  object-fit: cover;
+  border-radius: 22px;
+  opacity: 0.2;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  transform: rotate(-6deg);
+  transition:
+    transform 0.35s ease,
+    opacity 0.35s ease;
+}
+
+.partition-card:hover .partition-card__sticker {
+  opacity: 0.28;
+  transform: rotate(0deg) scale(1.04);
+}
+
+:global(body.dark-mode) .partition-card__sticker {
+  mix-blend-mode: screen;
+  opacity: 0.16;
 }
 
 /* 暗色下浅彩压暗：与卡片底色混合，避免大面积高亮色块 */

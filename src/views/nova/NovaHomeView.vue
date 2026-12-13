@@ -7,6 +7,7 @@ import { getPosts } from '@/api/browse/getPost'
 import PostAudioButton from '@/components/PostAudioButton.vue'
 import PostImageStrip from '@/components/PostImageStrip.vue'
 import { useUserStore } from '@/store/userStore'
+import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { stripPostImageMarkup } from '@/utils/postImages'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
@@ -122,8 +123,14 @@ function formatTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' }).format(date)
 }
 
+function avatarFor(post: Post) {
+  return post.UserAvatar || defaultAvatarFor(post.UserID || 0)
+}
+
 function excerpt(post: Post) {
   return stripPostImageMarkup(post.Content || '')
+    .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[[^\]]*\]\([^)]*$/gm, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_`~-]/g, ' ')
@@ -262,8 +269,7 @@ onBeforeUnmount(() => {
           >
             <div class="nova-post-card__top">
               <span class="nova-avatar">
-                <img v-if="post.UserAvatar" :src="post.UserAvatar" alt="">
-                <span v-else>{{ post.UserName?.slice(0, 1) || '同' }}</span>
+                <img :src="avatarFor(post)" :alt="post.UserName">
               </span>
               <span class="nova-post-card__author">{{ post.IsAnonymous ? '匿名同学' : post.UserName }}</span>
               <span class="nova-post-card__dot">·</span>

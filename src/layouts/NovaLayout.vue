@@ -2,6 +2,7 @@
 import { Icon } from '@iconify/vue'
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import SearchDialog from '@/components/SearchDialog.vue'
 import { useExperienceStore } from '@/store/experienceStore'
 import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { useUserStore } from '@/store/userStore'
@@ -15,7 +16,7 @@ const experiences = useExperienceStore()
 
 const navOpen = ref(false)
 const collapsed = ref(false)
-const searchText = ref('')
+const searchOpen = ref(false)
 const isPC = ref(window.innerWidth > 768)
 
 function syncIsPC() {
@@ -63,14 +64,6 @@ function isActive(item: { to: string, exact?: boolean }) {
   if (item.exact)
     return route.path === item.to || route.path === `${item.to}/`
   return route.path === item.to || route.path.startsWith(`${item.to}/`)
-}
-
-function submitSearch() {
-  const keyword = searchText.value.trim()
-  if (!keyword)
-    return
-  router.push({ path: '/search', query: { sinfo: keyword } })
-  navOpen.value = false
 }
 
 function previewOld() {
@@ -175,11 +168,10 @@ onBeforeUnmount(() => {
           <Icon icon="tabler:menu-2" width="20" height="20" />
         </button>
 
-        <form class="nova-search" @submit.prevent="submitSearch">
+        <button class="nova-search" type="button" aria-label="搜索集市" @click="searchOpen = true">
           <Icon icon="tabler:search" width="18" height="18" />
-          <input v-model="searchText" aria-label="搜索集市" placeholder="搜索帖子、课程、同学…">
-          <kbd>Enter</kbd>
-        </form>
+          <span>搜索帖子、课程、同学…</span>
+        </button>
 
         <div class="nova-topbar__actions">
           <RouterLink v-if="isBootstrapAdmin" class="nova-btn nova-btn--ghost" to="/admin">
@@ -226,5 +218,7 @@ onBeforeUnmount(() => {
     <RouterLink class="nova-mobile-publish" to="/post" aria-label="发布帖子">
       <Icon icon="tabler:plus" width="24" height="24" />
     </RouterLink>
+
+    <SearchDialog :open="searchOpen" @close="searchOpen = false" />
   </div>
 </template>

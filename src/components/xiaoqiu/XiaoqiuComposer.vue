@@ -24,10 +24,12 @@ const emit = defineEmits<{
   (e: 'toggleRecording'): void
   (e: 'cancelRecording'): void
   (e: 'stopSpeaking'): void
+  (e: 'imageMode'): void
 }>()
 
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
+const extraOpen = ref(false)
 
 function resize() {
   const el = textarea.value
@@ -130,8 +132,28 @@ watch(() => props.disabled, () => nextTick(resize))
             :disabled="attaching || disabled"
             @click="chooseFile"
           >
-            <Icon :icon="attaching ? 'tabler:loader' : 'tabler:paperclip'" width="18" height="18" />
+            <Icon :icon="attaching ? 'tabler:loader' : 'tabler:photo'" width="18" height="18" />
           </button>
+          <button
+            class="xq-icon-btn"
+            :class="{ 'xq-icon-btn--on': extraOpen }"
+            type="button"
+            aria-label="更多输入选项"
+            :aria-expanded="extraOpen"
+            @click="extraOpen = !extraOpen"
+          >
+            <Icon icon="tabler:plus" width="19" height="19" />
+          </button>
+          <div v-if="extraOpen" class="xq-composer__extras">
+            <button type="button" @click="emit('imageMode'); extraOpen = false">
+              <Icon icon="tabler:sparkles" width="16" height="16" />
+              生图模式
+            </button>
+            <button type="button" :disabled="attaching || disabled" @click="chooseFile(); extraOpen = false">
+              <Icon icon="tabler:photo" width="16" height="16" />
+              上传参考图
+            </button>
+          </div>
           <button
             v-if="streaming"
             class="xq-send-btn xq-send-btn--stop"

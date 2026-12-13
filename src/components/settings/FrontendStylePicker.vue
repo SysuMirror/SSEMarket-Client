@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
 import { Icon } from '@iconify/vue'
+import { inject, ref } from 'vue'
 import { useFrontendStyleStore } from '@/store/frontendStyleStore'
 
 const { style, setStyle } = useFrontendStyleStore()
+const isPC = inject<Ref<boolean>>('isPC', ref(false))
 </script>
 
 <template>
-  <section class="frontend-style-picker">
+  <section v-if="isPC" class="frontend-style-picker">
     <header>
       <h3>前端风格</h3>
       <p>选择你喜欢的首页信息流风格，设置只影响当前账号。</p>

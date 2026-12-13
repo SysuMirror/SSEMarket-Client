@@ -1,17 +1,21 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
 import PostAudioButton from '@/components/PostAudioButton.vue'
 import { useUserStore } from '@/store/userStore'
+import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { extractPostImages, stripPostImageMarkup } from '@/utils/postImages'
+import NovaHomeView from '@/views/nova/NovaHomeView.vue'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
 
 const router = useRouter()
 const { userInfo } = useUserStore()
+const isPC = inject<Ref<boolean>>('isPC', ref(false))
 const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
 const posts = ref<Post[]>([])
@@ -89,14 +93,30 @@ function selectTab(tab: FeedTab) {
   void loadFeed(true)
 }
 
+function imagesOf(post: Post) {
+  return extractPostImages(post, 9)
+}
+
 function coverOf(post: Post) {
-  return extractPostImages(post.Content || '', post.Photos)[0] || ''
+  return imagesOf(post)[0] || ''
+}
+
+function avatarFor(post: Post) {
+  return post.UserAvatar || defaultAvatarFor(post.UserID || 0)
+}
+
+function coverText(post: Post) {
+  const text = excerpt(post) || post.Title
+  return text.length > 42 ? `${text.slice(0, 42)}…` : text
 }
 
 function excerpt(post: Post) {
   return stripPostImageMarkup(post.Content || '')
+    .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[[^\]]*\]\([^)]*$/gm, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
+    .replace(/https?:\/\/\S+/g, '')
     .replace(/[#>*_`~-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -159,7 +179,18 @@ watch(allPosts, async () => {
   setupLoadMore()
 }, { deep: true })
 
+watch(isPC, (pc) => {
+  if (pc && !loaded.value) {
+    void loadFeed(true).then(() => {
+      setupReveal()
+      setupLoadMore()
+    })
+  }
+})
+
 onMounted(async () => {
+  if (!isPC.value)
+    return
   await loadFeed(true)
   setupReveal()
   setupLoadMore()
@@ -172,7 +203,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="redbook-home">
+  <NovaHomeView v-if="!isPC" />
+  <div v-else class="redbook-home">
     <header class="redbook-header">
       <div>
         <span class="redbook-header__eyebrow">发现集市</span>
@@ -215,7 +247,13 @@ onBeforeUnmount(() => {
       >
         <div class="redbook-card__cover" :style="coverOf(post) && !failedCovers.has(post.PostID) ? undefined : { background: coverColor(post) }">
           <img v-if="coverOf(post) && !failedCovers.has(post.PostID)" :src="coverOf(post)" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
-          <span v-else class="redbook-card__cover-text">{{ post.Title.slice(0, 18) }}</span>
+          <span v-else class="redbook-card__cover-text">
+            <Icon icon="tabler:quote-filled" width="24" height="24" />
+            <span>{{ coverText(post) }}</span>
+          </span>
+          <span v-if="imagesOf(post).length > 1" class="redbook-card__count">
+            <Icon icon="tabler:photos" width="11" height="11" />{{ imagesOf(post).length }}
+          </span>
           <span v-if="post.IsPinned" class="redbook-card__pin"><Icon icon="tabler:pin-filled" width="11" height="11" />置顶</span>
         </div>
         <div class="redbook-card__body">
@@ -223,13 +261,15 @@ onBeforeUnmount(() => {
           <p>{{ excerpt(post) || '点击查看这条讨论。' }}</p>
           <div class="redbook-card__meta">
             <span class="redbook-card__author">
-              <i>{{ post.UserName?.slice(0, 1) || '同' }}</i>
-              {{ post.UserName }}
+              <span class="redbook-card__avatar">
+                <img :src="avatarFor(post)" :alt="post.UserName" loading="lazy">
+              </span>
+              <span class="redbook-card__author-name">{{ post.UserName }}</span>
             </span>
             <span class="redbook-card__like"><Icon icon="tabler:heart" width="13" height="13" />{{ compact(post.Like) }}</span>
-          </div>
-          <div class="redbook-card__audio" @click.stop>
-            <PostAudioButton :post-id="post.PostID" compact />
+            <span class="redbook-card__audio" @click.stop>
+              <PostAudioButton :post-id="post.PostID" compact />
+            </span>
           </div>
         </div>
       </article>
@@ -272,8 +312,13 @@ onBeforeUnmount(() => {
 .redbook-header h1 {
   margin: 7px 0 0;
   color: var(--color-text);
-  font-size: clamp(24px, 3vw, 34px);
-  letter-spacing: -0.04em;
+  font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  transform: skewX(-4deg);
+  transform-origin: left center;
 }
 
 .redbook-tabs {
@@ -320,24 +365,8 @@ onBeforeUnmount(() => {
     border-color 160ms ease;
   opacity: 0;
   transform: translateY(14px);
-  transition:
-    opacity 460ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    transform 460ms cubic-bezier(0.2, 0.7, 0.2, 1);
   transition-delay: var(--reveal-delay, 0ms);
   vertical-align: top;
-}
-
-.redbook-card:nth-child(4n + 1) .redbook-card__cover {
-  aspect-ratio: 4 / 5;
-}
-.redbook-card:nth-child(4n + 2) .redbook-card__cover {
-  aspect-ratio: 1 / 1;
-}
-.redbook-card:nth-child(4n + 3) .redbook-card__cover {
-  aspect-ratio: 3 / 4;
-}
-.redbook-card:nth-child(4n + 4) .redbook-card__cover {
-  aspect-ratio: 4 / 3;
 }
 
 .redbook-card.is-visible {
@@ -366,13 +395,37 @@ onBeforeUnmount(() => {
 }
 
 .redbook-card__cover-text {
-  max-width: 86%;
+  display: flex;
+  max-width: 84%;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   color: var(--accent);
-  font-size: clamp(17px, 2vw, 24px);
-  font-weight: 850;
-  line-height: 1.35;
+  font-size: clamp(16px, 1.6vw, 21px);
+  font-weight: 800;
+  line-height: 1.45;
   text-align: center;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
+}
+
+.redbook-card__cover-text svg {
+  opacity: 0.28;
+}
+
+.redbook-card__count {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.58);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
 }
 
 .redbook-card__pin {
@@ -419,9 +472,10 @@ onBeforeUnmount(() => {
 
 .redbook-card__meta {
   display: flex;
+  min-height: 32px;
   align-items: center;
   gap: 8px;
-  padding-right: 34px;
+  padding-top: 2px;
 }
 
 .redbook-card__author {
@@ -429,40 +483,72 @@ onBeforeUnmount(() => {
   min-width: 0;
   flex: 1;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--color-text-secondary);
+  font-size: 10px;
 }
 
-.redbook-card__author i {
+.redbook-card__avatar {
   display: grid;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
   background: var(--color-button-bg-secondary);
   color: var(--accent);
   font-size: 9px;
-  font-style: normal;
   font-weight: 700;
+}
+
+.redbook-card__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.redbook-card__author-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .redbook-card__like {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 3px;
   color: var(--color-text-muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .redbook-card__audio {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.redbook-card__audio :deep(.post-audio__button) {
+  width: auto;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-muted);
+}
+
+.redbook-card__audio :deep(.post-audio__button:hover) {
+  background: transparent;
+  color: var(--accent);
+}
+
+.redbook-card__audio :deep(.post-audio__button svg) {
+  width: 13px;
+  height: 13px;
 }
 
 .redbook-card--skeleton {

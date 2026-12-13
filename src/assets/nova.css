@@ -1468,6 +1468,17 @@ body.dark-mode .nova-shell {
   border-bottom: 1px solid var(--nova-line);
   border-radius: 0;
   background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nova-search span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--nova-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nova-search:focus-within {
@@ -1492,14 +1503,14 @@ body.dark-mode .nova-shell {
 }
 
 .nova-btn--primary {
-  border-color: var(--nova-ink);
-  background: transparent;
-  color: var(--nova-ink);
+  border-color: var(--nova-accent);
+  background: var(--nova-accent);
+  color: var(--nova-accent-ink);
 }
 
 .nova-btn--primary:hover {
-  background: var(--nova-ink);
-  color: var(--nova-surface);
+  background: var(--nova-accent-hover);
+  color: var(--nova-accent-ink);
 }
 
 .nova-hero {
