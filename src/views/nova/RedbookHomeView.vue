@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
 import PostAudioButton from '@/components/PostAudioButton.vue'
 import { useUserStore } from '@/store/userStore'
+import { extractPostImages, stripPostImageMarkup } from '@/utils/postImages'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
 
@@ -89,19 +90,11 @@ function selectTab(tab: FeedTab) {
 }
 
 function coverOf(post: Post) {
-  const fromPhotos = (post.Photos || '').split(/[,，]/).find(item => /^https?:\/\//.test(item.trim()))?.trim()
-  if (fromPhotos)
-    return fromPhotos
-  const content = post.Content || ''
-  const match = content.match(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/)
-    || content.match(/\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\((https?:\/\/[^)\s]+)\)/i)
-  return match?.[1] || ''
+  return extractPostImages(post.Content || '', post.Photos)[0] || ''
 }
 
 function excerpt(post: Post) {
-  return (post.Content || '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\([^)]*\)/gi, '')
+  return stripPostImageMarkup(post.Content || '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/[#>*_`~-]/g, ' ')

@@ -7,6 +7,7 @@ import { getPosts } from '@/api/browse/getPost'
 import PostAudioButton from '@/components/PostAudioButton.vue'
 import PostImageStrip from '@/components/PostImageStrip.vue'
 import { useUserStore } from '@/store/userStore'
+import { stripPostImageMarkup } from '@/utils/postImages'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
 
@@ -122,10 +123,8 @@ function formatTime(value: string) {
 }
 
 function excerpt(post: Post) {
-  return (post.Content || '')
+  return stripPostImageMarkup(post.Content || '')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\([^)]*\)/gi, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_`~-]/g, ' ')
     .replace(/\s+/g, ' ')

@@ -1,29 +1,13 @@
 <script setup lang="ts">
 import type { Post } from '@/types/post'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { showImg } from '@/components/ImageShower'
+import { extractPostImages } from '@/utils/postImages'
 
 const props = defineProps<{ post: Post }>()
 const images = ref<string[]>([])
 const checking = ref(false)
 let disposed = false
-
-function extractUrls(post: Post) {
-  const urls: string[] = []
-  for (const raw of (post.Photos || '').split(/[,，]/)) {
-    const url = raw.trim()
-    if (/^https?:\/\//.test(url))
-      urls.push(url)
-  }
-  const content = post.Content || ''
-  for (const pattern of [/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, /\[[^\]]*\.(?:png|jpe?g|webp|gif)\]\((https?:\/\/[^)]+)\)/gi, /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi]) {
-    for (let match = pattern.exec(content); match; match = pattern.exec(content)) {
-      const url = match[1].trim()
-      if (!urls.includes(url))
-        urls.push(url)
-    }
-  }
-  return urls.slice(0, 3)
-}
 
 function preload(url: string): Promise<string | null> {
   return new Promise((resolve) => {
@@ -48,7 +32,7 @@ function preload(url: string): Promise<string | null> {
 }
 
 onMounted(async () => {
-  const urls = extractUrls(props.post)
+  const urls = extractPostImages(props.post.Content || '', props.post.Photos)
   if (!urls.length)
     return
   checking.value = true
@@ -68,7 +52,17 @@ onBeforeUnmount(() => {
     <span /><span /><span />
   </div>
   <div v-else-if="images.length" class="post-image-strip">
-    <img v-for="url in images" :key="url" :src="url" :alt="post.Title" loading="lazy">
+    <img
+      v-for="url in images"
+      :key="url"
+      :src="url"
+      :alt="post.Title"
+      loading="lazy"
+      role="button"
+      tabindex="0"
+      @click.stop="showImg(url)"
+      @keydown.enter.stop="showImg(url)"
+    >
   </div>
 </template>
 
