@@ -31,8 +31,8 @@ app.mount('#app')
 
 // 小秋始终新标签页打开，避免打断当前阅读/编辑状态。
 document.addEventListener('click', (event) => {
-  const target = event.target as HTMLElement | null
-  const link = target?.closest?.('a[href*="smart-xiaoqiu"]') as HTMLAnchorElement | null
+  const target = event.target instanceof Element ? event.target : null
+  const link = target?.closest('a[href*="smart-xiaoqiu"]') as HTMLAnchorElement | null
   if (!link || link.target === '_blank' || event.defaultPrevented)
     return
   event.preventDefault()

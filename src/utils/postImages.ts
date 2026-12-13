@@ -14,7 +14,22 @@ export function extractPostImages(content: string, photos = ''): string[] {
       urls.push(url)
   }
 
-  for (const raw of photos.split(/[,，]/)) {
+  const normalizedPhotos = photos.trim()
+  if (normalizedPhotos.startsWith('[') && normalizedPhotos.endsWith(']')) {
+    try {
+      const parsed = JSON.parse(normalizedPhotos) as unknown
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (typeof item === 'string' && /^https?:\/\//.test(item.trim()))
+            add(item)
+        }
+      }
+    }
+    catch {
+      // 非 JSON 数组时继续按分隔符解析。
+    }
+  }
+  for (const raw of photos.split(/[,，|]/)) {
     if (/^https?:\/\//.test(raw.trim()))
       add(raw)
   }
