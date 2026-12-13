@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useExperienceStore } from '@/store/experienceStore'
 import { useFeatureFlagStore } from '@/store/featureFlagStore'
@@ -16,6 +16,13 @@ const experiences = useExperienceStore()
 const navOpen = ref(false)
 const collapsed = ref(false)
 const searchText = ref('')
+const isPC = ref(window.innerWidth > 768)
+
+function syncIsPC() {
+  isPC.value = window.innerWidth > 768
+}
+
+provide('isPC', isPC)
 
 const navItems = computed(() => {
   const items = [
@@ -74,7 +81,12 @@ function previewOld() {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', syncIsPC)
   void features.refresh()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncIsPC)
 })
 </script>
 
