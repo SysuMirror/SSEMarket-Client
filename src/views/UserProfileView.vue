@@ -12,10 +12,11 @@ import { getInfoById, normalizeAllInfo } from '@/api/info/getInfo'
 import { saveProfileBanner } from '@/api/info/updateInfo'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { showMsg } from '@/components/MessageBox'
+import NovaApplicationCard from '@/components/nova/NovaApplicationCard.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import PostList from '@/components/PostList.vue'
-import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { primeWornBadge } from '@/composables/useWornBadge'
+import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useUserStore } from '@/store/userStore'
 import { compressImageFile, isRasterImageType } from '@/utils/compressImage'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -553,6 +554,8 @@ function onAvatarError(e: Event) {
         <span>下载 App</span>
       </button>
     </div>
+
+    <NovaApplicationCard v-if="isSelf" />
 
     <!-- 信息卡片：iOS 设置式分组列表 -->
     <div class="profile-group">
