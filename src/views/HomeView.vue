@@ -9,7 +9,6 @@ import {
   onActivated,
   onBeforeUnmount,
   onMounted,
-  onUnmounted,
   reactive,
   ref,
   watch,
@@ -130,6 +129,11 @@ onActivated(async () => {
   }
 })
 
+// —— 右下角悬浮按钮：滚动回顶部 / 刷新最新内容 ——
+const showBackTop = ref(false)
+const refreshing = ref(false)
+let homeScrollEl: HTMLElement | null = null
+
 onMounted(bindHomeScroll)
 onActivated(bindHomeScroll)
 onBeforeUnmount(() => {
@@ -144,11 +148,6 @@ onBeforeRouteLeave(() => {
   cacheTotalNum.value = data.cacheTotalNum
   Object.assign(cacheCondition, data.cacheConditions)
 })
-
-// —— 右下角悬浮按钮：滚动回顶部 / 刷新最新内容 ——
-const showBackTop = ref(false)
-const refreshing = ref(false)
-let homeScrollEl: HTMLElement | null = null
 
 function onHomeScroll() {
   showBackTop.value = getWindowScrollY() > 400
@@ -366,6 +365,10 @@ watch(() => route.query.refresh, async (newRefresh) => {
 }
 
 @media screen and (max-width: 768px) {
+  .home-page {
+    padding-top: 0;
+  }
+
   .home-fabs {
     right: 14px;
     bottom: calc(var(--layout-bottom-nav-h, 52px) + 16px);
@@ -374,7 +377,7 @@ watch(() => route.query.refresh, async (newRefresh) => {
   /* 排序行降级为次级行：上方频道 tab 已是文字式主层级，这里收紧字号与
      内边距，形成「频道（文字大）→ 排序（小胶囊）→ 内容」的清晰梯度 */
   .home-page__toolbar {
-    margin-top: 2px;
+    margin-top: 0;
     padding: 0 2px 8px;
   }
 

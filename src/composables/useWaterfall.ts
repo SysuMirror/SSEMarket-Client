@@ -1,16 +1,17 @@
-import { onUnmounted, ref, watch, type Ref } from 'vue'
+import type { Ref } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 
 /**
  * 瀑布流列数：随容器实际宽度自适应（ResizeObserver 驱动）。
  * 以容器而非视口为基准：同一组件被放进窄容器（如个人主页、详情页推荐位）时列数自动收敛。
  */
 export function useWaterfallColumns(rootRef: Ref<HTMLElement | null | undefined>) {
-  const columnCount = ref(2)
+  const columnCount = ref(1)
   let observer: ResizeObserver | undefined
 
   function measure(width: number) {
-    // 断点按列宽 260~300px 的观感区间划分
-    columnCount.value = width >= 1500 ? 5 : width >= 1120 ? 4 : width >= 800 ? 3 : 2
+    // 手机单列阅读，平板两列，桌面按容器宽度增加列数。
+    columnCount.value = width >= 1500 ? 5 : width >= 1120 ? 4 : width >= 800 ? 3 : width >= 640 ? 2 : 1
   }
 
   watch(
@@ -48,7 +49,7 @@ export function distributeIntoColumns<T>(
 ): T[][] {
   const cols = Math.max(1, columnCount)
   const columns: T[][] = Array.from({ length: cols }, () => [])
-  const heights = new Array(cols).fill(0)
+  const heights = Array.from({ length: cols }, () => 0)
   for (const item of items) {
     let shortest = 0
     for (let i = 1; i < cols; i++) {

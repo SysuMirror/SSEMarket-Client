@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import type { Post } from '@/types/post'
 import type { Ref } from 'vue'
+import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
-
-import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import { pinPost, unpinPost } from '@/api/browse/getPost'
+
+import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
+import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import { showMsg } from '@/components/MessageBox'
+import { captureDetailCover, textCoverColorFor } from '@/composables/useDetailCover'
 import { applyPostMutation, usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
-import { captureDetailCover, textCoverColorFor } from '@/composables/useDetailCover'
-import { extractPostImages } from '@/utils/postImages'
-import { levelShortHandler, levelToneHandler } from '@/utils/level'
 import { debounceAsync } from '@/utils/debounced'
+import { levelShortHandler, levelToneHandler } from '@/utils/level'
+import { extractPostImages } from '@/utils/postImages'
 import { isPostOwner } from '@/utils/postOwner'
 
 import BasicInfo from '../BasicInfo.vue'
@@ -30,11 +30,17 @@ const { isDense, post, isNew, noSave = false } = defineProps<{
   noSave?: boolean
 }>()
 
+// pin/unpin 后需要刷新主页置顶列表。
+// emit 事件让父级(HomeView)调用 store.refreshPinned。
+const pinEmits = defineEmits<{ pinChange: [pinned: boolean] }>()
+
 const router = useRouter()
 
 const { updatePost } = usePostStore()
 
 const { userInfo } = useUserStore()
+
+const isSelf = computed(() => isPostOwner(post, userInfo))
 
 // 是否显示置顶按钮:仅自己的帖子可见,后端校验主页分区+权限。
 // 非主页帖点置顶会被后端拒绝,不影响系统。
@@ -127,7 +133,7 @@ function onCardClick(e: MouseEvent) {
 /** 热门评论纯文本预览:去掉 markdown 图片语法,只保留文字 */
 const hotCommentExcerpt = computed(() => {
   const raw = post.HotComment?.content || ''
-  const cleaned = raw.replace(/!\[[^\]]*?\]\([^)]*?\)/g, '').trim()
+  const cleaned = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()
   if (cleaned.length <= 50)
     return cleaned
   return `${cleaned.slice(0, 50)}…`
@@ -144,13 +150,6 @@ const postTimeText = computed(() => {
     second: '2-digit',
   })
 })
-
-/** 点击热门评论预览块跳转帖子详情 */
-function goDetail() {
-  router.push(`/postdetail/${post.PostID}`)
-}
-
-const isSelf = computed(() => isPostOwner(post, userInfo))
 
 const profileOwnerId = computed(() => {
   const p = post
@@ -254,9 +253,6 @@ async function handleUserAction(type: 'delete' | 'save' | 'privacy' | 'pin' | 'u
   }
 }
 
-// pin/unpin 后需要刷新主页置顶列表。
-// emit 事件让父级(HomeView)调用 store.refreshPinned。
-const pinEmits = defineEmits<{ pinChange: [pinned: boolean] }>()
 function usePinCustomEvent(pinned: boolean) {
   pinEmits('pinChange', pinned)
 }
@@ -670,14 +666,12 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   background: var(--text-cover-bg, var(--color-tag-bg));
 }
 
-
 .note-card__text-cover-quote {
   position: absolute;
   top: 14px;
   left: 14px;
   color: rgba(0, 0, 0, 0.22);
 }
-
 
 .note-card__text-cover-title {
   margin: 0;
@@ -707,7 +701,6 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   border-radius: 2px;
   background: rgba(0, 0, 0, 0.22);
 }
-
 
 /* 置顶帖：封面/文字卡加主色描边锚点 */
 .note-card--pinned {
@@ -800,6 +793,23 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
 /* 点亮瞬间的小弹跳：keyframes 定义在全局 common-ui.scss，与数据条/评论点赞共用同一动效 */
 .note-card__stat--liked svg {
   animation: like-pop 0.3s ease;
+}
+
+/* 手机单列：封面改为横向比例，避免文字帖 3:4 高封面造成大块留白。 */
+@media screen and (max-width: 768px) {
+  .note-card__cover,
+  .note-card__text-cover {
+    aspect-ratio: 16 / 10;
+  }
+
+  .note-card__text-cover {
+    padding: 18px 20px;
+  }
+
+  .note-card__text-cover-title {
+    font-size: 17px;
+    -webkit-line-clamp: 2;
+  }
 }
 
 /* 窄列（移动端双列）：隐藏投票入口与评论数，保留作者名与点赞数。
