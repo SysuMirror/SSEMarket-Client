@@ -16,6 +16,7 @@ import type {
   ExperienceGrantList,
   FeatureFlag,
   FeatureFlagList,
+  FrontendApplicationList,
   MutedUserList,
 } from './types'
 import { setPassword } from '@/api/LoginAndRegister/utils'
@@ -109,6 +110,19 @@ export function upsertAdminExperience(grant: Pick<ExperienceGrant, 'user_id' | '
 export function deleteAdminExperience(id: number) {
   return adminRequest<unknown>(`/auth/admin/experiences/${id}`, {
     method: 'DELETE',
+  }, { allowEmpty: true })
+}
+
+export function getAdminFrontendApplications(params: { status?: string, page?: number, size?: number } = {}) {
+  return adminRequest<FrontendApplicationList>('/auth/admin/frontend/applications', {
+    method: 'GET',
+  }, { query: params })
+}
+
+export function reviewAdminFrontendApplication(id: number, input: { status: 'approved' | 'rejected', note?: string }) {
+  return adminRequest<unknown>(`/auth/admin/frontend/applications/${id}/review`, {
+    method: 'POST',
+    body: JSON.stringify(input),
   }, { allowEmpty: true })
 }
 

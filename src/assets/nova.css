@@ -42,6 +42,8 @@
   --color-border: var(--nova-line);
   --color-primary: var(--nova-accent);
 
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   min-height: 100dvh;
   background: radial-gradient(circle at 82% -10%, rgba(26, 124, 248, 0.09), transparent 32rem), var(--nova-bg);
@@ -227,9 +229,39 @@ body.dark-mode .nova-shell {
   font-weight: 800;
 }
 
+.nova-nav__badge--count {
+  min-width: 18px;
+  padding: 1px 5px;
+  background: var(--nova-danger, #dc2846);
+  color: #fff;
+  text-align: center;
+}
+
+.nova-mobile-nav__badge {
+  position: absolute;
+  top: 4px;
+  right: calc(50% - 22px);
+  min-width: 16px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: var(--nova-danger, #dc2846);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+}
+
 .nova-sidebar__footer {
   padding: 14px;
   border-top: 1px solid var(--nova-line);
+}
+
+.nova-version-label {
+  color: var(--nova-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .nova-version-card {
@@ -467,6 +499,75 @@ body.dark-mode .nova-shell {
   max-width: 920px;
   margin-right: auto;
   margin-left: auto;
+}
+
+/* 满高页：顶栏固定，内容区拥有唯一滚动容器，子页可用 height:100% 撑满。 */
+.nova-shell--layout-fill .nova-main {
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+}
+
+.nova-shell--layout-fill .nova-topbar {
+  flex: 0 0 auto;
+}
+
+.nova-content--fill {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.nova-content--fill > * {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  flex: 1;
+  margin-right: 0;
+  margin-left: 0;
+}
+
+/* 沉浸页：页面独占视口，不再叠加全局顶栏/侧栏/底栏。 */
+.nova-shell--immersive .nova-main {
+  margin-left: 0;
+}
+
+.nova-content--immersive {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  background: var(--nova-bg);
+}
+
+.nova-content--fill .message-center {
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+/* 商城在 Nova 外壳内不再重复渲染二级侧栏/移动 tabs。 */
+.nova-shell .shop-layout__aside,
+.nova-shell .shop-layout__tabs {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .nova-content--fill .message-center {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  .nova-content--fill .message-center__panel--notice {
+    min-height: 0 !important;
+  }
 }
 
 .nova-content--embedded .msg-hub__head,
@@ -1110,7 +1211,7 @@ body.dark-mode .nova-shell {
   }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 768px) {
   .nova-sidebar {
     background: var(--nova-surface);
     box-shadow: var(--nova-shadow-lg);
@@ -1260,6 +1361,7 @@ body.dark-mode .nova-shell {
   }
 
   .nova-mobile-nav a {
+    position: relative;
     display: flex;
     min-height: 48px;
     flex-direction: column;
@@ -1803,7 +1905,7 @@ body.dark-mode .nova-shell {
   padding: 12px 6px;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 768px) {
   .nova-shell--collapsed .nova-sidebar {
     width: min(310px, 86vw);
   }
@@ -1849,7 +1951,7 @@ body.dark-mode .nova-shell {
 }
 
 /* 手机导航改成正常的侧滑抽屉：实色面板、明确关闭入口、独立滚动。 */
-@media (max-width: 980px) {
+@media (max-width: 768px) {
   .nova-sidebar,
   .nova-shell--collapsed .nova-sidebar {
     width: min(360px, 90vw);

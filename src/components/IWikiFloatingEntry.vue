@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+
 const entry = ref<HTMLElement | null>(null)
-const position = ref<{ x: number; y: number } | null>(null)
+const position = ref<{ x: number, y: number } | null>(null)
 const dragging = ref(false)
 const style = computed(() => position.value ? { left: `${position.value.x}px`, top: `${position.value.y}px`, right: 'auto', bottom: 'auto' } : {})
 const storageKey = 'iwiki-floating-position-v1'
@@ -11,22 +12,28 @@ function dismissedRecently(): boolean {
   try {
     const until = Number(localStorage.getItem(dismissedKey))
     return Number.isFinite(until) && until > Date.now()
-  } catch { return false }
+  }
+  catch { return false }
 }
 // setup 阶段就读取，避免先渲染一帧再消失的闪烁
 const hidden = ref(dismissedRecently())
 function dismiss() {
   hidden.value = true
-  try { localStorage.setItem(dismissedKey, String(Date.now() + dismissedForMs)) } catch { /* Storage may be disabled. */ }
+  try {
+    localStorage.setItem(dismissedKey, String(Date.now() + dismissedForMs))
+  }
+  catch { /* Storage may be disabled. */ }
 }
-let gesture: { id: number; x: number; y: number; left: number; top: number } | null = null
+let gesture: { id: number, x: number, y: number, left: number, top: number } | null = null
 let suppressClick = false
 let clickTimer: ReturnType<typeof setTimeout> | undefined
 function bounds() {
   const rect = entry.value!.getBoundingClientRect()
-  const nav = window.innerWidth <= 768 ? document.querySelector('.bottom-nav')?.getBoundingClientRect() : null
+  const nav = window.innerWidth <= 768
+    ? (document.querySelector('.nova-mobile-nav') ?? document.querySelector('.bottom-nav'))?.getBoundingClientRect()
+    : null
   const rootStyle = getComputedStyle(document.documentElement)
-  const bottom = window.innerWidth <= 768 ? (nav?.height || parseFloat(rootStyle.getPropertyValue('--layout-bottom-nav-h')) || 52) : (parseFloat(rootStyle.getPropertyValue('--music-bar-h')) || 0)
+  const bottom = window.innerWidth <= 768 ? (nav?.height || Number.parseFloat(rootStyle.getPropertyValue('--layout-bottom-nav-h')) || 52) : (Number.parseFloat(rootStyle.getPropertyValue('--music-bar-h')) || 0)
   return { maxX: Math.max(12, window.innerWidth - rect.width - 12), maxY: Math.max(12, window.innerHeight - bottom - rect.height - 14) }
 }
 function clamp(x: number, y: number) {
@@ -34,23 +41,35 @@ function clamp(x: number, y: number) {
   return { x: Math.max(12, Math.min(x, b.maxX)), y: Math.max(12, Math.min(y, b.maxY)) }
 }
 function save() {
-  if (!position.value) return
+  if (!position.value)
+    return
   const b = bounds()
-  try { localStorage.setItem(storageKey, JSON.stringify({ side: position.value.x < window.innerWidth / 2 ? 'left' : 'right', y: position.value.y / Math.max(1, b.maxY) })) } catch { /* Storage may be disabled. */ }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({
+      side: position.value.x < window.innerWidth / 2 ? 'left' : 'right',
+      y: position.value.y / Math.max(1, b.maxY),
+    }))
+  }
+  catch { /* Storage may be disabled. */ }
 }
 function restore() {
-  if (!entry.value) return
+  if (!entry.value)
+    return
   try {
     const raw = localStorage.getItem(storageKey)
-    if (!raw) return
+    if (!raw)
+      return
     const saved = JSON.parse(raw)
-    if (!['left', 'right'].includes(saved.side) || !Number.isFinite(saved.y)) return
+    if (!['left', 'right'].includes(saved.side) || !Number.isFinite(saved.y))
+      return
     const b = bounds()
     position.value = clamp(saved.side === 'left' ? 12 : b.maxX, saved.y * b.maxY)
-  } catch { /* Keep default position. */ }
+  }
+  catch { /* Keep default position. */ }
 }
 function start(event: PointerEvent) {
-  if (!event.isPrimary || gesture || (event.pointerType === 'mouse' && event.button !== 0)) return
+  if (!event.isPrimary || gesture || (event.pointerType === 'mouse' && event.button !== 0))
+    return
   const rect = entry.value!.getBoundingClientRect()
   suppressClick = false
   clearTimeout(clickTimer)
@@ -62,15 +81,19 @@ function start(event: PointerEvent) {
   window.addEventListener('pointercancel', finish)
 }
 function move(event: PointerEvent) {
-  if (!gesture || gesture.id !== event.pointerId) return
-  const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y
-  if (!dragging.value && Math.hypot(dx, dy) < 8) return
+  if (!gesture || gesture.id !== event.pointerId)
+    return
+  const dx = event.clientX - gesture.x
+  const dy = event.clientY - gesture.y
+  if (!dragging.value && Math.hypot(dx, dy) < 8)
+    return
   dragging.value = true
   suppressClick = true
   position.value = clamp(gesture.left + dx, gesture.top + dy)
 }
 function finish(event: PointerEvent) {
-  if (!gesture || gesture.id !== event.pointerId) return
+  if (!gesture || gesture.id !== event.pointerId)
+    return
   const moved = dragging.value
   gesture = null
   dragging.value = false
@@ -81,16 +104,25 @@ function finish(event: PointerEvent) {
     const b = bounds()
     position.value = clamp(position.value.x < (b.maxX + 12) / 2 ? 12 : b.maxX, position.value.y)
     save()
-    clickTimer = setTimeout(() => { suppressClick = false }, 500)
+    clickTimer = setTimeout(() => {
+      suppressClick = false
+    }, 500)
   }
 }
 function click(event: MouseEvent) {
-  if (suppressClick && event.detail !== 0) { event.preventDefault(); event.stopPropagation() }
+  if (suppressClick && event.detail !== 0) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
 }
 function resized() {
-  if (position.value) restore()
+  if (position.value)
+    restore()
 }
-onMounted(() => { restore(); window.addEventListener('resize', resized) })
+onMounted(() => {
+  restore()
+  window.addEventListener('resize', resized)
+})
 onBeforeUnmount(() => {
   clearTimeout(clickTimer)
   window.removeEventListener('resize', resized)
@@ -120,7 +152,7 @@ onBeforeUnmount(() => {
       @dragstart.prevent
     >
       <span class="iwiki-floating-entry__logo" aria-hidden="true">
-        <img :src="'/iwiki/iwiki-logo.png'" alt="" width="28" height="28">
+        <img src="/iwiki/iwiki-logo.png" alt="" width="28" height="28">
       </span>
       <span class="iwiki-floating-entry__copy">
         <strong>iWiki</strong>
@@ -167,7 +199,9 @@ onBeforeUnmount(() => {
   box-shadow: 0 4px 18px rgba(44, 61, 86, 0.14);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .iwiki-floating-entry:hover {

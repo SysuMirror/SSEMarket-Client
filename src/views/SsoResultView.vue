@@ -2,6 +2,7 @@
 import { Icon } from '@iconify/vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { reportDailyVisit } from '@/api/coin/coin'
 import { getInfo } from '@/api/info/getInfo'
 import { ssoExchange } from '@/api/sso/sso'
 import { showMsg } from '@/components/MessageBox'
@@ -19,15 +20,33 @@ const errorTexts: Record<string, string> = {
   internal: '该账号没有软件工程学院内部权限，无法登录集市',
 }
 
+function redirectTarget(): string {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  if (!(redirect.startsWith('/') && !redirect.startsWith('//')))
+    return '/'
+  const otherParams = new URLSearchParams()
+  for (const key in route.query) {
+    if (key === 'redirect' || key === 'error')
+      continue
+    const value = route.query[key]
+    if (typeof value === 'string' && value)
+      otherParams.append(key, value)
+  }
+  if (!otherParams.toString())
+    return redirect
+  return `${redirect}${redirect.includes('?') ? '&' : '?'}${otherParams.toString()}`
+}
+
 async function enterMarket(token: string, refreshToken: string, bound: boolean) {
   localStorage.setItem('rememberMe', 'true')
   setToken(token)
   setRefreshToken(refreshToken)
   const info = await getInfo()
   setUserInfo(info)
+  void reportDailyVisit()
   if (bound)
     showMsg('SSO 绑定成功')
-  router.replace('/')
+  router.replace(redirectTarget())
 }
 
 onMounted(async () => {

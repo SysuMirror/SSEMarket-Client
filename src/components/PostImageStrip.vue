@@ -1,67 +1,34 @@
 <script setup lang="ts">
 import type { Post } from '@/types/post'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { showImg } from '@/components/ImageShower'
 import { extractPostImages } from '@/utils/postImages'
 
 const props = defineProps<{ post: Post }>()
-const images = ref<string[]>([])
-const checking = ref(false)
-let disposed = false
 
-function preload(url: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const img = new Image()
-    let settled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const finish = (ok: boolean) => {
-      if (settled)
-        return
-      settled = true
-      if (timer)
-        clearTimeout(timer)
-      img.onload = null
-      img.onerror = null
-      resolve(ok ? url : null)
-    }
-    timer = setTimeout(() => finish(false), 8000)
-    img.onload = () => finish(true)
-    img.onerror = () => finish(false)
-    img.src = url
-  })
+/** 直接渲染，不再等待全部图片预加载完成；加载失败的单图由浏览器占位，不阻塞整条信息流。 */
+const images = computed(() => extractPostImages(props.post.Content || '', props.post.Photos))
+
+function onImageError(event: Event) {
+  const image = event.target as HTMLImageElement
+  image.style.visibility = 'hidden'
 }
-
-onMounted(async () => {
-  const urls = extractPostImages(props.post.Content || '', props.post.Photos)
-  if (!urls.length)
-    return
-  checking.value = true
-  const loaded = await Promise.all(urls.map(preload))
-  if (!disposed)
-    images.value = loaded.filter((url): url is string => Boolean(url))
-  checking.value = false
-})
-
-onBeforeUnmount(() => {
-  disposed = true
-})
 </script>
 
 <template>
-  <div v-if="checking" class="post-image-strip post-image-strip--loading" aria-busy="true">
-    <span /><span /><span />
-  </div>
-  <div v-else-if="images.length" class="post-image-strip">
+  <div v-if="images.length" class="post-image-strip">
     <img
-      v-for="url in images"
+      v-for="(url, index) in images"
       :key="url"
       :src="url"
       :alt="post.Title"
       loading="lazy"
+      decoding="async"
       role="button"
       tabindex="0"
-      @click.stop="showImg(url)"
-      @keydown.enter.stop="showImg(url)"
+      @error="onImageError"
+      @click.stop="showImg(images, index)"
+      @keydown.enter.stop="showImg(images, index)"
     >
   </div>
 </template>

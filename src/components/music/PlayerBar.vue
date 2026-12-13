@@ -417,6 +417,11 @@ onMounted(() => {
 body.site-sidebar-open .player-bar {
   left: 200px;
 }
+
+body.nova-sidebar-open .player-bar {
+  left: var(--nova-sidebar-width, 248px);
+  transition: left 180ms ease;
+}
 </style>
 
 <style lang="scss" scoped>

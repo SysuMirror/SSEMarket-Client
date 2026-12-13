@@ -2,17 +2,33 @@
 import type { CustomFormData } from '@/composables/FormExam'
 
 import { Icon } from '@iconify/vue'
-import { ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
+import { reportDailyVisit } from '@/api/coin/coin'
 import { getInfo } from '@/api/info/getInfo'
 import { userLogin } from '@/api/LoginAndRegister/login'
-import { ssoLoginURL } from '@/api/sso/sso'
+import { onSsoProbeSettled, ssoLoginURL, ssoMode, ssoTry } from '@/api/sso/sso'
 import FormContainer from '@/components/FormContainer.vue'
 import { showMsg } from '@/components/MessageBox'
 
 import { useUserStore } from '@/store/userStore'
 
-const { setToken, setRefreshToken, setUserInfo } = useUserStore()
+const route = useRoute()
+const router = useRouter()
+const { token, refreshToken, setToken, setRefreshToken, setUserInfo } = useUserStore()
+
+const fallbackNotice = ref(false)
+const ssoManaged = ref(false)
+const modeError = ref('')
+const userTyped = ref(false)
+
+const ssoErrorTexts: Record<string, string> = {
+  state: '登录状态已过期或已使用，请重新发起统一登录',
+  exchange: '统一登录服务暂时不可用，请稍后重试',
+  conflict: '该统一身份已绑定其他集市账号',
+  internal: '该账号没有软件工程学院内部权限，无法登录集市',
+}
 
 const form = ref<CustomFormData[]>([
   {
@@ -41,58 +57,157 @@ async function loginHandler() {
     return
   }
   try {
-    if (email && password) {
-      const result = await userLogin(email, password)
-      if (!result) {
-        showMsg('登录失败', 'error')
-        return
-      }
-      if (rememberMe.value) {
-        localStorage.setItem('rememberMe', 'true')
-      }
-      else {
-        localStorage.removeItem('rememberMe')
-      }
-      setToken(result.token)
-      setRefreshToken(result.refresh_token)
-      const info = await getInfo()
-      setUserInfo(info)
+    const result = await userLogin(email, password)
+    if (!result) {
+      showMsg('登录失败', 'error')
+      return
     }
+    if (rememberMe.value)
+      localStorage.setItem('rememberMe', 'true')
+    else
+      localStorage.removeItem('rememberMe')
+    setToken(result.token)
+    setRefreshToken(result.refresh_token)
+    const info = await getInfo()
+    setUserInfo(info)
+    void reportDailyVisit()
+    router.replace(redirectTarget())
   }
   catch (error) {
     console.error('登录失败', error)
-    showMsg('登录失败', 'error')
+    showMsg(error instanceof Error && error.message ? error.message : '登录失败', 'error')
   }
+}
+
+function redirectTarget(): string {
+  const query = route.query
+  const redirect = typeof query.redirect === 'string' ? query.redirect : ''
+  if (!(redirect.startsWith('/') && !redirect.startsWith('//')))
+    return '/'
+  const otherParams = new URLSearchParams()
+  for (const key in query) {
+    if (key === 'redirect' || key === 'error')
+      continue
+    const value = query[key]
+    if (typeof value === 'string' && value)
+      otherParams.append(key, value)
+  }
+  if (!otherParams.toString())
+    return redirect
+  return `${redirect}${redirect.includes('?') ? '&' : '?'}${otherParams.toString()}`
+}
+
+const ssoRegisterUrl = computed(() => {
+  const target = new URL(router.resolve(redirectTarget()).href, window.location.origin).href
+  return `https://sso.ssemarket.cn/register?redirect_uri=${encodeURIComponent(target)}`
+})
+
+async function tryAutoLogin(): Promise<boolean> {
+  if (token.value || refreshToken.value) {
+    const info = await getInfo()
+    if (info && info.userID && info.userID !== 0) {
+      setUserInfo(info)
+      void reportDailyVisit()
+      return true
+    }
+  }
+  const silent = await ssoTry()
+  if (silent.state !== 'ok')
+    return false
+  setToken(silent.token)
+  setRefreshToken(silent.refresh_token)
+  const info = await getInfo()
+  setUserInfo(info)
+  void reportDailyVisit()
+  return true
 }
 
 function gotoSSOLogin() {
   window.location.href = ssoLoginURL()
 }
+
+watch(
+  () => [form.value[0].value, form.value[1].value],
+  () => {
+    userTyped.value = true
+  },
+)
+
+onMounted(async () => {
+  const error = typeof route.query.error === 'string' ? route.query.error : ''
+  if (error)
+    modeError.value = ssoErrorTexts[error] ?? '统一登录失败，请重试'
+
+  const stopSsoLate = onSsoProbeSettled(async (result) => {
+    if (result.state !== 'ok' || userTyped.value || token.value || refreshToken.value)
+      return
+    if (!route.path.startsWith('/auth'))
+      return
+    try {
+      setToken(result.token)
+      setRefreshToken(result.refresh_token)
+      const info = await getInfo()
+      if (info && info.userID && info.userID !== 0) {
+        setUserInfo(info)
+        void reportDailyVisit()
+        router.replace(redirectTarget())
+      }
+    }
+    catch {
+      // 留在表单，交给密码登录
+    }
+  })
+  onUnmounted(() => stopSsoLate())
+
+  if (await tryAutoLogin()) {
+    router.replace(redirectTarget())
+    return
+  }
+  const info = await ssoMode()
+  if (info) {
+    ssoManaged.value = info.mode !== 'disabled'
+    if (info.mode === 'fallback')
+      fallbackNotice.value = true
+  }
+})
 </script>
 
 <template>
   <FormContainer
     title="欢迎回来"
-    subtitle="使用邮箱登录你的账号"
+    :subtitle="fallbackNotice ? '统一身份服务暂不可用，已启用本地登录兜底' : '使用邮箱登录你的账号'"
     form-name="登录"
     :form-data="form"
     @submit-form="loginHandler"
   >
+    <p v-if="modeError" class="auth-sso__error">
+      {{ modeError }}
+    </p>
     <label class="auth-row auth-check">
-      <!-- 原生 input 仍承载 v-model，仅视觉隐藏；勾选框为纯展示的自定义样式 -->
       <input v-model="rememberMe" type="checkbox" class="auth-check__input">
       <span class="auth-check__box" aria-hidden="true">
         <Icon class="auth-check__icon" icon="tabler:check" width="14" height="14" />
       </span>
       <span class="auth-check__text">记住我</span>
     </label>
+    <p v-if="fallbackNotice" class="auth-sso__hint">
+      统一身份服务暂时不可用，本次登录使用本地密码校验。恢复后将自动切回统一校验。
+    </p>
     <div class="auth-links">
-      <router-link class="auth-link" to="/auth/register">
-        注册账号
-      </router-link>
-      <router-link class="auth-link" to="/auth/reset">
-        忘记密码
-      </router-link>
+      <template v-if="ssoManaged">
+        <a class="auth-link" :href="ssoRegisterUrl">注册账号</a>
+        <span class="auth-links__sep" aria-hidden="true">·</span>
+        <a class="auth-link" href="https://sso.ssemarket.cn/reset-password">忘记密码</a>
+      </template>
+      <template v-else>
+        <router-link class="auth-link" to="/auth/register">
+          注册账号
+        </router-link>
+        <span class="auth-links__sep" aria-hidden="true">·</span>
+        <router-link class="auth-link" to="/auth/reset">
+          忘记密码
+        </router-link>
+      </template>
     </div>
     <div class="auth-sso">
       <div class="auth-sso__divider">
@@ -107,11 +222,24 @@ function gotoSSOLogin() {
 </template>
 
 <style scoped lang="scss">
+.auth-sso__hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--chat-text-secondary);
+}
+
+.auth-sso__error {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #d9534f;
+}
+
 .auth-row {
   margin-top: 0.25rem;
 }
 
-/* 记住我：自定义勾选框（原生 input 视觉隐藏但保留可聚焦与 v-model 语义） */
 .auth-check {
   position: relative;
   display: flex;
@@ -150,7 +278,6 @@ function gotoSSOLogin() {
     border-color 0.15s ease;
 }
 
-/* 勾选图标默认隐藏，选中后显现 */
 .auth-check__box :deep(svg) {
   opacity: 0;
   transition: opacity 0.15s ease;
@@ -165,7 +292,6 @@ function gotoSSOLogin() {
   opacity: 1;
 }
 
-/* 键盘聚焦时给出可见焦点环 */
 .auth-check__input:focus-visible + .auth-check__box {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -175,7 +301,6 @@ function gotoSSOLogin() {
   line-height: 1.4;
 }
 
-/* 注册 / 找回密码链接 */
 .auth-links {
   display: flex;
   align-items: center;
@@ -184,6 +309,10 @@ function gotoSSOLogin() {
   gap: 0.35rem 1rem;
   margin-top: 0.875rem;
   font-size: 14px;
+}
+
+.auth-links__sep {
+  color: var(--color-text-muted);
 }
 
 .auth-link {
@@ -199,7 +328,6 @@ function gotoSSOLogin() {
   text-underline-offset: 0.2em;
 }
 
-/* SSO 分隔线 + 描边按钮（与主登录钮形成主次层级，hover 泛主色） */
 .auth-sso {
   margin-top: 0.25rem;
   display: flex;
@@ -215,31 +343,35 @@ function gotoSSOLogin() {
   margin-top: 1.125rem;
   color: var(--color-text-muted);
   font-size: 12px;
+}
 
-  &::before,
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--color-hr);
-  }
+.auth-sso__divider::before,
+.auth-sso__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-hr);
 }
 
 .auth-sso__btn {
   width: 100%;
   height: 42px;
-  margin-top: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
+  margin-top: 0.75rem;
   border: 1px solid var(--color-border-strong);
-  background: transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-card);
   color: var(--color-text);
-  font-size: 14px;
+  font: inherit;
   font-weight: 500;
+  cursor: pointer;
+}
 
-  &:hover:not(:disabled) {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
+.auth-sso__btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 </style>

@@ -1,30 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import NovaLayout from '@/layouts/NovaLayout.vue'
-import { useNovaAccess } from '@/utils/novaAccess'
-
-const { allowed, experiences, features } = useNovaAccess()
-const brandLogoUrl = `${import.meta.env.BASE_URL}android-chrome-512x512.png`
-const settled = ref(false)
-
-const novaAllowed = computed(() => allowed.value && !experiences.forceOld.value)
-
-onMounted(async () => {
-  await Promise.race([
-    Promise.all([features.refresh(), experiences.refresh()]),
-    new Promise(resolve => setTimeout(resolve, 2500)),
-  ])
-  settled.value = true
-})
 </script>
 
 <template>
-  <div v-if="!settled" class="experience-loading">
-    <img class="experience-loading__orb" :src="brandLogoUrl" alt="软工集市">
-    <p>正在准备你的集市体验…</p>
-  </div>
-  <component :is="novaAllowed ? NovaLayout : DefaultLayout" v-else />
+  <NovaLayout />
 </template>
 
 <style scoped>

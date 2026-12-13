@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import type { AllInfo } from '@/api/info/getInfo'
+import type { RecommendationMode, RecommendationSettings } from '@/api/recommendation'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSelfAllInfo, isEmailNotificationBlocked, normalizeAllInfo } from '@/api/info/getInfo'
-import { updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
+import { setCustomTitle, updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
 import { changeEmail } from '@/api/LoginAndRegister/changeEmail'
 import { updatePassword } from '@/api/LoginAndRegister/forgetPwd'
 import { sendCode } from '@/api/LoginAndRegister/utils'
+import { getRecommendationSettings, setRecommendationMode } from '@/api/recommendation'
 import { ssoBindStart, ssoLogout, ssoStatus, ssoUnbind } from '@/api/sso/sso'
 import ApiTokenPanel from '@/components/ApiTokenPanel.vue'
 import { confirmDialog } from '@/components/ConfirmDialog'
 import { showMsg } from '@/components/MessageBox'
-import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsToggle } from '@/components/settings'
+import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsRow, SettingsToggle } from '@/components/settings'
 import FrontendStylePicker from '@/components/settings/FrontendStylePicker.vue'
+import SkinSettings from '@/components/skin/SkinSettings.vue'
+import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
+import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 
 const router = useRouter()
+const { setRecommendationModeEnabled } = useNewPostsStore()
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
 
 const allInfo = ref<AllInfo>({
@@ -41,6 +47,95 @@ const settingsAvatarSrc = ref(defaultAvatar)
 const isPushDisabled = ref(false)
 const hidePostsSyncing = ref(false)
 const loggingOut = ref(false)
+
+// 推荐流设置
+const recSettings = ref<RecommendationSettings | null>(null)
+const recSaving = ref(false)
+const recHint = computed(() => {
+  const s = recSettings.value
+  if (!s)
+    return '正在读取推荐设置…'
+  if (!s.available)
+    return '兴趣画像还在构建中，暂时按时间排序；构建完成后自动生效。'
+  if (s.effective === 'recommend')
+    return '当前：为你推荐（按浏览、点赞、评论等兴趣排序，优先展示没看过的帖子）。'
+  if (s.mode === 'off')
+    return '当前：按时间排序（你已关闭个性化推荐）。'
+  if (s.mode === 'auto' && s.grayMatched)
+    return '当前：按时间排序（已在灰度范围内，但尚未开启）。'
+  return '当前：按时间排序（默认）。开启后按你的兴趣推荐。'
+})
+
+async function loadRecommendationSettings() {
+  recSettings.value = await getRecommendationSettings()
+  if (recSettings.value)
+    setRecommendationModeEnabled(recSettings.value.effective === 'recommend' || recSettings.value.mode === 'on')
+}
+
+async function chooseRecMode(mode: RecommendationMode) {
+  if (recSaving.value || recSettings.value?.mode === mode)
+    return
+  recSaving.value = true
+  try {
+    const next = await setRecommendationMode(mode)
+    if (next) {
+      recSettings.value = next
+      setRecommendationModeEnabled(next.effective === 'recommend' || next.mode === 'on')
+    }
+    else {
+      showMsg('保存推荐设置失败')
+    }
+  }
+  finally {
+    recSaving.value = false
+  }
+}
+
+const titleOpen = ref(false)
+const titleDraft = ref('')
+const canCustomizeTitle = computed(() => (allInfo.value?.score ?? 0) >= 5000)
+
+function onTitleOpenChange(open: boolean) {
+  if (open)
+    titleDraft.value = allInfo.value?.customTitle ?? ''
+}
+
+async function saveTitle() {
+  if (!allInfo.value)
+    return
+  const title = titleDraft.value.trim()
+  if (!title || [...title].length > 12) {
+    showMsg('称号需为 1~12 个字符')
+    return
+  }
+  const res = await setCustomTitle(title)
+  if (res?.code === 200) {
+    allInfo.value.customTitle = title
+    titleOpen.value = false
+    showMsg('称号已更新')
+  }
+  else {
+    showMsg(res?.msg || '保存失败')
+  }
+}
+
+function openMyBadges() {
+  if (allInfo.value.userID > 0)
+    void router.push({ name: 'UserProfile', params: { id: String(allInfo.value.userID) } })
+}
+
+function handleDownloadApp() {
+  const target = resolveAppDownload()
+  if (!target.supported) {
+    showMsg(`暂未提供 ${target.label} 版 App，请继续使用网页版`, 'warning')
+    return
+  }
+  if (!target.url) {
+    showMsg('App 正在开发中，敬请期待')
+    return
+  }
+  triggerAppDownload(target.url)
+}
 
 // 各 expander 独立 open 状态(可同时展开,不强制手风琴)
 const userNameOpen = ref(false)
@@ -445,6 +540,7 @@ async function confirmUnbindSso() {
 onMounted(() => {
   void reloadSettingsFromServer()
   void loadSsoStatus()
+  void loadRecommendationSettings()
 })
 </script>
 
@@ -466,11 +562,46 @@ onMounted(() => {
       @edit-profile="onEditProfile"
     />
 
+    <SettingsGroup title="下载 App">
+      <SettingsRow
+        label="软工集市 App 预览版"
+        hint="Android / Windows / Linux，自动匹配当前设备"
+        clickable
+        @click="handleDownloadApp"
+      />
+    </SettingsGroup>
+
+    <SettingsGroup title="我的勋章">
+      <SettingsRow
+        label="勋章墙"
+        hint="查看已获得的勋章，选择对外挂载的 1 枚与主页展示范围"
+        clickable
+        @click="openMyBadges"
+      />
+    </SettingsGroup>
+
     <FrontendStylePicker />
 
     <!-- 分组 1: 账号资料 -->
     <SettingsGroup title="账号资料">
       <div ref="accountGroup" class="options-anchor" />
+      <SettingsExpander
+        v-if="canCustomizeTitle"
+        v-model:open="titleOpen"
+        label="称号"
+        :value="allInfo.customTitle"
+        @update:open="onTitleOpenChange"
+      >
+        <SettingsInput
+          v-model="titleDraft"
+          label="称号"
+          placeholder="1~12 个字符"
+          autocomplete="off"
+        />
+        <button type="button" class="options-form-btn options-form-btn--primary" @click="saveTitle">
+          保存
+        </button>
+      </SettingsExpander>
       <SettingsExpander
         v-model:open="userNameOpen"
         label="用户名"
@@ -612,6 +743,10 @@ onMounted(() => {
       </SettingsExpander>
     </SettingsGroup>
 
+    <SettingsGroup title="外观">
+      <SkinSettings />
+    </SettingsGroup>
+
     <!-- 分组 4: 通用 -->
     <SettingsGroup title="通用">
       <SettingsToggle
@@ -620,6 +755,46 @@ onMounted(() => {
         hint="开启后将不再接收系统邮件"
         @update:model-value="togglePush"
       />
+    </SettingsGroup>
+
+    <SettingsGroup title="推荐流">
+      <div class="options-rec">
+        <p class="options-hint">
+          {{ recHint }}
+        </p>
+        <div class="options-rec__modes" role="group" aria-label="推荐模式">
+          <button
+            type="button"
+            class="options-rec__mode"
+            :class="{ 'options-rec__mode--active': recSettings?.mode === 'auto' }"
+            :aria-pressed="recSettings?.mode === 'auto'"
+            :disabled="recSaving"
+            @click="chooseRecMode('auto')"
+          >
+            默认
+          </button>
+          <button
+            type="button"
+            class="options-rec__mode"
+            :class="{ 'options-rec__mode--active': recSettings?.mode === 'on' }"
+            :aria-pressed="recSettings?.mode === 'on'"
+            :disabled="recSaving"
+            @click="chooseRecMode('on')"
+          >
+            为你推荐
+          </button>
+          <button
+            type="button"
+            class="options-rec__mode"
+            :class="{ 'options-rec__mode--active': recSettings?.mode === 'off' }"
+            :aria-pressed="recSettings?.mode === 'off'"
+            :disabled="recSaving"
+            @click="chooseRecMode('off')"
+          >
+            按时间
+          </button>
+        </div>
+      </div>
     </SettingsGroup>
 
     <!-- 分组 5: 开发者(默认折叠) -->
@@ -739,6 +914,30 @@ onMounted(() => {
     cursor: wait;
     opacity: 0.6;
   }
+}
+
+.options-rec__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.options-rec__mode {
+  padding: 7px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.options-rec__mode--active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .options-hint {

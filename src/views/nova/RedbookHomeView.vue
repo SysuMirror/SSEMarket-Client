@@ -5,7 +5,12 @@ import { Icon } from '@iconify/vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
+import { showImg } from '@/components/ImageShower'
+import PostActionMenu from '@/components/nova/PostActionMenu.vue'
+import PostCoinButton from '@/components/nova/PostCoinButton.vue'
+import PostLikeButton from '@/components/nova/PostLikeButton.vue'
 import PostAudioButton from '@/components/PostAudioButton.vue'
+import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { extractPostImages, stripPostImageMarkup } from '@/utils/postImages'
@@ -15,6 +20,7 @@ type FeedTab = 'latest' | 'hot' | 'featured'
 
 const router = useRouter()
 const { userInfo } = useUserStore()
+const { setRecommendationFeedActive } = useNewPostsStore()
 const isPC = inject<Ref<boolean>>('isPC', ref(false))
 const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
@@ -26,6 +32,8 @@ const loaded = ref(false)
 const hasMore = ref(false)
 const error = ref('')
 const loadMoreError = ref('')
+const feedMode = ref<'time' | 'recommend'>('time')
+let requestSeq = 0
 const gridEl = ref<HTMLElement | null>(null)
 const loadMoreEl = ref<HTMLElement | null>(null)
 const failedCovers = ref<Set<number>>(new Set())
@@ -34,14 +42,15 @@ let loadMoreObserver: IntersectionObserver | null = null
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const tabs: { key: FeedTab, label: string }[] = [
-  { key: 'latest', label: '推荐' },
+  { key: 'latest', label: '最新' },
   { key: 'hot', label: '热门' },
   { key: 'featured', label: '精华' },
 ]
 
 async function loadFeed(reset = true) {
-  if (loading.value)
+  if (!reset && loading.value)
     return
+  const seq = ++requestSeq
   loading.value = true
   error.value = ''
   loadMoreError.value = ''
@@ -57,6 +66,9 @@ async function loadFeed(reset = true) {
       tag: '',
       orderBy: activeTab.value === 'hot' ? 'like_desc' : 'time_desc',
     })
+    if (seq !== requestSeq)
+      return
+    feedMode.value = result.feedMode === 'recommend' ? 'recommend' : 'time'
     if (reset) {
       pinned.value = activeTab.value === 'featured' ? [] : result.pinned
       posts.value = result.posts
@@ -70,6 +82,8 @@ async function loadFeed(reset = true) {
     loaded.value = true
   }
   catch (cause) {
+    if (seq !== requestSeq)
+      return
     console.error('[redbook] load feed failed', cause)
     if (reset)
       error.value = '内容加载失败，请稍后重试。'
@@ -77,7 +91,8 @@ async function loadFeed(reset = true) {
       loadMoreError.value = '加载失败，点击重试'
   }
   finally {
-    loading.value = false
+    if (seq === requestSeq)
+      loading.value = false
   }
 }
 
@@ -102,7 +117,13 @@ function coverOf(post: Post) {
 }
 
 function avatarFor(post: Post) {
+  if (post.IsAnonymous)
+    return defaultAvatarFor(0)
   return post.UserAvatar || defaultAvatarFor(post.UserID || 0)
+}
+
+function authorFor(post: Post) {
+  return post.IsAnonymous ? '匿名同学' : post.UserName
 }
 
 function coverText(post: Post) {
@@ -154,6 +175,24 @@ function openPost(post: Post) {
   router.push(`/postdetail/${post.PostID}`)
 }
 
+function openCover(post: Post) {
+  const images = imagesOf(post)
+  if (images.length)
+    showImg(images, 0)
+  else
+    openPost(post)
+}
+
+function onDeleted(post: Post) {
+  posts.value = posts.value.filter(item => item.PostID !== post.PostID)
+  pinned.value = pinned.value.filter(item => item.PostID !== post.PostID)
+  offset.value = Math.max(0, offset.value - 1)
+}
+
+function onPinChange() {
+  void loadFeed(true)
+}
+
 function setupReveal() {
   if (!gridEl.value)
     return
@@ -196,6 +235,8 @@ watch(isPC, (pc) => {
   }
 })
 
+watch(feedMode, mode => setRecommendationFeedActive(mode === 'recommend'), { immediate: true })
+
 onMounted(async () => {
   if (!isPC.value)
     return
@@ -216,7 +257,13 @@ onBeforeUnmount(() => {
     <header class="redbook-header">
       <div>
         <span class="redbook-header__eyebrow">发现集市</span>
-        <h1>今天看点有意思的</h1>
+        <h1>
+          今天看点有意思的
+          <span v-if="feedMode === 'recommend' && activeTab === 'latest'" class="redbook-recommend-badge">
+            <Icon icon="tabler:sparkles" width="12" height="12" />
+            为你推荐
+          </span>
+        </h1>
       </div>
       <div class="redbook-tabs" role="tablist" aria-label="内容排序">
         <button
@@ -255,10 +302,15 @@ onBeforeUnmount(() => {
       >
         <div
           class="redbook-card__cover"
+          role="button"
+          tabindex="0"
+          :aria-label="imagesOf(post).length ? '预览图片' : '打开帖子'"
           :style="{
             '--cover-aspect': coverAspect(post),
             'background': coverOf(post) && !failedCovers.has(post.PostID) ? undefined : coverColor(post),
           }"
+          @click.stop="openCover(post)"
+          @keydown.enter.stop="openCover(post)"
         >
           <img v-if="coverOf(post) && !failedCovers.has(post.PostID)" :src="coverOf(post)" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
           <span v-else class="redbook-card__cover-text">
@@ -276,15 +328,29 @@ onBeforeUnmount(() => {
           <div class="redbook-card__meta">
             <span class="redbook-card__author">
               <span class="redbook-card__avatar">
-                <img :src="avatarFor(post)" :alt="post.UserName" loading="lazy">
+                <img :src="avatarFor(post)" :alt="authorFor(post)" loading="lazy">
               </span>
-              <span class="redbook-card__author-name">{{ post.UserName }}</span>
+              <span class="redbook-card__author-name">{{ authorFor(post) }}</span>
             </span>
-            <span class="redbook-card__like"><Icon icon="tabler:heart" width="13" height="13" />{{ compact(post.Like) }}</span>
+            <span class="redbook-card__like">
+              <Icon icon="tabler:message-circle" width="13" height="13" />{{ compact(post.Comment) }}
+            </span>
+            <span class="redbook-card__like">
+              <Icon icon="tabler:eye" width="13" height="13" />{{ compact(post.Browse) }}
+            </span>
+            <PostLikeButton :post="post" class="redbook-card__like" />
+            <PostCoinButton :post="post" />
             <span class="redbook-card__audio" @click.stop>
               <PostAudioButton :post-id="post.PostID" compact />
             </span>
           </div>
+        </div>
+        <div class="redbook-card__actions">
+          <PostActionMenu
+            :post="post"
+            @pin-change="onPinChange"
+            @deleted="onDeleted"
+          />
         </div>
       </article>
     </div>
@@ -333,6 +399,24 @@ onBeforeUnmount(() => {
   letter-spacing: -0.03em;
   transform: skewX(-4deg);
   transform-origin: left center;
+}
+
+.redbook-recommend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-family: Inter, 'PingFang SC', sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: middle;
+  transform: skewX(4deg);
 }
 
 .redbook-tabs {
@@ -538,6 +622,28 @@ onBeforeUnmount(() => {
   font-size: 10px;
 }
 
+.redbook-card__actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-card) 90%, transparent);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.redbook-card:hover .redbook-card__actions,
+.redbook-card:focus-within .redbook-card__actions {
+  opacity: 1;
+}
+
+.redbook-card__actions :deep(.user-buttons__label) {
+  display: none;
+}
+
 .redbook-card__audio {
   display: inline-flex;
   flex: 0 0 auto;
@@ -677,6 +783,10 @@ onBeforeUnmount(() => {
   .redbook-card__audio {
     position: static;
     margin-top: 6px;
+  }
+
+  .redbook-card__actions {
+    opacity: 1;
   }
 }
 

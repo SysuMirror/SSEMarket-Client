@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { ExperienceGrant } from '@/api/admin'
+import type { ExperienceGrant, FrontendApplication } from '@/api/admin'
 import { onMounted, reactive, ref } from 'vue'
 import {
   deleteAdminExperience,
   getAdminExperienceGrants,
   getAdminFeatures,
+  getAdminFrontendApplications,
+  reviewAdminFrontendApplication,
   updateAdminFeature,
   upsertAdminExperience,
 } from '@/api/admin'
@@ -22,6 +24,46 @@ const error = ref('')
 const fullRollout = ref(false)
 const rolloutSaving = ref(false)
 const form = reactive({ userId: '', experience: 'nova', enabled: true, note: '' })
+const applications = ref<FrontendApplication[]>([])
+const applicationsLoading = ref(false)
+const applicationsError = ref('')
+const reviewBusyId = ref<number | null>(null)
+const reviewNote = reactive<Record<number, string>>({})
+
+async function loadApplications() {
+  applicationsLoading.value = true
+  applicationsError.value = ''
+  try {
+    const result = await getAdminFrontendApplications({ size: 100 })
+    applications.value = result.applications || []
+  }
+  catch (err) {
+    applicationsError.value = err instanceof Error ? err.message : '灰度申请加载失败'
+  }
+  finally {
+    applicationsLoading.value = false
+  }
+}
+
+async function review(application: FrontendApplication, status: 'approved' | 'rejected') {
+  if (reviewBusyId.value)
+    return
+  reviewBusyId.value = application.id
+  try {
+    await reviewAdminFrontendApplication(application.id, {
+      status,
+      note: (reviewNote[application.id] || '').trim(),
+    })
+    showMsg(status === 'approved' ? '已通过并授予 Nova 权限' : '已驳回申请', 'success')
+    await Promise.all([loadApplications(), load()])
+  }
+  catch (err) {
+    showMsg(err instanceof Error ? err.message : '审核失败', 'error')
+  }
+  finally {
+    reviewBusyId.value = null
+  }
+}
 
 async function load() {
   loading.value = true
@@ -121,7 +163,10 @@ async function revoke(grant: ExperienceGrant) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadApplications()
+})
 </script>
 
 <template>
@@ -130,6 +175,92 @@ onMounted(load)
       title="新前端体验"
       description="Nova 新版与新版小秋一起灰度；可逐用户授权，也可一键全量发布。"
     />
+
+    <section class="admin-card">
+      <header class="admin-card__header">
+        <div>
+          <h2>灰度资格申请</h2>
+          <p>用户从个人主页提交的 Nova 新前端申请；通过后自动授予 nova 权限。</p>
+        </div>
+        <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" :disabled="applicationsLoading" @click="loadApplications">
+          刷新
+        </button>
+      </header>
+      <div v-if="applicationsLoading" class="admin-loading">
+        <LoadingSpinner :size="20" />
+        正在加载申请…
+      </div>
+      <div v-else-if="applicationsError" class="admin-error" role="alert">
+        {{ applicationsError }}
+      </div>
+      <AdminEmptyState v-else-if="!applications.length" title="暂无灰度申请" description="用户提交申请后会显示在这里。" />
+      <div v-else class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>申请人</th>
+              <th>理由</th>
+              <th>状态</th>
+              <th>审核备注</th>
+              <th class="admin-table__actions">
+                操作
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="application in applications" :key="application.id">
+              <td>
+                <div class="admin-table__primary">
+                  {{ application.user_name || `用户 #${application.user_id}` }}
+                </div>
+                <div class="admin-table__muted">
+                  ID {{ application.user_id }}{{ application.user_email ? ` · ${application.user_email}` : '' }}
+                </div>
+              </td>
+              <td>{{ application.reason || '—' }}</td>
+              <td>
+                <span
+                  class="admin-badge"
+                  :class="application.status === 'approved' ? 'admin-badge--success' : application.status === 'rejected' ? 'admin-badge--neutral' : 'admin-badge--warning'"
+                >
+                  {{ application.status === 'approved' ? '已通过' : application.status === 'rejected' ? '已驳回' : '待审核' }}
+                </span>
+              </td>
+              <td>
+                <input
+                  v-if="application.status === 'pending'"
+                  v-model="reviewNote[application.id]"
+                  class="admin-input"
+                  placeholder="可选审核备注"
+                >
+                <span v-else>{{ application.review_note || '—' }}</span>
+              </td>
+              <td>
+                <div v-if="application.status === 'pending'" class="admin-table__actions">
+                  <button
+                    type="button"
+                    class="admin-btn admin-btn--sm admin-btn--primary"
+                    :disabled="reviewBusyId === application.id"
+                    @click="review(application, 'approved')"
+                  >
+                    通过
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-btn admin-btn--sm admin-btn--danger"
+                    :disabled="reviewBusyId === application.id"
+                    @click="review(application, 'rejected')"
+                  >
+                    驳回
+                  </button>
+                </div>
+                <span v-else class="admin-table__muted">{{ application.reviewed_by || '—' }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <section class="admin-card">
       <header class="admin-card__header">

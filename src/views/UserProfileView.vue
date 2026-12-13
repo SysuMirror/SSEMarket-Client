@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import type { Badge, MyBadges } from '@/api/badge/badge'
 import type { AllInfo } from '@/api/info/getInfo'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
 import { computed, nextTick, onBeforeMount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { fetchUserBadges } from '@/api/badge/badge'
 import { getUserProfilePostNum, getUserProfilePosts } from '@/api/browse/getUserProfilePosts'
 import { getInfoById, normalizeAllInfo } from '@/api/info/getInfo'
 import { showMsg } from '@/components/MessageBox'
+import NovaApplicationCard from '@/components/nova/NovaApplicationCard.vue'
 import PostList from '@/components/PostList.vue'
 import UserIdentityIcon from '@/components/UserIdentityIcon.vue'
+import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
@@ -50,6 +54,46 @@ const levelLabel = computed(() => {
 })
 
 const isSelf = computed(() => userInfo.userID === user.value?.userID)
+
+const showCoins = computed(() => isSelf.value && user.value?.coins !== undefined)
+const profileBannerUrl = computed(() => user.value?.profileBannerUrl?.trim() || '')
+const profileBannerStyle = computed<Record<string, string>>(() => {
+  const style: Record<string, string> = {}
+  if (!profileBannerUrl.value)
+    return style
+  const opacity = Math.min(100, Math.max(0, Math.round(user.value?.profileBannerOpacity ?? 100))) / 100
+  style.backgroundImage = `url("${profileBannerUrl.value.replace(/"/g, '%22')}")`
+  style.opacity = String(opacity)
+  return style
+})
+
+const badges = ref<MyBadges | null>(null)
+const displayedBadges = computed<Badge[]>(() => {
+  const all = badges.value?.badges ?? []
+  const selected = badges.value?.profileBadgeIds
+  if (selected === null || selected === undefined)
+    return all
+  return all.filter(badge => selected.includes(badge.badgeID))
+})
+
+async function loadBadges() {
+  if (!user.value?.userID)
+    return
+  badges.value = await fetchUserBadges(user.value.userID).catch(() => null)
+}
+
+function handleDownloadApp() {
+  const target = resolveAppDownload()
+  if (!target.supported) {
+    showMsg(`暂未提供 ${target.label} 版 App，请继续使用网页版`, 'warning')
+    return
+  }
+  if (!target.url) {
+    showMsg('App 正在开发中，敬请期待')
+    return
+  }
+  triggerAppDownload(target.url)
+}
 
 /** 身份角标：本人取登录态；他人主页取 getInfo 返回的 identity（学生/空则无角标） */
 const profileIdentity = computed(() => (isSelf.value ? userInfo.identity : (user.value?.identity ?? '')))
@@ -144,6 +188,7 @@ onBeforeMount(() => {
   getInfoById(id)
     .then((res) => {
       user.value = normalizeAllInfo(res)
+      void loadBadges()
     })
     .catch((error: { response?: { msg: string, code: number } }) => {
       if (error.response) {
@@ -178,6 +223,7 @@ function onAvatarError(e: Event) {
 
 <template>
   <div v-if="user" class="profile-page">
+    <div v-if="profileBannerUrl" class="profile-banner" :style="profileBannerStyle" aria-hidden="true" />
     <!-- 头部 hero：通栏白底无卡框。上排横排——80px 大头像（身份角标）+ 昵称/等级胶囊 + 简介，动作收在右侧 -->
     <section class="profile-hero">
       <div class="profile-hero__main">
@@ -205,10 +251,14 @@ function onAvatarError(e: Event) {
         </div>
 
         <!-- 操作行：私信等动作胶囊化，收在 hero 右上，不与信息混排 -->
-        <div v-if="!isSelf" class="profile-hero__actions">
-          <button type="button" class="profile-hero__chat" @click="navigateChat">
+        <div class="profile-hero__actions">
+          <button v-if="!isSelf" type="button" class="profile-hero__chat" @click="navigateChat">
             <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
             <span>发私信</span>
+          </button>
+          <button v-else type="button" class="profile-hero__chat" @click="handleDownloadApp">
+            <Icon icon="tabler:download" width="16" height="16" aria-hidden="true" />
+            <span>下载 App</span>
           </button>
         </div>
       </div>
@@ -216,6 +266,10 @@ function onAvatarError(e: Event) {
       <!-- 下沿弱化元信息行：UID、经验进度（160px 小进度条）、身份徽标，项间留缝分隔 -->
       <div class="profile-hero__meta">
         <span class="profile-hero__meta-item">UID {{ user.userID }}</span>
+        <span v-if="showCoins" class="profile-hero__meta-item">
+          <Icon icon="tabler:coin" width="13" height="13" aria-hidden="true" />
+          {{ user.coins }} 币
+        </span>
         <span class="profile-hero__exp">
           <span class="profile-hero__meta-item">经验 {{ user.score ?? 0 }}/{{ expTarget }}</span>
           <span
@@ -229,6 +283,29 @@ function onAvatarError(e: Event) {
           </span>
         </span>
         <span v-if="identityBadgeText" class="profile-hero__id-badge">{{ identityBadgeText }}</span>
+      </div>
+    </section>
+
+    <NovaApplicationCard v-if="isSelf" />
+
+    <section v-if="displayedBadges.length" class="profile-badges">
+      <header class="profile-badges__head">
+        <h2 class="profile-badges__title">
+          <Icon icon="tabler:award" width="18" height="18" aria-hidden="true" />
+          勋章墙
+          <span class="profile-badges__count">{{ displayedBadges.length }}</span>
+        </h2>
+      </header>
+      <div class="profile-badges__grid">
+        <div
+          v-for="badge in displayedBadges"
+          :key="badge.badgeID"
+          class="profile-badges__item"
+          :title="badge.description || badge.name"
+        >
+          <img class="profile-badges__img" :src="badge.imageURL" :alt="badge.name" loading="lazy">
+          <span class="profile-badges__name">{{ badge.name }}</span>
+        </div>
       </div>
     </section>
 
@@ -279,6 +356,74 @@ function onAvatarError(e: Event) {
   min-height: 100%;
   color: var(--color-text);
   background: var(--color-bg);
+}
+
+.profile-banner {
+  min-height: 132px;
+  border-radius: 14px;
+  background-position: center;
+  background-size: cover;
+  box-shadow: inset 0 -40px 60px rgba(15, 23, 42, 0.14);
+}
+
+.profile-badges {
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--color-card);
+}
+
+.profile-badges__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.profile-badges__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.profile-badges__count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.profile-badges__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 12px;
+}
+
+.profile-badges__item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.profile-badges__img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.profile-badges__name {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* —— 头部 hero：通栏白底（无卡片边框/阴影），内容直接坐在色带上 —— */

@@ -2,21 +2,21 @@
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
-import PostAudioButton from '@/components/PostAudioButton.vue'
-import PostImageStrip from '@/components/PostImageStrip.vue'
+import NovaPostCard from '@/components/nova/NovaPostCard.vue'
+import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
-import { defaultAvatarFor } from '@/utils/defaultAvatar'
-import { stripPostImageMarkup } from '@/utils/postImages'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
 
-const router = useRouter()
+const route = useRoute()
 const { userInfo } = useUserStore()
+const { setRecommendationFeedActive } = useNewPostsStore()
 
 const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
+const sortOrder = ref<'time_desc' | 'like_desc' | 'comment_desc' | 'browse_desc'>('time_desc')
 const posts = ref<Post[]>([])
 const pinned = ref<Post[]>([])
 const offset = ref(0)
@@ -25,6 +25,8 @@ const loaded = ref(false)
 const hasMore = ref(false)
 const error = ref('')
 const loadMoreError = ref('')
+const feedMode = ref<'time' | 'recommend'>('time')
+let requestSeq = 0
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const todayText = computed(() => new Intl.DateTimeFormat('zh-CN', {
@@ -52,14 +54,15 @@ const tabs: { key: FeedTab, label: string }[] = [
 ]
 
 async function loadFeed(reset = true) {
-  if (loading.value)
+  if (!reset && loading.value)
     return
+  const seq = ++requestSeq
   loading.value = true
   error.value = ''
   loadMoreError.value = ''
   const requestOffset = reset ? 0 : offset.value
   const partition = activeTab.value === 'featured' ? '精华帖' : '主页'
-  const orderBy = activeTab.value === 'hot' ? 'like_desc' : 'time_desc'
+  const orderBy = activeTab.value === 'hot' ? 'like_desc' : sortOrder.value
   try {
     const result = await getPosts({
       limit: PAGE_SIZE,
@@ -71,6 +74,9 @@ async function loadFeed(reset = true) {
       tag: '',
       orderBy,
     })
+    if (seq !== requestSeq)
+      return
+    feedMode.value = result.feedMode === 'recommend' ? 'recommend' : 'time'
     if (reset) {
       pinned.value = activeTab.value === 'featured' ? [] : result.pinned
       posts.value = result.posts
@@ -84,6 +90,8 @@ async function loadFeed(reset = true) {
     loaded.value = true
   }
   catch (cause) {
+    if (seq !== requestSeq)
+      return
     console.error('[nova] load feed failed', cause)
     if (reset)
       error.value = '帖子加载失败，请稍后重试。'
@@ -91,7 +99,8 @@ async function loadFeed(reset = true) {
       loadMoreError.value = '加载失败，点击重试'
   }
   finally {
-    loading.value = false
+    if (seq === requestSeq)
+      loading.value = false
   }
 }
 
@@ -107,47 +116,14 @@ function selectTab(tab: FeedTab) {
   void loadFeed(true)
 }
 
-function formatTime(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime()))
-    return ''
-  const diff = Date.now() - date.getTime()
-  if (diff < 60_000)
-    return '刚刚'
-  if (diff < 3_600_000)
-    return `${Math.floor(diff / 60_000)} 分钟前`
-  if (diff < 86_400_000)
-    return `${Math.floor(diff / 3_600_000)} 小时前`
-  if (diff < 604_800_000)
-    return `${Math.floor(diff / 86_400_000)} 天前`
-  return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' }).format(date)
+function onDeleted(post: Post) {
+  posts.value = posts.value.filter(item => item.PostID !== post.PostID)
+  pinned.value = pinned.value.filter(item => item.PostID !== post.PostID)
+  offset.value = Math.max(0, offset.value - 1)
 }
 
-function avatarFor(post: Post) {
-  return post.UserAvatar || defaultAvatarFor(post.UserID || 0)
-}
-
-function excerpt(post: Post) {
-  return stripPostImageMarkup(post.Content || '')
-    .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[[^\]]*\]\([^)]*$/gm, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[#>*_`~-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function compactNumber(value: number) {
-  if (value >= 10_000)
-    return `${(value / 10_000).toFixed(1)}w`
-  if (value >= 1_000)
-    return `${(value / 1_000).toFixed(1)}k`
-  return String(value || 0)
-}
-
-function openPost(post: Post) {
-  router.push(`/postdetail/${post.PostID}`)
+function onPinChange() {
+  void loadFeed(true)
 }
 
 const feedEl = ref<HTMLElement | null>(null)
@@ -194,6 +170,13 @@ onMounted(async () => {
   setupLoadMore()
 })
 
+watch(feedMode, mode => setRecommendationFeedActive(mode === 'recommend'), { immediate: true })
+
+watch(() => route.query.refresh, (refresh) => {
+  if (refresh)
+    void loadFeed(true)
+})
+
 onBeforeUnmount(() => {
   revealObserver?.disconnect()
   loadMoreObserver?.disconnect()
@@ -222,22 +205,39 @@ onBeforeUnmount(() => {
       <section ref="feedEl" class="nova-feed" aria-label="集市帖子">
         <div class="nova-section-head">
           <div>
-            <h2>正在发生</h2>
+            <h2>
+              正在发生
+              <span v-if="feedMode === 'recommend' && activeTab === 'latest'" class="nova-recommend-badge">
+                <Icon icon="tabler:sparkles" width="12" height="12" />
+                为你推荐
+              </span>
+            </h2>
             <p>来自集市的最新讨论与热门内容</p>
           </div>
-          <div class="nova-tabs" role="tablist" aria-label="帖子排序">
-            <button
-              v-for="tab in tabs"
-              :key="tab.key"
-              type="button"
-              class="nova-tab"
-              :class="{ 'nova-tab--active': activeTab === tab.key }"
-              role="tab"
-              :aria-selected="activeTab === tab.key"
-              @click="selectTab(tab.key)"
-            >
-              {{ tab.label }}
-            </button>
+          <div class="nova-feed-controls">
+            <div class="nova-tabs" role="tablist" aria-label="帖子排序">
+              <button
+                v-for="tab in tabs"
+                :key="tab.key"
+                type="button"
+                class="nova-tab"
+                :class="{ 'nova-tab--active': activeTab === tab.key }"
+                role="tab"
+                :aria-selected="activeTab === tab.key"
+                @click="selectTab(tab.key)"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+            <label v-if="activeTab !== 'hot'" class="nova-sort-select">
+              <span>排序</span>
+              <select v-model="sortOrder" aria-label="帖子排序方式" @change="loadFeed(true)">
+                <option value="time_desc">时间</option>
+                <option value="like_desc">点赞</option>
+                <option value="comment_desc">回复</option>
+                <option value="browse_desc">浏览</option>
+              </select>
+            </label>
           </div>
         </div>
 
@@ -259,62 +259,14 @@ onBeforeUnmount(() => {
           这里还没有帖子，来发布第一条讨论吧。
         </div>
         <div v-else class="nova-post-list">
-          <article
+          <NovaPostCard
             v-for="(post, index) in allPosts"
             :key="post.PostID"
-            class="nova-post-card"
-            :class="{ 'nova-post-card--pinned': post.IsPinned }"
+            :post="post"
             :style="{ '--reveal-delay': `${Math.min(index, 6) * 45}ms` }"
-            @click="openPost(post)"
-          >
-            <div class="nova-post-card__top">
-              <span class="nova-avatar">
-                <img :src="avatarFor(post)" :alt="post.UserName">
-              </span>
-              <span class="nova-post-card__author">{{ post.IsAnonymous ? '匿名同学' : post.UserName }}</span>
-              <span class="nova-post-card__dot">·</span>
-              <span class="nova-post-card__time">{{ formatTime(post.PostTime) }}</span>
-              <span v-if="post.IsPinned" class="nova-pin">
-                <Icon icon="tabler:pin-filled" width="12" height="12" />
-                置顶
-              </span>
-            </div>
-            <h3>{{ post.Title }}</h3>
-            <p class="nova-post-card__excerpt">
-              {{ excerpt(post) || '点击查看这条讨论。' }}
-            </p>
-            <PostImageStrip :post="post" />
-            <div v-if="post.HotComment" class="nova-post-card__comment">
-              <span class="nova-post-card__comment-name">{{ post.HotComment.userName }}</span>
-              <span class="nova-post-card__comment-text">{{ post.HotComment.content }}</span>
-              <span class="nova-post-card__comment-like"><Icon icon="tabler:heart" width="12" height="12" />{{ post.HotComment.likeNum }}</span>
-            </div>
-            <div class="nova-post-card__bottom">
-              <span v-if="post.Tag" class="nova-tag">
-                <Icon icon="tabler:tag" width="11" height="11" />
-                {{ post.Tag.split(/[,，]/)[0] }}
-              </span>
-              <span class="nova-metric">
-                <Icon icon="tabler:message-circle" width="13" height="13" />
-                {{ compactNumber(post.Comment) }}
-              </span>
-              <span class="nova-metric">
-                <Icon icon="tabler:heart" width="13" height="13" />
-                {{ compactNumber(post.Like) }}
-              </span>
-              <span class="nova-metric">
-                <Icon icon="tabler:eye" width="13" height="13" />
-                {{ compactNumber(post.Browse) }}
-              </span>
-              <span class="nova-metric nova-metric--heat">
-                <Icon icon="tabler:flame" width="13" height="13" />
-                {{ compactNumber(post.Heat) }}
-              </span>
-              <span class="nova-post-card__audio" @click.stop>
-                <PostAudioButton :post-id="post.PostID" compact />
-              </span>
-            </div>
-          </article>
+            @pin-change="onPinChange"
+            @deleted="onDeleted"
+          />
         </div>
 
         <div ref="loadMoreEl" class="nova-load-sentinel">
@@ -343,6 +295,44 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.nova-feed-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nova-sort-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--nova-muted);
+  font-size: 11px;
+}
+
+.nova-sort-select select {
+  padding: 2px 4px;
+  border: 1px solid var(--nova-line);
+  border-radius: 6px;
+  background: var(--nova-surface);
+  color: var(--nova-ink-soft);
+  font: inherit;
+}
+
+.nova-recommend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--nova-accent-tint);
+  color: var(--nova-accent);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .nova-post-card__bottom {
   flex-wrap: wrap;
 }

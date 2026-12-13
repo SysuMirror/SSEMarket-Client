@@ -441,7 +441,7 @@ onBeforeUnmount(() => {
 }
 
 .xq-app .xq-topbar__back {
-  display: none;
+  display: inline-grid;
 }
 
 .xq-app .xq-topbar__more,

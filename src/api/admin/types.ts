@@ -42,6 +42,28 @@ export interface ExperienceGrantList {
   grants: ExperienceGrant[]
 }
 
+export interface FrontendApplication {
+  id: number
+  user_id: number
+  user_name?: string
+  user_email?: string
+  experience: string
+  status: 'pending' | 'approved' | 'rejected'
+  reason?: string
+  review_note?: string
+  reviewed_by?: string
+  reviewed_at?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export interface FrontendApplicationList {
+  applications: FrontendApplication[]
+  total: number
+  page: number
+  size: number
+}
+
 export interface AuditLog {
   id: number | string
   admin_id?: number | string
