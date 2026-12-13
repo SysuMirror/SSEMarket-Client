@@ -81,7 +81,7 @@ const hasSuffix = computed(() => Boolean(slots.suffix))
   position: relative;
 }
 
-/* 输入框：浅底 + 1px 描边，focus 边框转主色、底转卡片色并叠加主色柔光（原 focus 环并入边框方案） */
+/* 输入框：白色卡片底 + 1px 描边，focus 边框转主色并叠加主色柔光。 */
 .field__input {
   width: 100%;
   height: 44px;
@@ -90,7 +90,7 @@ const hasSuffix = computed(() => Boolean(slots.suffix))
   border: 1px solid var(--color-border);
   outline: none;
   border-radius: var(--radius-md);
-  background: var(--color-tag-bg);
+  background: var(--color-card);
   color: var(--color-text);
   font-size: 15px;
   font-family: inherit;
@@ -120,7 +120,7 @@ const hasSuffix = computed(() => Boolean(slots.suffix))
 
   /* 浏览器自动填充时保持底色与文字色，避免默认黄底破坏样式 */
   &:-webkit-autofill {
-    -webkit-box-shadow: 0 0 0 1000px var(--color-tag-bg) inset;
+    -webkit-box-shadow: 0 0 0 1000px var(--color-card) inset;
     -webkit-text-fill-color: var(--color-text);
     caret-color: var(--color-text);
     transition: background-color 9999s ease-in-out 0s;

@@ -56,8 +56,11 @@ function hasSuffixSlot(id: string) {
         :key="item.id"
         v-model="item.value"
         :label="item.label"
+        :name="item.id"
         :type="item.type || ''"
         :autocomplete="item.autocomplete || 'off'"
+        :autocapitalize="item.type === 'email' || item.type === 'password' ? 'none' : undefined"
+        :spellcheck="item.type === 'email' || item.type === 'password' ? false : undefined"
       >
         <template v-if="hasSuffixSlot(item.id)" #suffix>
           <slot :name="`suffix-${item.id}`" />

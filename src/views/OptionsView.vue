@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import type { Ref } from 'vue'
 import type { AllInfo } from '@/api/info/getInfo'
-import { computed, inject, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSelfAllInfo, isEmailNotificationBlocked, normalizeAllInfo } from '@/api/info/getInfo'
 import { updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
 import { changeEmail } from '@/api/LoginAndRegister/changeEmail'
 import { updatePassword } from '@/api/LoginAndRegister/forgetPwd'
 import { sendCode } from '@/api/LoginAndRegister/utils'
-import { ssoBindStart, ssoStatus, ssoUnbind } from '@/api/sso/sso'
+import { ssoBindStart, ssoLogout, ssoStatus, ssoUnbind } from '@/api/sso/sso'
 import ApiTokenPanel from '@/components/ApiTokenPanel.vue'
+import { confirmDialog } from '@/components/ConfirmDialog'
 import { showMsg } from '@/components/MessageBox'
 import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsToggle } from '@/components/settings'
 import FrontendStylePicker from '@/components/settings/FrontendStylePicker.vue'
@@ -18,7 +18,6 @@ import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 
 const router = useRouter()
-const isPC = inject('isPC', ref(false)) as Ref<boolean>
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
 
 const allInfo = ref<AllInfo>({
@@ -41,6 +40,7 @@ const settingsAvatarSrc = ref(defaultAvatar)
 
 const isPushDisabled = ref(false)
 const hidePostsSyncing = ref(false)
+const loggingOut = ref(false)
 
 // 各 expander 独立 open 状态(可同时展开,不强制手风琴)
 const userNameOpen = ref(false)
@@ -356,8 +356,17 @@ async function resetEmail() {
   }
 }
 
-function logout() {
-  if (confirm('确定要退出登录吗')) {
+async function logout() {
+  if (loggingOut.value)
+    return
+  if (!await confirmDialog({ message: '确定要退出登录吗？', confirmText: '退出登录', danger: true }))
+    return
+  loggingOut.value = true
+  try {
+    // 必须先吊销 UniSSO 共享会话，否则刷新后会被静默 SSO 自动登录。
+    await ssoLogout()
+  }
+  finally {
     localStorage.removeItem('userInfo')
     localStorage.removeItem('token')
     localStorage.removeItem('email')
@@ -365,7 +374,16 @@ function logout() {
     localStorage.removeItem('rememberMe')
     setToken('')
     setRefreshToken('')
-    router.push('/')
+    setUserInfo({
+      userID: 0,
+      name: '',
+      avatarURL: '',
+      phone: '',
+      email: '',
+      identity: '',
+      coins: 0,
+    })
+    await router.replace('/auth/login')
     window.location.reload()
   }
 }
@@ -611,8 +629,8 @@ onMounted(() => {
       </SettingsExpander>
     </SettingsGroup>
 
-    <button type="button" class="options-logout" @click="logout">
-      退出登录
+    <button type="button" class="options-logout" :disabled="loggingOut" @click="logout">
+      {{ loggingOut ? '正在退出…' : '退出登录' }}
     </button>
   </div>
 </template>
@@ -712,9 +730,14 @@ onMounted(() => {
     border-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--color-error-soft);
     border-color: var(--color-error);
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.6;
   }
 }
 

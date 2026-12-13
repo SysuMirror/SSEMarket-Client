@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SearchDialog from '@/components/SearchDialog.vue'
 import { useExperienceStore } from '@/store/experienceStore'
@@ -18,10 +18,32 @@ const navOpen = ref(false)
 const collapsed = ref(false)
 const searchOpen = ref(false)
 const isPC = ref(window.innerWidth > 768)
+let previousOverflow = ''
 
 function syncIsPC() {
   isPC.value = window.innerWidth > 768
+  if (isPC.value)
+    navOpen.value = false
 }
+
+function onNavKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape')
+    navOpen.value = false
+}
+
+watch(navOpen, (open) => {
+  if (open) {
+    previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+  }
+  else {
+    document.body.style.overflow = previousOverflow
+  }
+})
+
+watch(() => route.fullPath, () => {
+  navOpen.value = false
+})
 
 provide('isPC', isPC)
 
@@ -75,11 +97,14 @@ function previewOld() {
 
 onMounted(() => {
   window.addEventListener('resize', syncIsPC)
+  window.addEventListener('keydown', onNavKeydown)
   void features.refresh()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', syncIsPC)
+  window.removeEventListener('keydown', onNavKeydown)
+  document.body.style.overflow = previousOverflow
 })
 </script>
 
@@ -101,6 +126,15 @@ onBeforeUnmount(() => {
           @click="collapsed = !collapsed"
         >
           <Icon :icon="collapsed ? 'tabler:layout-sidebar-right-expand' : 'tabler:layout-sidebar-left-collapse'" width="17" height="17" />
+        </button>
+        <button
+          class="nova-sidebar__close"
+          type="button"
+          aria-label="关闭导航"
+          title="关闭导航"
+          @click="navOpen = false"
+        >
+          <Icon icon="tabler:x" width="20" height="20" />
         </button>
       </div>
 
@@ -178,18 +212,22 @@ onBeforeUnmount(() => {
             <Icon icon="tabler:shield" width="16" height="16" />
             <span>管理后台</span>
           </RouterLink>
-          <RouterLink class="nova-btn nova-btn--primary" to="/post">
+          <RouterLink class="nova-btn nova-btn--publish nova-topbar__publish" to="/post">
             <Icon icon="tabler:plus" width="17" height="17" />
             <span>发布帖子</span>
           </RouterLink>
-          <RouterLink class="nova-user" to="/options" :aria-label="isLogin ? '个人设置' : '登录'">
+          <RouterLink
+            class="nova-user"
+            to="/options"
+            :aria-label="isLogin ? '个人设置' : '登录'"
+            :title="isLogin ? '进入个人设置' : '登录'"
+          >
             <span class="nova-user__avatar">
               <img v-if="userInfo.avatarURL" :src="userInfo.avatarURL" alt="">
               <span v-else>{{ avatarText }}</span>
             </span>
             <span class="nova-user__meta">
               <span class="nova-user__name">{{ isLogin ? userInfo.name : '未登录' }}</span>
-              <span class="nova-user__role">{{ isLogin ? '集市成员' : '点击登录' }}</span>
             </span>
           </RouterLink>
         </div>

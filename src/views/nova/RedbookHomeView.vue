@@ -134,6 +134,14 @@ function coverColor(post: Post) {
   return `linear-gradient(135deg, hsl(${hue} 38% 90%), hsl(${(hue + 28) % 360} 32% 84%))`
 }
 
+/** 封面比例随帖子 ID 稳定变化，避免瀑布流变成整齐划一的卡片墙。 */
+function coverAspect(post: Post) {
+  const id = Number(post.PostID)
+  const seed = Number.isFinite(id) ? id : String(post.PostID).length
+  const ratios = ['4 / 3.6', '4 / 3.85', '4 / 4.1']
+  return ratios[seed % ratios.length]
+}
+
 function compact(value: number) {
   if (value >= 10_000)
     return `${(value / 10_000).toFixed(1)}w`
@@ -245,7 +253,13 @@ onBeforeUnmount(() => {
         :style="{ '--reveal-delay': `${Math.min(index, 8) * 40}ms` }"
         @click="openPost(post)"
       >
-        <div class="redbook-card__cover" :style="coverOf(post) && !failedCovers.has(post.PostID) ? undefined : { background: coverColor(post) }">
+        <div
+          class="redbook-card__cover"
+          :style="{
+            '--cover-aspect': coverAspect(post),
+            'background': coverOf(post) && !failedCovers.has(post.PostID) ? undefined : coverColor(post),
+          }"
+        >
           <img v-if="coverOf(post) && !failedCovers.has(post.PostID)" :src="coverOf(post)" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
           <span v-else class="redbook-card__cover-text">
             <Icon icon="tabler:quote-filled" width="24" height="24" />
@@ -382,7 +396,7 @@ onBeforeUnmount(() => {
 .redbook-card__cover {
   position: relative;
   display: grid;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: var(--cover-aspect, 4 / 3.6);
   place-items: center;
   overflow: hidden;
   background: var(--color-button-bg-secondary);
@@ -578,7 +592,7 @@ onBeforeUnmount(() => {
 
 .redbook-skeleton--cover {
   height: auto;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 3.8;
   margin: 0;
   border-radius: 0;
 }
@@ -650,6 +664,10 @@ onBeforeUnmount(() => {
 
   .redbook-card__body {
     padding: 9px;
+  }
+
+  .redbook-card__cover {
+    aspect-ratio: 4 / 3.2;
   }
 
   .redbook-card h2 {

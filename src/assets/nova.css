@@ -440,10 +440,14 @@ body.dark-mode .nova-shell {
   white-space: nowrap;
 }
 
-.nova-user__role {
-  margin-top: 2px;
-  color: var(--nova-muted);
-  font-size: 10px;
+.nova-user:hover .nova-user__avatar,
+.nova-user:focus-visible .nova-user__avatar {
+  border-color: var(--nova-accent);
+  box-shadow: 0 0 0 3px var(--nova-accent-tint);
+}
+
+.nova-user:focus-visible {
+  outline: none;
 }
 
 .nova-content {
@@ -1192,6 +1196,10 @@ body.dark-mode .nova-shell {
     gap: 7px;
   }
 
+  .nova-topbar__publish {
+    display: none;
+  }
+
   .nova-content {
     padding: 20px 16px 92px;
   }
@@ -1416,6 +1424,24 @@ body.dark-mode .nova-shell {
   color: var(--nova-ink);
 }
 
+.nova-sidebar__close {
+  display: none;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nova-muted);
+  cursor: pointer;
+}
+
+.nova-sidebar__close:hover {
+  background: var(--nova-surface-2);
+  color: var(--nova-ink);
+}
+
 .nova-nav__item {
   min-height: 40px;
   border: 0;
@@ -1464,12 +1490,15 @@ body.dark-mode .nova-shell {
 
 .nova-search {
   height: 40px;
-  border: 0;
-  border-bottom: 1px solid var(--nova-line);
-  border-radius: 0;
-  background: transparent;
-  cursor: pointer;
+  border: 1px solid var(--nova-line);
+  border-radius: 10px;
+  background: var(--nova-surface);
+  cursor: text;
   text-align: left;
+  transition:
+    border-color 160ms var(--nova-ease),
+    background 160ms var(--nova-ease),
+    box-shadow 160ms var(--nova-ease);
 }
 
 .nova-search span {
@@ -1481,9 +1510,15 @@ body.dark-mode .nova-shell {
   white-space: nowrap;
 }
 
-.nova-search:focus-within {
-  border-bottom-color: var(--nova-ink);
-  box-shadow: none;
+.nova-search:hover {
+  border-color: var(--nova-line-strong);
+  background: color-mix(in srgb, var(--nova-surface) 94%, var(--nova-bg));
+}
+
+.nova-search:focus-visible {
+  border-color: var(--nova-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--nova-accent-tint);
 }
 
 .nova-icon-btn,
@@ -1511,6 +1546,23 @@ body.dark-mode .nova-shell {
 .nova-btn--primary:hover {
   background: var(--nova-accent-hover);
   color: var(--nova-accent-ink);
+}
+
+.nova-btn--publish {
+  min-height: 36px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nova-accent);
+}
+
+.nova-btn--publish:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--nova-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .nova-hero {
@@ -1793,5 +1845,74 @@ body.dark-mode .nova-shell {
 
   .nova-section-head {
     gap: 8px;
+  }
+}
+
+/* 手机导航改成正常的侧滑抽屉：实色面板、明确关闭入口、独立滚动。 */
+@media (max-width: 980px) {
+  .nova-sidebar,
+  .nova-shell--collapsed .nova-sidebar {
+    width: min(360px, 90vw);
+    height: 100vh;
+    height: 100dvh;
+    border-right: 1px solid var(--nova-line);
+    background: var(--nova-surface);
+    box-shadow: 24px 0 70px rgba(8, 13, 22, 0.22);
+    backdrop-filter: none;
+  }
+
+  .nova-sidebar__head {
+    min-height: 72px;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: 14px;
+  }
+
+  .nova-collapse-btn {
+    display: none;
+  }
+
+  .nova-sidebar__close {
+    display: inline-grid;
+  }
+
+  .nova-nav {
+    gap: 6px;
+    padding: 12px 14px 24px;
+    overscroll-behavior: contain;
+  }
+
+  .nova-nav__label {
+    padding: 18px 12px 8px;
+  }
+
+  .nova-nav__item,
+  .nova-shell--collapsed .nova-nav__item {
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 10px;
+  }
+
+  .nova-nav__item:hover,
+  .nova-shell--collapsed .nova-nav__item:hover {
+    background: var(--nova-surface-2);
+    color: var(--nova-ink);
+    text-decoration: none;
+  }
+
+  .nova-nav__item--active,
+  .nova-nav__item--active:hover,
+  .nova-shell--collapsed .nova-nav__item--active {
+    background: var(--nova-accent-tint);
+    box-shadow: none;
+    color: var(--nova-accent);
+  }
+
+  .nova-sidebar__footer {
+    padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .nova-shell--nav-open .nova-mobile-scrim {
+    background: rgba(8, 13, 22, 0.48);
+    backdrop-filter: blur(3px);
   }
 }
