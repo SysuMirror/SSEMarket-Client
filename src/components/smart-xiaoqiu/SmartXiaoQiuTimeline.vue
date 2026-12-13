@@ -17,11 +17,14 @@ const props = defineProps<{
   ratings?: Record<string, 1 | -1>
   /** 是否正在流式生成（纯展示用：驱动"思考中"占位气泡） */
   streaming?: boolean
+  speechAvailable?: boolean
+  replayId?: string
 }>()
 
 const emit = defineEmits<{
-  (e: 'draft-update', item: TimelinePostDraft): void
+  (e: 'draftUpdate', item: TimelinePostDraft): void
   (e: 'feedback', runId: string, rating: 1 | -1): void
+  (e: 'replay', id: string, text: string): void
   (e: 'rendered'): void
   (e: 'retry', item: TimelineUser): void
 }>()
@@ -127,7 +130,7 @@ function isInterruptedStatus(status: TimelineAssistant['status']) {
 }
 
 function onDraftUpdate(updated: TimelinePostDraft) {
-  emit('draft-update', updated)
+  emit('draftUpdate', updated)
 }
 
 function canRate(a: TimelineAssistant | undefined): boolean {
@@ -257,12 +260,13 @@ function canRate(a: TimelineAssistant | undefined): boolean {
             </p>
             <!-- 气泡内页脚：时间在左、赞踩收进右下，紧凑排列；流式中不渲染避免抖动 -->
             <div
-              v-if="turn.assistant.status !== 'streaming' && (turn.assistant.time || canRate(turn.assistant))"
+              v-if="turn.assistant.status !== 'streaming' && (turn.assistant.time || canRate(turn.assistant) || (props.speechAvailable && turn.assistant.status === 'done' && turn.assistant.text.trim()))"
               class="bubble-foot"
             >
               <time v-if="turn.assistant.time" class="bubble-time">{{ displayTime(turn.assistant.time) }}</time>
-              <div v-if="canRate(turn.assistant)" class="rate-row">
+              <div v-if="canRate(turn.assistant) || (props.speechAvailable && turn.assistant.status === 'done' && turn.assistant.text.trim())" class="rate-row">
                 <button
+                  v-if="canRate(turn.assistant)"
                   type="button"
                   class="rate-btn"
                   :class="{ on: props.ratings?.[turn.assistant!.runId!] === 1 }"
@@ -274,6 +278,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
                   <Icon icon="tabler:thumb-up" width="14" height="14" aria-hidden="true" />
                 </button>
                 <button
+                  v-if="canRate(turn.assistant)"
                   type="button"
                   class="rate-btn"
                   :class="{ on: props.ratings?.[turn.assistant!.runId!] === -1 }"
@@ -283,6 +288,20 @@ function canRate(a: TimelineAssistant | undefined): boolean {
                   @click="emit('feedback', turn.assistant!.runId!, -1)"
                 >
                   <Icon class="rate-btn__flip" icon="tabler:thumb-down" width="14" height="14" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="props.speechAvailable && turn.assistant.status === 'done' && turn.assistant.text.trim()"
+                  type="button"
+                  class="rate-btn"
+                  :class="{ on: props.replayId === turn.assistant.id }"
+                  :aria-pressed="props.replayId === turn.assistant.id"
+                  :aria-label="props.replayId === turn.assistant.id ? '停止朗读' : '重新合成并朗读这条回复'"
+                  :title="props.replayId === turn.assistant.id ? '停止朗读' : '重新合成并朗读这条回复'"
+                  @click="emit('replay', turn.assistant.id, turn.assistant.text)"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
                 </button>
               </div>
             </div>

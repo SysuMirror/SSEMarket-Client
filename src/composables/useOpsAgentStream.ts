@@ -1,4 +1,5 @@
 import type { Ref, ShallowRef } from 'vue'
+import type { SpeechPreference } from '@/api/opsagent/speech'
 import { ref, shallowRef } from 'vue'
 import { opsagentBaseURL } from '@/api/opsagent/baseUrl'
 import { OpsAgentRequestError, parseOpsAgentJsonError } from '@/api/opsagent/errors'
@@ -168,6 +169,8 @@ function stripStepLabel(text: string): string {
 export interface SendAgentOptions {
   sessionId: string
   task: string
+  speech?: SpeechPreference
+  onSpeech?: (runId: string, url: string) => void
   onAfterUpdate?: () => void
   /** 生图模式：随 body 上送 threads.mode 覆盖意图（后端不同步改库并发 mode 事件） */
   mode?: 'chat' | 'image'
@@ -563,6 +566,8 @@ export function useOpsAgentStream(shareKey?: string) {
     }
     if (opts.mode)
       body.mode = opts.mode
+    if (opts.speech)
+      body.speech = opts.speech
 
     try {
       let res: Response | undefined
@@ -624,6 +629,12 @@ export function useOpsAgentStream(shareKey?: string) {
 
           if (eventName === 'ping')
             continue
+
+          if (eventName === 'speech') {
+            if (opts.speech)
+              opts.onSpeech?.(str(payload.run_id), str(payload.url))
+            continue
+          }
 
           if (eventName === 'reasoning') {
             const assistant = ensureAssistantTail()

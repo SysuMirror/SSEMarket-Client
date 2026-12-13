@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Ref } from 'vue'
 import type { BootstrapMessage, ConversationSummary } from '@/api/opsagent/conversation'
 import type { Suggestion } from '@/api/opsagent/suggestions'
 import type { TimelineItem, TimelinePostDraft, TimelineUser } from '@/composables/useOpsAgentStream'
@@ -21,7 +22,7 @@ import MemoryDrawer from '@/components/smart-xiaoqiu/MemoryDrawer.vue'
 import RpsGame from '@/components/smart-xiaoqiu/RpsGame.vue'
 import SmartXiaoQiuTimeline from '@/components/smart-xiaoqiu/SmartXiaoQiuTimeline.vue'
 import { useOpsAgentStream } from '@/composables/useOpsAgentStream'
-import type { Ref } from 'vue'
+import { useXiaoQiuSpeech } from '@/composables/useXiaoQiuSpeech'
 
 const DRAFT_KEY = 'xq:draft'
 
@@ -31,6 +32,7 @@ const isPC = inject<Ref<boolean>>('isPC', ref(false))
 
 /** PC 会话侧栏开合：默认关闭（对齐主流 AI 对话页），左上角开关切换 */
 const sidebarDesktop = ref(false)
+const sidebarOpen = ref(false)
 
 /** 沉浸头部返回钮：有上级历史则返回（通常是发起跳转的页面），直链进入回首页 */
 function backFromXiaoQiu() {
@@ -57,7 +59,6 @@ const bootstrapError = ref('')
 
 const conversations = ref<ConversationSummary[]>([])
 const convLoading = ref(false)
-const sidebarOpen = ref(false)
 const memoryOpen = ref(false)
 const rpsOpen = ref(false)
 const suggestions = ref<Suggestion[]>([])
@@ -85,6 +86,29 @@ const {
   seedWelcomeMessages,
   abort,
 } = useOpsAgentStream()
+
+const speech = useXiaoQiuSpeech()
+const { options: speechOptions, enabled: speechEnabled, voiceId, language: speechLang, status: speechStatus } = speech
+const languageNames: Record<string, string> = {
+  all_zh: '中文',
+  zh: '中英混读',
+  en: '英语',
+  all_ja: '日语',
+  ja: '日英混读',
+  all_yue: '粤语',
+  yue: '粤英混读',
+  all_ko: '韩语',
+  ko: '韩英混读',
+  auto: '自动识别',
+  auto_yue: '自动识别（粤语）',
+}
+
+watch(sessionId, speech.stop)
+
+function stopReply() {
+  speech.stop()
+  abort()
+}
 
 const showSuggestions = computed(() =>
   suggestions.value.length > 0 && !isStreaming.value && timeline.value.length <= 1)
@@ -400,6 +424,7 @@ async function sendMessage() {
   if (!sessionId.value)
     await ensureFreshSession()
 
+  const spoken = speech.prepare()
   pushUserMessage(content)
   draft.value = ''
   suggestions.value = []
@@ -409,11 +434,15 @@ async function sendMessage() {
     await sendAgentMessage({
       sessionId: sessionId.value,
       task: content,
+      speech: spoken?.speech,
+      onSpeech: spoken?.onSpeech,
       onAfterUpdate: () => scrollToBottom(),
     })
+    spoken?.finish()
     schedulePostSendRefresh()
   }
   catch (e) {
+    speech.stop()
     console.error(e)
     if (e instanceof OpsAgentRequestError && e.httpStatus === 410) {
       // 会话失效不再清空时间线：未送达的消息标 failed 留在屏上，由提示条与行内重试接手
@@ -726,7 +755,24 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 <div class="chat-hero__greeting">
                   <span class="chat-hero__dot" aria-hidden="true" />
                   <h2>{{ greeting }}</h2>
-                </div>                <div class="composer composer--hero">
+                </div>
+                <div v-if="speechEnabled && speechOptions" class="speech-prefs">
+                  <span>实时语音 · 直接回答，暂停工具调用</span>
+                  <label>音色
+                    <select v-model="voiceId" aria-label="朗读音色">
+                      <option v-for="v in speechOptions.voices" :key="v.voice_id" :value="v.voice_id">{{ v.name }}</option>
+                    </select>
+                  </label>
+                  <label>语种
+                    <select v-model="speechLang" aria-label="朗读语种">
+                      <option v-for="lang in speechOptions.languages" :key="lang" :value="lang">{{ languageNames[lang] || lang }}</option>
+                    </select>
+                  </label>
+                </div>
+                <div v-if="speechStatus" class="speech-status" role="status">
+                  {{ speechStatus }}
+                </div>
+                <div class="composer composer--hero">
                   <textarea
                     v-model="draft"
                     class="composer-input"
@@ -740,6 +786,22 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                     @input="autoResizeComposer"
                   />
                   <div class="composer-actions">
+                    <button
+                      v-if="speechOptions"
+                      type="button"
+                      class="icon-btn speech-toggle"
+                      :class="{ on: speechEnabled }"
+                      :aria-pressed="speechEnabled"
+                      :aria-label="speechEnabled ? '关闭实时语音' : '开启实时语音'"
+                      :title="speechEnabled ? '关闭实时语音' : '开启实时语音'"
+                      @click="speech.toggle"
+                    >
+                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 9h4l5-4v14l-5-4H4z" />
+                        <path v-if="speechEnabled" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
+                        <path v-else d="m17 10 4 4m0-4-4 4" />
+                      </svg>
+                    </button>
                     <button
                       type="button"
                       class="send-btn"
@@ -774,6 +836,9 @@ function onDraftUpdate(updated: TimelinePostDraft) {
                 :items="timeline"
                 :ratings="ratings"
                 :streaming="isStreaming"
+                :speech-available="!!speechOptions"
+                :replay-id="speech.replayId.value"
+                @replay="(id, text) => speech.replay(sessionId, id, text)"
                 @draft-update="onDraftUpdate"
                 @feedback="onFeedback"
                 @rendered="onStreamRendered"
@@ -797,7 +862,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
           {{ bootstrapError || globalError }}
         </div>
 
-        <div v-if="showSuggestions && !isEmptyChat" v-scroll-fade class="sug-row lite-scrollbar" style="--xfade-bg: var(--color-bg)" aria-label="你可以试试">
+        <div v-if="showSuggestions && !isEmptyChat" v-scroll-fade class="lite-scrollbar sug-row" style="--xfade-bg: var(--color-bg)" aria-label="你可以试试">
           <button
             v-for="s in suggestions"
             :key="s.text"
@@ -810,6 +875,22 @@ function onDraftUpdate(updated: TimelinePostDraft) {
         </div>
 
         <footer v-if="!isEmptyChat" class="composer-shell">
+          <div v-if="speechEnabled && speechOptions" class="speech-prefs">
+            <span>实时语音 · 直接回答，暂停工具调用</span>
+            <label>音色
+              <select v-model="voiceId" aria-label="朗读音色">
+                <option v-for="v in speechOptions.voices" :key="v.voice_id" :value="v.voice_id">{{ v.name }}</option>
+              </select>
+            </label>
+            <label>语种
+              <select v-model="speechLang" aria-label="朗读语种">
+                <option v-for="lang in speechOptions.languages" :key="lang" :value="lang">{{ languageNames[lang] || lang }}</option>
+              </select>
+            </label>
+          </div>
+          <div v-if="speechStatus" class="speech-status" role="status">
+            {{ speechStatus }}
+          </div>
           <div class="composer">
             <textarea
               ref="composerInput"
@@ -826,12 +907,28 @@ function onDraftUpdate(updated: TimelinePostDraft) {
             />
             <div class="composer-actions">
               <button
+                v-if="speechOptions"
+                type="button"
+                class="icon-btn speech-toggle"
+                :class="{ on: speechEnabled }"
+                :aria-pressed="speechEnabled"
+                :aria-label="speechEnabled ? '关闭实时语音' : '开启实时语音'"
+                :title="speechEnabled ? '关闭实时语音' : '开启实时语音'"
+                @click="speech.toggle"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 9h4l5-4v14l-5-4H4z" />
+                  <path v-if="speechEnabled" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
+                  <path v-else d="m17 10 4 4m0-4-4 4" />
+                </svg>
+              </button>
+              <button
                 v-if="isStreaming"
                 type="button"
                 class="icon-btn stop"
                 aria-label="停止生成"
                 title="停止生成"
-                @click="abort"
+                @click="stopReply"
               >
                 <Icon icon="tabler:player-stop-filled" width="18" height="18" aria-hidden="true" />
               </button>
@@ -1132,9 +1229,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   overscroll-behavior: contain;
   padding: 16px 12px 16px;
   /* 顶部一团极淡的域色光晕，向下渐隐到页面底色：干净且有品牌感，暗色同源 */
-  background:
-    radial-gradient(900px 420px at 50% -8%, rgba(47, 191, 159, 0.08), transparent 65%),
-    var(--color-bg);
+  background: radial-gradient(900px 420px at 50% -8%, rgba(47, 191, 159, 0.08), transparent 65%), var(--color-bg);
   scrollbar-gutter: stable;
 }
 
@@ -1364,6 +1459,40 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.speech-prefs,
+.speech-status {
+  max-width: 680px;
+  margin: 0 auto 6px;
+  color: var(--xq-text-secondary);
+  font-size: 12px;
+}
+
+.speech-prefs {
+  display: flex;
+  gap: 6px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.speech-prefs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.speech-prefs select {
+  max-width: 145px;
+  color: inherit;
+  background: var(--xq-surface-muted);
+  border-radius: 6px;
+}
+.speech-toggle {
+  color: var(--xq-text-secondary);
+  background: var(--xq-surface-muted);
+}
+.speech-toggle.on {
+  color: white;
+  background: var(--xq-accent);
 }
 
 .icon-btn,
