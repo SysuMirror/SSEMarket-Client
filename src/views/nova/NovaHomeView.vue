@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
 }
 
 .nova-home-grid {
-  max-width: 760px;
+  max-width: 960px;
 }
 
 .nova-section-head {

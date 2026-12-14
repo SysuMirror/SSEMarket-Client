@@ -52,7 +52,13 @@ const hotCommentText = computed(() => stripPostImageMarkup(props.post.HotComment
   .trim())
 const hotCommentImage = computed(() => extractPostImages(props.post.HotComment?.content || '')[0] || '')
 const hotCommentAvatar = computed(() => props.post.HotComment?.userAvatar || defaultAvatarFor(props.post.HotComment?.userID || 0))
-const hotCommentLevel = computed(() => levelNameHandler(props.post.HotComment?.userScore || 0))
+const hotCommentLevel = computed(() => {
+  const score = props.post.HotComment?.userScore || 0
+  const customTitle = (props.post.HotComment?.userTitle || '').trim()
+  if (score >= 5000 && customTitle)
+    return customTitle
+  return levelNameHandler(score)
+})
 const hotCommentLevelClass = computed(() => levelClassHandler(props.post.HotComment?.userScore || 0))
 
 const timeText = computed(() => {
