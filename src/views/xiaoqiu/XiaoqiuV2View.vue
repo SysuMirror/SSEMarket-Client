@@ -469,9 +469,10 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 6px;
   min-height: 36px;
-  padding: 0 11px;
-  border-radius: 10px;
-  background: var(--xq-surface-2);
+  padding: 0 6px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--xq-ink);
   font-size: 13px;
   font-weight: 700;
@@ -480,7 +481,7 @@ onBeforeUnmount(() => {
 }
 
 .xq-app .xq-topbar__home:hover {
-  background: var(--xq-surface-3);
+  background: transparent;
   color: var(--xq-accent);
 }
 
