@@ -2,6 +2,7 @@
 import { Icon } from '@iconify/vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import FloatingWidget from '@/components/FloatingWidget.vue'
 import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { useXiaoqiuLauncherStore } from '@/store/xiaoqiuLauncherStore'
 
@@ -162,22 +163,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <button
+  <FloatingWidget
     v-if="!hidden"
-    class="xq-launcher"
-    type="button"
-    aria-label="打开小秋 AI 对话"
-    @click="activate"
+    storage-key="xq-launcher-position-v1"
+    class="xq-launcher-wrap"
+    @activate="activate"
   >
-    <span class="xq-launcher__orb">
-      <img :src="avatarUrl" alt="">
-    </span>
-    <span class="xq-launcher__text">
-      <b>小秋</b>
-      <span>随时问你</span>
-    </span>
-    <Icon icon="tabler:sparkles" width="14" height="14" />
-  </button>
+    <button class="xq-launcher" type="button" aria-label="打开小秋 AI 对话">
+      <span class="xq-launcher__orb">
+        <img :src="avatarUrl" alt="">
+      </span>
+      <span class="xq-launcher__text">
+        <b>小秋</b>
+        <span>随时问你</span>
+      </span>
+      <Icon icon="tabler:sparkles" width="14" height="14" />
+    </button>
+  </FloatingWidget>
 
   <Teleport to="body">
     <div

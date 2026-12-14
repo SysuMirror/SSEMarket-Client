@@ -1081,11 +1081,13 @@ body.dark-mode .xq-app {
   display: none;
 }
 
-.xq-launcher {
-  position: fixed;
+.xq-launcher-wrap {
   right: 24px;
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   z-index: 150;
+}
+
+.xq-launcher {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1220,7 +1222,7 @@ body.dark-mode .xq-launcher {
     padding-left: 18px;
   }
 
-  .xq-launcher {
+  .xq-launcher-wrap {
     right: 16px;
     bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   }

@@ -1,146 +1,35 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import FloatingWidget from '@/components/FloatingWidget.vue'
 
-const entry = ref<HTMLElement | null>(null)
-const position = ref<{ x: number, y: number } | null>(null)
-const dragging = ref(false)
-const style = computed(() => position.value ? { left: `${position.value.x}px`, top: `${position.value.y}px`, right: 'auto', bottom: 'auto' } : {})
-const storageKey = 'iwiki-floating-position-v1'
 const dismissedKey = 'iwiki-floating-dismissed-until-v1'
 const dismissedForMs = 24 * 60 * 60 * 1000
+
 function dismissedRecently(): boolean {
   try {
     const until = Number(localStorage.getItem(dismissedKey))
     return Number.isFinite(until) && until > Date.now()
   }
-  catch { return false }
+  catch {
+    return false
+  }
 }
-// setup 阶段就读取，避免先渲染一帧再消失的闪烁
+
 const hidden = ref(dismissedRecently())
+
 function dismiss() {
   hidden.value = true
   try {
     localStorage.setItem(dismissedKey, String(Date.now() + dismissedForMs))
   }
-  catch { /* Storage may be disabled. */ }
-}
-let gesture: { id: number, x: number, y: number, left: number, top: number } | null = null
-let suppressClick = false
-let clickTimer: ReturnType<typeof setTimeout> | undefined
-function bounds() {
-  const rect = entry.value!.getBoundingClientRect()
-  const nav = window.innerWidth <= 768
-    ? (document.querySelector('.nova-mobile-nav') ?? document.querySelector('.bottom-nav'))?.getBoundingClientRect()
-    : null
-  const rootStyle = getComputedStyle(document.documentElement)
-  const bottom = window.innerWidth <= 768 ? (nav?.height || Number.parseFloat(rootStyle.getPropertyValue('--layout-bottom-nav-h')) || 52) : (Number.parseFloat(rootStyle.getPropertyValue('--music-bar-h')) || 0)
-  return { maxX: Math.max(12, window.innerWidth - rect.width - 12), maxY: Math.max(12, window.innerHeight - bottom - rect.height - 14) }
-}
-function clamp(x: number, y: number) {
-  const b = bounds()
-  return { x: Math.max(12, Math.min(x, b.maxX)), y: Math.max(12, Math.min(y, b.maxY)) }
-}
-function save() {
-  if (!position.value)
-    return
-  const b = bounds()
-  try {
-    localStorage.setItem(storageKey, JSON.stringify({
-      side: position.value.x < window.innerWidth / 2 ? 'left' : 'right',
-      y: position.value.y / Math.max(1, b.maxY),
-    }))
-  }
-  catch { /* Storage may be disabled. */ }
-}
-function restore() {
-  if (!entry.value)
-    return
-  try {
-    const raw = localStorage.getItem(storageKey)
-    if (!raw)
-      return
-    const saved = JSON.parse(raw)
-    if (!['left', 'right'].includes(saved.side) || !Number.isFinite(saved.y))
-      return
-    const b = bounds()
-    position.value = clamp(saved.side === 'left' ? 12 : b.maxX, saved.y * b.maxY)
-  }
-  catch { /* Keep default position. */ }
-}
-function start(event: PointerEvent) {
-  if (!event.isPrimary || gesture || (event.pointerType === 'mouse' && event.button !== 0))
-    return
-  const rect = entry.value!.getBoundingClientRect()
-  suppressClick = false
-  clearTimeout(clickTimer)
-  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top }
-  // 不用 setPointerCapture：捕获期间浏览器会把 click 派发给捕获元素（root）而非链接，
-  // 静止点击将无法导航。改为 window 级监听跟随拖动，click 事件保持派发给 <a>。
-  window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', finish)
-  window.addEventListener('pointercancel', finish)
-}
-function move(event: PointerEvent) {
-  if (!gesture || gesture.id !== event.pointerId)
-    return
-  const dx = event.clientX - gesture.x
-  const dy = event.clientY - gesture.y
-  if (!dragging.value && Math.hypot(dx, dy) < 8)
-    return
-  dragging.value = true
-  suppressClick = true
-  position.value = clamp(gesture.left + dx, gesture.top + dy)
-}
-function finish(event: PointerEvent) {
-  if (!gesture || gesture.id !== event.pointerId)
-    return
-  const moved = dragging.value
-  gesture = null
-  dragging.value = false
-  window.removeEventListener('pointermove', move)
-  window.removeEventListener('pointerup', finish)
-  window.removeEventListener('pointercancel', finish)
-  if (moved && position.value) {
-    const b = bounds()
-    position.value = clamp(position.value.x < (b.maxX + 12) / 2 ? 12 : b.maxX, position.value.y)
-    save()
-    clickTimer = setTimeout(() => {
-      suppressClick = false
-    }, 500)
+  catch {
+    // Storage may be disabled.
   }
 }
-function click(event: MouseEvent) {
-  if (suppressClick && event.detail !== 0) {
-    event.preventDefault()
-    event.stopPropagation()
-  }
-}
-function resized() {
-  if (position.value)
-    restore()
-}
-onMounted(() => {
-  restore()
-  window.addEventListener('resize', resized)
-})
-onBeforeUnmount(() => {
-  clearTimeout(clickTimer)
-  window.removeEventListener('resize', resized)
-  window.removeEventListener('pointermove', move)
-  window.removeEventListener('pointerup', finish)
-  window.removeEventListener('pointercancel', finish)
-})
 </script>
 
 <template>
-  <div
-    v-if="!hidden"
-    ref="entry"
-    class="iwiki-floating-entry"
-    :class="{ 'is-dragging': dragging }"
-    :style="style"
-    @pointerdown="start"
-  >
+  <FloatingWidget v-if="!hidden" storage-key="iwiki-floating-position-v1" :z-index="900" class="iwiki-floating-entry">
     <a
       class="iwiki-floating-entry__link"
       href="https://ssemarket.cn/iwiki/"
@@ -148,7 +37,6 @@ onBeforeUnmount(() => {
       rel="noopener noreferrer"
       aria-label="打开 iWiki 校园知识库（新标签页）"
       title="打开 iWiki 校园知识库"
-      @click="click"
       @dragstart.prevent
     >
       <span class="iwiki-floating-entry__logo" aria-hidden="true">
@@ -170,22 +58,17 @@ onBeforeUnmount(() => {
       @pointerdown.stop
       @click.stop="dismiss"
     >
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M6 6l12 12M18 6L6 18" />
       </svg>
     </button>
-  </div>
+  </FloatingWidget>
 </template>
 
 <style scoped>
 .iwiki-floating-entry {
-  position: fixed;
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
   right: max(24px, env(safe-area-inset-right, 0px));
-  bottom: calc(var(--music-bar-h, 0px) + 24px + env(safe-area-inset-bottom, 0px));
-  z-index: 900;
+  bottom: calc(var(--music-bar-h, 0px) + 92px + env(safe-area-inset-bottom, 0px));
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -244,11 +127,6 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
-.iwiki-floating-entry.is-dragging {
-  cursor: grabbing;
-  transition: none;
-}
-
 .iwiki-floating-entry:focus-visible {
   outline: 3px solid #3b82f6;
   outline-offset: 4px;
@@ -292,8 +170,9 @@ onBeforeUnmount(() => {
 
 @media (max-width: 768px) {
   .iwiki-floating-entry {
-    right: max(12px, env(safe-area-inset-right, 0px));
+    right: auto;
     bottom: calc(var(--layout-bottom-nav-h, calc(52px + env(safe-area-inset-bottom, 0px))) + 14px);
+    left: max(12px, env(safe-area-inset-left, 0px));
     flex-direction: column;
     justify-content: center;
     gap: 2px;

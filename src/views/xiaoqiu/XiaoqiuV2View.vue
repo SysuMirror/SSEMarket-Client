@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="xq-topbar__actions">
-          <div class="xq-mode-switch xq-topbar__desktop-mode" role="group" aria-label="小秋工作模式">
+          <div v-if="!floating" class="xq-mode-switch xq-topbar__desktop-mode" role="group" aria-label="小秋工作模式">
             <button
               type="button"
               :class="{ 'xq-mode-switch__btn--active': chat.currentMode.value === 'chat' }"
@@ -233,14 +233,14 @@ onBeforeUnmount(() => {
               <span>生图</span>
             </button>
           </div>
-          <button class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="小秋记忆" @click="memoryOpen = true">
+          <button v-if="!floating" class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="小秋记忆" @click="memoryOpen = true">
             <Icon icon="tabler:brain" width="18" height="18" />
           </button>
-          <button class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="和小秋猜拳" @click="gameOpen = true">
+          <button v-if="!floating" class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="和小秋猜拳" @click="gameOpen = true">
             <Icon icon="tabler:device-game-pad" width="18" height="18" />
           </button>
           <select
-            v-if="voice.enabled.value && voice.voices.value.length > 1"
+            v-if="!floating && voice.enabled.value && voice.voices.value.length > 1"
             class="xq-voice-select xq-topbar__desktop-action"
             :value="voice.voiceId.value"
             aria-label="选择小秋音色"
@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
             </option>
           </select>
           <button
-            v-if="features.isEnabled('xiaoqiu.voice.enabled')"
+            v-if="!floating && features.isEnabled('xiaoqiu.voice.enabled')"
             class="xq-icon-btn"
             :class="{ 'xq-icon-btn--on': voice.autoSpeak.value, 'xq-icon-btn--muted': !voice.enabled.value }"
             type="button"
@@ -261,10 +261,11 @@ onBeforeUnmount(() => {
           >
             <Icon :icon="voice.autoSpeak.value ? 'tabler:volume' : 'tabler:volume-off'" width="18" height="18" />
           </button>
-          <button class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="开启新对话" @click="newChat">
+          <button v-if="!floating" class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="开启新对话" @click="newChat">
             <Icon icon="tabler:square-plus" width="18" height="18" />
           </button>
           <button
+            v-if="!floating"
             class="xq-icon-btn xq-topbar__more"
             type="button"
             aria-label="更多操作"
