@@ -32,7 +32,7 @@ const {
   setBarCollapsed,
 } = useMusicStore()
 
-const modeIcon = { list: 'tabler:repeat', one: 'tabler:repeat-once', shuffle: 'tabler:shuffle' } as const
+const modeIcon = { list: 'tabler:repeat', one: 'tabler:repeat-once', shuffle: 'tabler:arrows-shuffle' } as const
 const modeLabel = { list: '列表循环', one: '单曲循环', shuffle: '随机播放' } as const
 
 // 拖动进度条：pointer 按下即 seek，拖动过程持续 seek
@@ -87,7 +87,7 @@ function toggleMute() {
 function volumeIcon(): string {
   if (volume.value === 0)
     return 'tabler:volume-off'
-  return volume.value < 0.5 ? 'tabler:volume-1' : 'tabler:volume-2'
+  return volume.value < 0.5 ? 'tabler:volume' : 'tabler:volume-2'
 }
 
 /* ---------------- 移动端悬浮球（可点击 / 可拖动 / 可关闭 / 可隐藏） ---------------- */

@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
               开启新对话
             </button>
             <button class="xq-more-menu__item" type="button" role="menuitem" @click="sidebarOpen = true; moreOpen = false">
-              <Icon icon="tabler:sidebar-open" width="18" height="18" />
+              <Icon icon="tabler:layout-sidebar-left-expand" width="18" height="18" />
               历史会话
             </button>
             <button class="xq-more-menu__item" type="button" role="menuitem" @click="memoryOpen = true; moreOpen = false">

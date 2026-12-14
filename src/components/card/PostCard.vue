@@ -337,7 +337,7 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
           <Icon icon="tabler:photo-off" width="24" height="24" />
         </span>
         <span v-if="coverCount > 1" class="note-card__cover-count">
-          <Icon icon="tabler:photos" width="13" height="13" aria-hidden="true" />
+          <Icon icon="tabler:stack-2" width="13" height="13" aria-hidden="true" />
           {{ coverCount }}
         </span>
       </div>

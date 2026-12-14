@@ -390,7 +390,7 @@ onBeforeUnmount(() => {
               @click="advancedOpen = !advancedOpen"
             >
               <span>
-                <Icon icon="tabler:sliders" width="17" height="17" />
+                <Icon icon="tabler:adjustments-horizontal" width="17" height="17" />
                 高级参数
               </span>
               <Icon :icon="advancedOpen ? 'tabler:chevron-up' : 'tabler:chevron-down'" width="17" height="17" />

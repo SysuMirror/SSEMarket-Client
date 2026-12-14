@@ -25,7 +25,7 @@ const {
 
 const coverSrc = computed(() => musicCoverOrDefault(current.value))
 
-const modeIcon = { list: 'tabler:repeat', one: 'tabler:repeat-once', shuffle: 'tabler:shuffle' } as const
+const modeIcon = { list: 'tabler:repeat', one: 'tabler:repeat-once', shuffle: 'tabler:arrows-shuffle' } as const
 const modeLabel = { list: '列表循环', one: '单曲循环', shuffle: '随机播放' } as const
 
 function close() {

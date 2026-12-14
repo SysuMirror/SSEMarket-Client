@@ -104,7 +104,7 @@ onMounted(() => {
         <Icon icon="tabler:arrow-left" width="20" height="20" />
       </button>
       <div class="vote-page__title-row">
-        <Icon icon="tabler:ballot" class="vote-page__title-icon" width="22" height="22" aria-hidden="true" />
+        <Icon icon="tabler:checkbox" class="vote-page__title-icon" width="22" height="22" aria-hidden="true" />
         <h1 class="vote-page__title">
           投票
         </h1>

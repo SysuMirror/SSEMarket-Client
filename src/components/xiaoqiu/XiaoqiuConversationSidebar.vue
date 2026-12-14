@@ -50,7 +50,7 @@ function commitRename() {
         <span>XIAOQIU · AI</span>
       </div>
       <button class="xq-icon-btn" type="button" aria-label="关闭会话列表" @click="emit('close')">
-        <Icon icon="tabler:sidebar-close" width="19" height="19" />
+        <Icon icon="tabler:layout-sidebar-left-collapse" width="19" height="19" />
       </button>
     </div>
 

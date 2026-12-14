@@ -215,7 +215,7 @@ function formatContactTime(value?: string) {
         </button>
 
         <div v-if="!filteredContacts.length" class="conversation-list__empty">
-          <Icon icon="tabler:search-x" width="30" height="30" aria-hidden="true" />
+          <Icon icon="tabler:search" width="30" height="30" aria-hidden="true" />
           <p>没有找到相关会话</p>
           <span>试试搜索昵称或消息内容</span>
         </div>
