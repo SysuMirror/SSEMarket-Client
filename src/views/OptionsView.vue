@@ -935,6 +935,10 @@ onMounted(() => {
   }
 }
 
+.options-rec {
+  padding: 14px 16px;
+}
+
 .options-rec__modes {
   display: flex;
   flex-wrap: wrap;
