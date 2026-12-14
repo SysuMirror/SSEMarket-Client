@@ -408,6 +408,10 @@ async function like() {
   cursor: pointer;
 }
 
+.comment-row__toolbar button:hover {
+  color: var(--accent);
+}
+
 .comment-row__toolbar button.is-liked {
   color: var(--color-like);
 }

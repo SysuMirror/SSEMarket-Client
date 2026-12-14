@@ -52,10 +52,9 @@ function pick(a: StaffAlias) {
   align-items: center;
   gap: 6px 10px;
   margin-bottom: 6px;
-  padding: 6px 10px;
-  border: 1px dashed var(--chat-border-strong);
-  border-radius: 8px;
-  background: var(--chat-accent-soft);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .staff-reply__label {
@@ -74,10 +73,9 @@ function pick(a: StaffAlias) {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--chat-border);
-  border-radius: 999px;
-  background: var(--chat-bg-main);
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
   color: var(--chat-text-secondary);
   font-family: inherit;
   font-size: 12px;
@@ -89,17 +87,16 @@ function pick(a: StaffAlias) {
     color 0.15s ease;
 
   &:hover {
-    border-color: var(--chat-accent);
     color: var(--chat-accent);
   }
 
   &--active {
-    border-color: var(--chat-accent);
-    background: var(--chat-accent);
-    color: var(--chat-bg-highlight);
+    background: transparent;
+    color: var(--chat-accent);
+    font-weight: 700;
 
     .staff-reply__chip-title {
-      color: var(--chat-bg-highlight);
+      color: var(--chat-accent);
       opacity: 0.85;
     }
   }

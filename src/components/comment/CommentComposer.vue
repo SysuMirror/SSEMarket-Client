@@ -140,16 +140,18 @@ function send() {
 }
 
 .comment-composer__foot button {
-  min-width: 64px;
-  padding: 7px 16px;
+  padding: 4px 2px;
   border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--color-button);
+  background: transparent;
+  color: var(--accent);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.comment-composer__foot button:hover {
+  color: var(--color-text);
 }
 
 .comment-composer__foot button:disabled {

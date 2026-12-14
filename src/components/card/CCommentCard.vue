@@ -274,6 +274,31 @@ function toggleReply() {
 </template>
 
 <style scoped>
+.comment-row__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.comment-row__toolbar button {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.comment-row__toolbar button:hover {
+  color: var(--accent);
+}
+
+.comment-row__toolbar button.is-liked {
+  color: var(--color-like);
+}
+
 .comment-row--modern .comment-row__reply-label {
   padding: 0;
   background: transparent;
