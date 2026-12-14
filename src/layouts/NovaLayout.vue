@@ -135,7 +135,10 @@ const mobileItems = computed(() => [
 
 const isHome = computed(() => route.name === 'Home')
 const isLayoutFill = computed(() => route.meta.layoutFill === true)
-const showMobileNav = computed(() => !isLayoutFill.value && (!isImmersive.value || route.name === 'Postdetail'))
+const showMobileNav = computed(() =>
+  route.name === 'Messages'
+  || (!isLayoutFill.value && (!isImmersive.value || route.name === 'Postdetail')),
+)
 
 const canAccessAdmin = computed(() => !!adminStore.token.value)
 const avatarText = computed(() => userInfo.name.trim().slice(0, 1) || '同')

@@ -25,6 +25,8 @@ const props = withDefaults(
     fill?: boolean
     /** 显示「插入音乐」按钮（发帖页），点击向父组件发 insert-music 事件 */
     musicEnabled?: boolean
+    /** 发帖页顶部已有发送按钮时，隐藏编辑器底部重复操作条 */
+    hideActions?: boolean
     placeholder?: string
   }>(),
   {
@@ -32,6 +34,7 @@ const props = withDefaults(
     compact: false,
     fill: false,
     musicEnabled: false,
+    hideActions: false,
     placeholder: '请输入正文',
   },
 )
@@ -667,7 +670,7 @@ watch(isPreview, (preview) => {
       />
     </div>
 
-    <div v-if="!fill" class="md-editor__actions">
+    <div v-if="!fill && !hideActions" class="md-editor__actions">
       <span class="md-editor__hint">Markdown，图片可粘贴，Ctrl+Enter 发送</span>
       <div
         class="md-editor__action md-editor__action--primary"
@@ -680,7 +683,7 @@ watch(isPreview, (preview) => {
         {{ isBusy ? '发送中…' : '发送' }}
       </div>
     </div>
-    <div v-else class="md-editor__actions md-editor__actions--fill">
+    <div v-else-if="fill && !hideActions" class="md-editor__actions md-editor__actions--fill">
       <span class="md-editor__fill-hint">支持 Markdown，图片可粘贴，Ctrl+Enter 发送</span>
       <div
         class="md-editor__action md-editor__action--primary"

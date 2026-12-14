@@ -42,6 +42,8 @@ const ImageShower = defineComponent({
       isDragging,
       panMode,
       panStyle,
+      panX,
+      panY,
       resetPan,
       clampPan,
       onPointerDown,
@@ -196,6 +198,76 @@ const ImageShower = defineComponent({
         go(dx < 0 ? 1 : -1)
     }
 
+    const touchPointers = new Map<number, { x: number, y: number }>()
+    let touchPanStart: { x: number, y: number, panX: number, panY: number } | null = null
+    let pinchStart: { distance: number, zoom: number } | null = null
+    let lastTap = { at: 0, x: 0, y: 0 }
+
+    function touchDistance() {
+      const points = [...touchPointers.values()]
+      if (points.length < 2)
+        return 0
+      return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+    }
+
+    function onTouchStart(event: PointerEvent) {
+      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      viewportRef.value?.setPointerCapture(event.pointerId)
+      if (touchPointers.size === 1) {
+        touchPanStart = { x: event.clientX, y: event.clientY, panX: panX.value, panY: panY.value }
+        pinchStart = null
+      }
+      else if (touchPointers.size === 2) {
+        pinchStart = { distance: touchDistance(), zoom: zoomPercent.value }
+        touchPanStart = null
+      }
+    }
+
+    function onTouchMove(event: PointerEvent) {
+      if (!touchPointers.has(event.pointerId))
+        return
+      touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (touchPointers.size >= 2 && pinchStart) {
+        const distance = touchDistance()
+        if (pinchStart.distance > 0)
+          setZoom(pinchStart.zoom * distance / pinchStart.distance)
+        event.preventDefault()
+        return
+      }
+      if (touchPointers.size === 1 && touchPanStart && zoomPercent.value > 100) {
+        panX.value = touchPanStart.panX + event.clientX - touchPanStart.x
+        panY.value = touchPanStart.panY + event.clientY - touchPanStart.y
+        clampPan()
+        event.preventDefault()
+      }
+    }
+
+    function onTouchEnd(event: PointerEvent) {
+      if (!touchPointers.has(event.pointerId))
+        return
+      touchPointers.delete(event.pointerId)
+      if (viewportRef.value?.hasPointerCapture(event.pointerId))
+        viewportRef.value.releasePointerCapture(event.pointerId)
+      if (touchPointers.size < 2)
+        pinchStart = null
+      if (touchPointers.size === 1) {
+        const point = [...touchPointers.values()][0]
+        touchPanStart = { x: point.x, y: point.y, panX: panX.value, panY: panY.value }
+        return
+      }
+      touchPanStart = null
+      if (touchPointers.size === 0 && zoomPercent.value === 100) {
+        const now = Date.now()
+        if (now - lastTap.at < 300 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30) {
+          setZoom(200)
+          lastTap.at = 0
+        }
+        else {
+          lastTap = { at: now, x: event.clientX, y: event.clientY }
+        }
+      }
+    }
+
     const handleKeydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         props.close()
@@ -243,7 +315,7 @@ const ImageShower = defineComponent({
           <span class="min-w-80px text-sm tabular-nums op-80">
             {hasMultiple.value ? `${currentIndex.value + 1} / ${props.imgs.length}` : ''}
           </span>
-          <div class="flex items-center gap-1 rounded-full bg-black/35 px-2 py-1 backdrop-blur">
+          <div class="flex max-w-[calc(100vw-96px)] items-center gap-1 overflow-x-auto rounded-full bg-black/35 px-2 py-1 backdrop-blur">
             <button
               class="h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 disabled:cursor-not-allowed hover:bg-white/15 disabled:op-30 hover:op-100"
               aria-label="缩小"
@@ -276,7 +348,7 @@ const ImageShower = defineComponent({
               适应
             </button>
             <a
-              class="h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100"
+              class="hidden h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100 sm:flex"
               href={currentUrl.value}
               target="_blank"
               rel="noopener noreferrer"
@@ -286,7 +358,7 @@ const ImageShower = defineComponent({
               <Icon icon="tabler:external-link" width="17" height="17" />
             </a>
             <a
-              class="h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100"
+              class="hidden h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100 sm:flex"
               href={currentUrl.value}
               download
               target="_blank"
@@ -296,16 +368,20 @@ const ImageShower = defineComponent({
             >
               <Icon icon="tabler:download" width="17" height="17" />
             </a>
-            <button
-              class="ml-1 h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none hover:bg-white"
-              style={{ backgroundColor: '#ffffff', color: '#111827' }}
-              aria-label="关闭"
-              onClick={() => props.close()}
-            >
-              <Icon icon="tabler:x" width="18" height="18" color="#111827" />
-            </button>
           </div>
         </div>
+
+        <button
+          type="button"
+          class="absolute right-3 top-3 z-10001 flex h-40px w-40px cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100"
+          aria-label="关闭图片预览"
+          onClick={(event) => {
+            event.stopPropagation()
+            props.close()
+          }}
+        >
+          <Icon icon="tabler:x" width="22" height="22" />
+        </button>
 
         <div
           ref={viewportRef}
@@ -315,17 +391,34 @@ const ImageShower = defineComponent({
           onWheel={handleWheel}
           onDblclick={handleDoubleClick}
           onPointerdown={(event) => {
-            onSwipeStart(event)
-            onPointerDown(event)
+            if (event.pointerType === 'touch') {
+              onSwipeStart(event)
+              onTouchStart(event)
+            }
+            else {
+              onPointerDown(event)
+            }
           }}
-          onPointermove={onPointerMove}
+          onPointermove={(event) => {
+            if (event.pointerType === 'touch')
+              onTouchMove(event)
+            else
+              onPointerMove(event)
+          }}
           onPointerup={(event) => {
-            onSwipeEnd(event)
-            onPointerUp(event)
+            if (event.pointerType === 'touch') {
+              onSwipeEnd(event)
+              onTouchEnd(event)
+            }
+            else {
+              onPointerUp(event)
+            }
           }}
           onPointercancel={(event) => {
-            onSwipeEnd(event)
-            onPointerUp(event)
+            if (event.pointerType === 'touch')
+              onTouchEnd(event)
+            else
+              onPointerUp(event)
           }}
         >
           {hasMultiple.value && (

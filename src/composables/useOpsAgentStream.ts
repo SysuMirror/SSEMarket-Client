@@ -788,16 +788,8 @@ export function useOpsAgentStream(shareKey?: string) {
   }
 
   function seedWelcomeMessages() {
-    const now = formatTime(new Date())
-    timeline.value = [
-      {
-        kind: 'assistant',
-        id: 'wel-1',
-        text: '我是小秋，论坛的事都能搭把手——查帖子、翻知识库、发帖评论，说一声就办。',
-        time: now,
-        status: 'done',
-      },
-    ]
+    // 不再插入默认助手消息；空时间线由 XiaoqiuV2View 的欢迎面板展示。
+    resetTimeline()
   }
 
   return {

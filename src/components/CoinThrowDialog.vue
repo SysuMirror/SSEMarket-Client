@@ -3,9 +3,9 @@ import type { CoinTargetType } from '@/api/coin/coin'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { cancelCoin, getCoinSummary, throwCoin } from '@/api/coin/coin'
 import coinPet from '@/assets/coin-dialog-pet.png'
-import coinIcon from '@/assets/coin-icon.png'
 import coinMascot1 from '@/assets/coin-mascot-1.png'
 import coinMascot2 from '@/assets/coin-mascot-2.png'
+import AnimeCoinIcon from '@/components/AnimeCoinIcon.vue'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 
@@ -162,8 +162,8 @@ async function submitCancel() {
           tabindex="-1"
         >
           <button
-              type="button"
-              class="coin-dlg__close"
+            type="button"
+            class="coin-dlg__close"
             aria-label="关闭"
             @click="emit('close')"
           >
@@ -226,7 +226,7 @@ async function submitCancel() {
 
           <div class="coin-dlg__foot">
             <span class="coin-dlg__balance">
-              <img class="coin-dlg__balance-coin" :src="coinIcon" alt="" aria-hidden="true">
+              <AnimeCoinIcon class="coin-dlg__balance-coin" width="18" height="18" />
               我的余额：<b>{{ balance === null ? '…' : balance }}</b> 币
             </span>
             <button

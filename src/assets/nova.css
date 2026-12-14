@@ -580,6 +580,10 @@ body.dark-mode .nova-shell {
     min-height: 0 !important;
   }
 
+  .nova-shell--layout-fill .nova-content--fill {
+    padding-bottom: var(--nova-mobile-nav-h, 72px);
+  }
+
   .nova-content--fill .message-center__panel--notice {
     min-height: 0 !important;
   }
@@ -1309,8 +1313,8 @@ body.dark-mode .nova-shell {
 @media (max-width: 680px) {
   .nova-topbar {
     min-height: 68px;
-    gap: 10px;
-    padding: 0 16px;
+    gap: clamp(6px, 2vw, 10px);
+    padding: 0 clamp(10px, 3vw, 16px);
   }
 
   .nova-search {
@@ -1327,6 +1331,7 @@ body.dark-mode .nova-shell {
 
   .nova-topbar__actions {
     gap: 7px;
+    margin-left: auto;
   }
 
   .nova-topbar__publish {
@@ -1450,6 +1455,18 @@ body.dark-mode .nova-shell {
 
   .nova-mobile-publish:active {
     background: #1060d8;
+  }
+}
+
+@media (max-width: 380px) {
+  .nova-topbar {
+    gap: 6px;
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .nova-topbar__actions {
+    gap: 5px;
   }
 }
 

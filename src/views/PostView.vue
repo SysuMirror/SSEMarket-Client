@@ -437,6 +437,7 @@ onUnmounted(() => {
           v-model="postContent"
           fill
           music-enabled
+          hide-actions
           placeholder="在这里写下正文…支持 Markdown，图片可粘贴或从工具栏插入"
           :submit-busy="submitting"
           @send="submitPost"
@@ -452,7 +453,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .post-page {
   width: 100%;
-  max-width: 920px;
+  max-width: 1120px;
   height: 100%;
   min-height: 0;
   flex: 1 1 auto;
@@ -486,7 +487,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--color-hr);
   flex-shrink: 0;
 }
@@ -1093,7 +1094,7 @@ onUnmounted(() => {
   }
 
   .post-page__editor {
-    min-height: clamp(240px, 46dvh, 560px);
+    min-height: 0;
     padding: 8px 8px 10px;
   }
 
