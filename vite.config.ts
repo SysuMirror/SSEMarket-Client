@@ -6,8 +6,15 @@ import UnoCSS from 'unocss/vite'
 import { defineConfig } from 'vite'
 import dnsPrefetchPlugin from './plugins/vite-plugin-dns-prefetch'
 // https://vitejs.dev/config/
-// VITE_BASE：测试环境按路径分流时用（例如 /zhangsan/）；不设就沿用主站的 /new/
-const base = process.env.VITE_BASE || (process.env.CF_PAGES ? '/' : '/new/')
+// 路由地址固定 /new/，静态资源按 package/release 隔离，避免灰度切换时混包。
+const routerBase = process.env.VITE_ROUTER_BASE || (process.env.CF_PAGES ? '/' : '/new/')
+const base = process.env.VITE_BASE || routerBase
+const releaseOutDir = process.env.VITE_RELEASE_OUT_DIR
+
+if (process.env.NODE_ENV === 'production' && !releaseOutDir) {
+  throw new Error('Refusing to build into the default dist directory. Use pnpm build:release <package> <release> [out-dir].')
+}
+
 export default defineConfig({
   base,
   // dev-only：本地开发经代理直连生产后端（构建产物不受影响）。
@@ -40,6 +47,8 @@ export default defineConfig({
     }),
   ],
   build: {
+    outDir: releaseOutDir || 'dist',
+    emptyOutDir: true,
     rollupOptions: {
       output: {
         manualChunks(id) {
