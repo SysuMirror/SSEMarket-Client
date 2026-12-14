@@ -16,6 +16,7 @@ import SkinDecorLayer from '@/components/skin/SkinDecorLayer.vue'
 import SkinShareAddDialog from '@/components/skin/SkinShareAddDialog.vue'
 import TitleCustomizeModal from '@/components/TitleCustomizeModal.vue'
 import XiaoqiuLauncher from '@/components/xiaoqiu/XiaoqiuLauncher.vue'
+import { installKeyboardInset } from '@/composables/useKeyboardInset'
 import { useSkin } from '@/composables/useSkin'
 import { isAdminPath } from '@/utils/adminAccess'
 import { reportDailyVisit } from './api/coin/coin'
@@ -23,6 +24,9 @@ import { getInfo, getSelfAllInfo } from './api/info/getInfo'
 import { ssoTry } from './api/sso/sso'
 import router from './router'
 import { useUserStore } from './store/userStore'
+
+// 软键盘弹出时给 <html> 挂 kb-open / 写 --kb-inset，样式据此让位（见 useKeyboardInset）
+installKeyboardInset()
 
 const { setUserInfo, userInfo, token, refreshToken, setToken, setRefreshToken } = useUserStore()
 const { refreshThemeState } = useSkin()

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import FloatingWidget from '@/components/FloatingWidget.vue'
 
 const dismissedKey = 'iwiki-floating-dismissed-until-v1'
@@ -15,10 +16,13 @@ function dismissedRecently(): boolean {
   }
 }
 
-const hidden = ref(dismissedRecently())
+const dismissed = ref(dismissedRecently())
+const route = useRoute()
+/** 手机端发帖页不挂入口：悬浮球会压住正文输入区的左下角 */
+const hidden = computed(() => dismissed.value || (window.innerWidth <= 768 && route.path === '/post'))
 
 function dismiss() {
-  hidden.value = true
+  dismissed.value = true
   try {
     localStorage.setItem(dismissedKey, String(Date.now() + dismissedForMs))
   }
@@ -66,25 +70,41 @@ function dismiss() {
 </template>
 
 <style scoped>
+/* 所有端统一为 56px 图标球：桌面端原先的宽药丸会压住右下角的内容按钮 */
 .iwiki-floating-entry {
-  right: max(24px, env(safe-area-inset-right, 0px));
-  bottom: calc(var(--music-bar-h, 0px) + 92px + env(safe-area-inset-bottom, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--music-bar-h, 0px) + 84px + env(safe-area-inset-bottom, 0px));
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
   min-height: 56px;
-  padding: 8px 14px 8px 10px;
+  padding: 5px;
   box-sizing: border-box;
   border: 1px solid var(--color-border-strong, rgba(71, 85, 105, 0.2));
-  border-radius: 30px;
+  border-radius: 50%;
   background: var(--color-ball-bg, #fff);
   color: var(--color-ball-text, #2c3d56);
   box-shadow: 0 4px 18px rgba(44, 61, 86, 0.14);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease;
+  transition: box-shadow 160ms ease;
+}
+
+.iwiki-floating-entry__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.iwiki-floating-entry__copy,
+.iwiki-floating-entry__arrow {
+  display: none;
 }
 
 .iwiki-floating-entry:hover {
@@ -116,6 +136,14 @@ function dismiss() {
   box-sizing: border-box;
   box-shadow: 0 1px 4px rgba(44, 61, 86, 0.3);
   -webkit-tap-highlight-color: transparent;
+}
+
+/* 透明热区：视觉上是小圆钮，实际可点范围向外扩到 40px 以上；
+   只向右上扩，不往入口本体上盖（否则点入口经常变成「关闭」） */
+.iwiki-floating-entry__close::after {
+  content: '';
+  position: absolute;
+  inset: -10px -10px 0 0;
 }
 
 .iwiki-floating-entry__close:hover {
@@ -173,29 +201,13 @@ function dismiss() {
     right: auto;
     bottom: calc(var(--layout-bottom-nav-h, calc(52px + env(safe-area-inset-bottom, 0px))) + 14px);
     left: max(12px, env(safe-area-inset-left, 0px));
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    width: 56px;
-    height: 56px;
-    min-height: 56px;
-    padding: 5px;
-    border-radius: 50%;
-  }
-
-  .iwiki-floating-entry__link {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    width: 100%;
-    height: 100%;
   }
 
   .iwiki-floating-entry__close {
-    top: -5px;
-    right: -5px;
-    width: 18px;
-    height: 18px;
+    top: -10px;
+    right: -10px;
+    width: 32px;
+    height: 32px;
   }
 
   .iwiki-floating-entry__logo {
@@ -206,15 +218,6 @@ function dismiss() {
   .iwiki-floating-entry__logo img {
     width: 24px;
     height: 24px;
-  }
-
-  .iwiki-floating-entry__copy strong {
-    font-size: 10px;
-  }
-
-  .iwiki-floating-entry__subtitle,
-  .iwiki-floating-entry__arrow {
-    display: none;
   }
 }
 

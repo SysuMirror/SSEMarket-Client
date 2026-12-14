@@ -22,6 +22,14 @@ import { POST_PARTITION_OPTIONS } from '@/constants/partitions'
 import { useUserStore } from '@/store/userStore'
 
 const router = useRouter()
+
+/** 返回：有上级走 back，无上级回首页（满屏编辑器里没有全局导航，需要自备返回入口） */
+function goBack() {
+  if ((window.history.state as { back?: string } | null)?.back)
+    router.back()
+  else
+    router.push('/')
+}
 const { userInfo } = useUserStore()
 const { current, drafts, addDraft, selectDraft, deleteDraft, updateDraft, syncDrafts } = useDraft()
 const partitions = ref([...POST_PARTITION_OPTIONS])
@@ -247,6 +255,9 @@ onUnmounted(() => {
     <article class="post-page__card" aria-label="发帖内容">
       <!-- 顶部操作条：标题 / 草稿下拉 / 帖子类型 / 发送 -->
       <header class="post-page__topbar">
+        <button type="button" class="post-page__back" aria-label="返回" title="返回" @click="goBack">
+          <Icon icon="tabler:arrow-left" width="18" height="18" aria-hidden="true" />
+        </button>
         <h1 class="post-page__heading">
           发帖
         </h1>
@@ -502,6 +513,34 @@ onUnmounted(() => {
   color: var(--color-text);
 }
 
+.post-page__back {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.post-page__back:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* 窄桌面/平板：顶栏放不下时整组换行，按钮文字不折行（原先「发送」会被挤出卡片） */
+.post-page__topbar {
+  flex-wrap: wrap;
+}
+
+.post-page__topbar button {
+  white-space: nowrap;
+}
+
 .post-page__topbar-spacer {
   flex: 1 1 auto;
 }
@@ -558,7 +597,7 @@ onUnmounted(() => {
 
 .post-page__drafts-trigger--active .post-page__drafts-badge {
   color: var(--color-button);
-  background: var(--accent);
+  background: var(--color-primary);
 }
 
 .post-page__drafts-caret {
@@ -1000,17 +1039,42 @@ onUnmounted(() => {
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* 卡片随内容生长、至少撑满视口：超长时由 .post-page 滚动（.content 在移动端是 overflow:hidden） */
+  /* 软键盘弹出（布局视口不收缩的浏览器）：把键盘占的高度让出来，正文区跟着收缩到键盘上方，
+     否则正文框被压在键盘底下只剩一行 */
+  html.kb-open .post-page {
+    padding-bottom: calc(var(--kb-inset, 0px) + 8px);
+  }
+
+  /* 输入时只留标题 + 正文：分区 / 私密 / 置顶与帖子类型两行收起，高度让给正文 */
+  html.kb-open .post-page__meta,
+  html.kb-open .post-page__kind {
+    display: none;
+  }
+
+  /* 卡片撑满可用高度（键盘弹出、视口变矮时正文区跟着收缩）；内容超长时由 .post-page 滚动 */
   .post-page__card {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     min-height: 100%;
   }
 
-  /* 顶栏单行紧凑：藏标题、图标化按钮，绝不换行 */
+  /* 顶栏紧凑：藏标题、图标化按钮；放不下时整组换行（加了返回按钮后 390 宽一行放不下） */
   .post-page__topbar {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
-    padding: 8px 12px;
+    padding: 8px 10px;
+  }
+
+  .post-page__back {
+    width: 40px;
+    height: 40px;
+  }
+
+  .post-page__ghost {
+    min-width: 40px;
+  }
+
+  .post-page__title-input {
+    min-height: 40px;
   }
 
   .post-page__heading {
@@ -1022,16 +1086,20 @@ onUnmounted(() => {
   }
 
   .post-page__drafts-trigger {
-    padding: 0 8px;
+    padding: 0 6px;
     flex-shrink: 0;
   }
 
+  /* 帖子类型独占一行（两个 tab 等宽）；返回 / 草稿 / 存草稿 / 发送 留在第一行 */
   .post-page__kind {
-    flex-shrink: 0;
+    order: 10;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex: 1 0 100%;
   }
 
   .post-page__kind-btn {
-    padding: 6px 10px;
+    padding: 6px 8px;
 
     /* 帖子类型 tab 激活态并入全站通道语言：主色 soft 底主色字
        （基准 = 顶部通道条 PartitionList；PC 方言「灰底黑字」不动） */
@@ -1051,7 +1119,7 @@ onUnmounted(() => {
   }
 
   .post-page__submit {
-    padding: 0 14px;
+    padding: 0 12px;
     flex-shrink: 0;
   }
 

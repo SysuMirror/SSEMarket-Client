@@ -1525,7 +1525,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 
 /* 发送：主色主按钮 */
 .send-btn {
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
 }
 
@@ -1673,7 +1673,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   height: 38px;
   /* 抽象对话气泡：圆形主体 + 左下小尾巴，呼应「和小秋聊天」 */
   border-radius: 50% 50% 50% 8px;
-  background: var(--accent);
+  background: var(--color-primary);
   box-shadow: 0 4px 18px var(--accent-soft);
 }
 

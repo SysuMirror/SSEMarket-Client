@@ -3,9 +3,12 @@ import { Icon } from '@iconify/vue'
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { exchangeAdminSession } from '@/api/admin'
+import { getRecommendationSettings } from '@/api/recommendation'
 import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
+import ModeButton from '@/components/ModeButton.vue'
 import SearchDialog from '@/components/SearchDialog.vue'
 import { useChat } from '@/composables/useChat'
+import { usePresence } from '@/composables/usePresence'
 import { useAdminAuthStore } from '@/store/adminAuthStore'
 import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { useNewPostsStore } from '@/store/newPostsStore'
@@ -21,20 +24,57 @@ const features = useFeatureFlagStore()
 const adminStore = useAdminAuthStore()
 const { chatNum, connect, disconnect } = useChat()
 const { noticeNum, refreshNoticeNum } = useNoticeStore()
-const { startPolling, stopPolling, newPostsNotification, hideNotification } = useNewPostsStore()
+const { startPolling, stopPolling, newPostsNotification, hideNotification, setRecommendationModeEnabled } = useNewPostsStore()
+const { start: startPresence, stop: stopPresence } = usePresence()
 const unreadTotal = computed(() => Number(chatNum.value || 0) + Number(noticeNum.unreadTotalNum || 0))
 
 const navOpen = ref(false)
 const moreOpen = ref(false)
-const collapsed = ref(false)
 const searchOpen = ref(false)
 const isPC = ref(window.innerWidth > 768)
 let previousOverflow = ''
+
+/* 侧栏收起：用户手动切换会记住；没手动选过时，窄桌面/平板（≤1024）默认收起成图标栏，
+   给内容区让出宽度。跨过断点时自动跟随宽度变化（不覆盖用户偏好）。 */
+const SIDEBAR_KEY = 'nova-sidebar-collapsed'
+const COMPACT_WIDTH = 1024
+
+function readCollapsed(): boolean {
+  try {
+    const saved = localStorage.getItem(SIDEBAR_KEY)
+    if (saved === '1')
+      return true
+    if (saved === '0')
+      return false
+  }
+  catch { /* localStorage 不可用时按宽度决定 */ }
+  return window.innerWidth <= COMPACT_WIDTH
+}
+
+const collapsed = ref(readCollapsed())
+let wasCompact = window.innerWidth <= COMPACT_WIDTH
+
+function setCollapsed(value: boolean) {
+  collapsed.value = value
+  try {
+    localStorage.setItem(SIDEBAR_KEY, value ? '1' : '0')
+  }
+  catch { /* 仅内存内生效 */ }
+}
 
 function syncIsPC() {
   isPC.value = window.innerWidth > 768
   if (isPC.value)
     navOpen.value = false
+}
+
+function onResize() {
+  syncIsPC()
+  const compact = window.innerWidth <= COMPACT_WIDTH
+  if (compact !== wasCompact) {
+    wasCompact = compact
+    collapsed.value = compact
+  }
 }
 
 function onNavKeydown(event: KeyboardEvent) {
@@ -151,12 +191,21 @@ function isActive(item: { to: string, exact?: boolean }) {
 }
 
 onMounted(() => {
-  window.addEventListener('resize', syncIsPC)
+  window.addEventListener('resize', onResize)
   window.addEventListener('keydown', onNavKeydown)
   void features.refresh()
   connect()
   refreshNoticeNum()
   startPolling()
+  if (isLogin.value) {
+    // 在线心跳（旧版布局有，Nova 之前漏了）：每分钟一次，切后台自动暂停
+    startPresence()
+    // 「为你推荐」开着时停掉新帖提醒：设置只在进入设置页时同步的话，其他页面会一直误提醒
+    void getRecommendationSettings().then((settings) => {
+      if (settings)
+        setRecommendationModeEnabled(settings.effective === 'recommend' || settings.mode === 'on')
+    }).catch(() => {})
+  }
   if (isLogin.value && !adminStore.token.value) {
     exchangeAdminSession()
       .then(session => adminStore.setSession(session.token, session.admin))
@@ -165,8 +214,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', syncIsPC)
+  window.removeEventListener('resize', onResize)
   window.removeEventListener('keydown', onNavKeydown)
+  stopPresence()
   document.body.style.overflow = previousOverflow
   document.body.classList.remove('nova-sidebar-open')
   document.body.style.removeProperty('--nova-sidebar-width')
@@ -198,7 +248,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
           :title="collapsed ? '展开侧边栏' : '收起侧边栏'"
-          @click="collapsed = !collapsed"
+          @click="setCollapsed(!collapsed)"
         >
           <Icon :icon="collapsed ? 'tabler:layout-sidebar-right-expand' : 'tabler:layout-sidebar-left-collapse'" width="17" height="17" />
         </button>
@@ -239,6 +289,17 @@ onBeforeUnmount(() => {
           <span class="nova-nav__icon"><Icon icon="tabler:message" width="19" height="19" /></span>
           <span>消息中心</span>
           <span v-if="unreadTotal" class="nova-nav__badge nova-nav__badge--count">{{ unreadTotal > 99 ? '99+' : unreadTotal }}</span>
+        </RouterLink>
+        <RouterLink
+          v-if="isLogin && userInfo.userID"
+          class="nova-nav__item"
+          :class="{ 'nova-nav__item--active': isActive({ to: `/user/${userInfo.userID}` }) }"
+          :to="`/user/${userInfo.userID}`"
+          title="我的主页"
+          @click="navOpen = false"
+        >
+          <span class="nova-nav__icon"><Icon icon="tabler:user" width="19" height="19" /></span>
+          <span>我的主页</span>
         </RouterLink>
         <RouterLink
           class="nova-nav__item"
@@ -307,6 +368,7 @@ onBeforeUnmount(() => {
         </button>
 
         <div class="nova-topbar__actions">
+          <ModeButton class="nova-icon-btn nova-topbar__mode" />
           <RouterLink
             v-if="features.isEnabled('music.enabled')"
             class="nova-icon-btn nova-topbar__mobile-quick"

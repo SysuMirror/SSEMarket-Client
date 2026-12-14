@@ -419,6 +419,18 @@ async function like() {
   color: var(--accent);
 }
 
+/* 触屏：楼层操作按钮加高到 40px，避免误触 */
+@media (max-width: 768px) {
+  .comment-row__toolbar {
+    gap: 10px;
+  }
+
+  .comment-row__toolbar button {
+    min-height: 40px;
+    padding: 2px 4px;
+  }
+}
+
 .comment-row__toolbar button.is-liked {
   color: var(--color-like);
 }

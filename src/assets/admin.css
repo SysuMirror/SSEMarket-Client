@@ -34,7 +34,7 @@
   gap: 48px;
   padding: 48px;
   color: var(--color-button);
-  background: var(--accent);
+  background: var(--color-primary);
 }
 
 .admin-auth-aside::after {
@@ -256,7 +256,7 @@
   flex: 0 0 auto;
   border-radius: 50%;
   color: var(--color-button);
-  background: var(--accent);
+  background: var(--color-primary);
   font-size: 13px;
   font-weight: 750;
 }
@@ -712,6 +712,15 @@
   font-size: 12px;
 }
 
+/* 平板竖屏与手机：小号按钮也保证 40px 点按面积（纯图标按钮原先只有 24px 宽） */
+@media (max-width: 820px) {
+  .admin-btn--sm,
+  .admin-btn--icon {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
 .admin-btn--icon {
   width: 34px;
   min-height: 34px;
@@ -748,7 +757,7 @@
 
 .admin-switch[aria-checked='true'] {
   border-color: var(--accent);
-  background: var(--accent);
+  background: var(--color-primary);
 }
 
 .admin-switch[aria-checked='true']::after {
@@ -774,6 +783,12 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 5px;
+}
+
+/* 页码按钮保持文字按钮的轻量外观，但要有可点面积（原先只有数字本身宽，手机上点不中） */
+.admin-pagination__buttons .admin-btn {
+  min-width: 36px;
+  padding: 6px 10px;
 }
 
 .admin-empty,
@@ -1166,6 +1181,15 @@
 
   .admin-pagination__buttons {
     justify-content: flex-start;
+  }
+
+  .admin-pagination__buttons .admin-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .admin-btn--sm {
+    min-height: 38px;
   }
 
   .admin-topbar__actions .admin-topbar__email {

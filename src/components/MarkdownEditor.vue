@@ -838,6 +838,14 @@ watch(isPreview, (preview) => {
   }
 }
 
+/* 触屏：工具按钮加到 40px（工具行可横向滑动，不会挤爆） */
+@media (max-width: 768px) {
+  .md-editor__tool {
+    width: 40px;
+    height: 40px;
+  }
+}
+
 /* 分组竖线 */
 .md-editor__sep {
   flex-shrink: 0;
@@ -1016,7 +1024,7 @@ watch(isPreview, (preview) => {
 
   /* 评论区发送:主色按钮 */
   &--primary {
-    background: var(--accent);
+    background: var(--color-primary);
     color: var(--color-button);
 
     &:hover {
@@ -1193,6 +1201,29 @@ watch(isPreview, (preview) => {
      那颗按钮本就无效。两处页面各有自己的提交入口，隐藏不影响提交 */
   .md-editor__actions--fill {
     display: none;
+  }
+}
+
+/* 触屏：工具栏分两行——第一行格式化工具（横向滑动），第二行表情 / 图片 / 附件 / 编辑预览。
+   单行时右组被压缩，按钮会和「编辑 / 预览」胶囊叠在一起。 */
+@media (max-width: 768px) {
+  .md-editor__toolbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .md-editor__tools {
+    flex: 1 1 100%;
+  }
+
+  .md-editor__tools-right {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .md-editor__mode-chip {
+    min-height: 36px;
   }
 }
 </style>

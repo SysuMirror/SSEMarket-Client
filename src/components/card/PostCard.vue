@@ -457,7 +457,7 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   margin-bottom: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-sm, 4px);
-  background: var(--accent);
+  background: var(--color-primary);
   color: #fff;
   font-size: 11px;
   font-weight: 700;
@@ -731,6 +731,13 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
 /* UserAvatar 根元素自带 --userImage 声明，须在同一元素上覆盖 */
 .note-card__avatar.user--compact {
   --userImage: 20px;
+}
+
+/* 触屏：头像放大到 40px，保证点按面积（桌面保留 20px 的紧凑排版） */
+@media (hover: none) and (pointer: coarse), (max-width: 768px) {
+  .note-card__avatar.user--compact {
+    --userImage: 40px;
+  }
 }
 
 .note-card__author {

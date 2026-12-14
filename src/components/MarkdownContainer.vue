@@ -122,7 +122,8 @@ md.renderer.rules.image = (tokens, idx) => {
   if (!token.attrs)
     return ''
   const src = token.attrs[srcIndex][1]
-  const alt = altIndex >= 0 ? `alt="${token.content}"` : ''
+  // 没写 alt 的图片按装饰图处理（alt=""），读屏不会念出一长串文件名
+  const alt = altIndex >= 0 ? ` alt="${token.content}"` : ' alt=""'
   const title = titleIndex >= 0 ? ` title="${token.attrs[titleIndex][1]}"` : ''
   // 添加懒加载属性
   return `<img src="${src}"${alt}${title} loading="lazy" />`

@@ -526,7 +526,8 @@ body.dark-mode .redbook-card__cover > span {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  color: var(--accent);
+  /* 浅色低饱和底配墨色文字（深色模式另有遮罩压暗底色，墨色依然可读） */
+  color: #1f2329;
   font-size: clamp(16px, 1.6vw, 21px);
   font-weight: 800;
   line-height: 1.45;
@@ -564,8 +565,8 @@ body.dark-mode .redbook-card__cover > span {
   gap: 3px;
   padding: 4px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  color: #334155;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f2329;
   font-size: 9px;
   font-weight: 700;
 }
@@ -805,6 +806,13 @@ body.dark-mode .redbook-card__cover > span {
   .redbook-card__actions {
     opacity: 1;
   }
+
+  /* 触屏上卡片底部指标的可点区域加高，避免误触相邻按钮 */
+  .redbook-card__like,
+  .redbook-card__browse,
+  .redbook-card__coin :deep(.coin-throw) {
+    min-height: 40px;
+  }
 }
 
 @media (max-width: 380px) {
@@ -816,6 +824,15 @@ body.dark-mode .redbook-card__cover > span {
   .redbook-card__meta {
     justify-content: flex-end;
     gap: 16px;
+  }
+}
+
+/* 平板竖屏（681~820px）：卡片底部指标同样保证点按面积 */
+@media (max-width: 820px) {
+  .redbook-card__like,
+  .redbook-card__browse,
+  .redbook-card__coin :deep(.coin-throw) {
+    min-height: 40px;
   }
 }
 

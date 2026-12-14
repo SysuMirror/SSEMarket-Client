@@ -408,9 +408,11 @@ onUnmounted(() => {
 
 .chat-placeholder__action {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 5px;
   margin-top: 18px;
+  white-space: nowrap;
   padding: 8px 15px;
   border: 1px solid var(--chat-border-strong);
   border-radius: var(--radius-full);

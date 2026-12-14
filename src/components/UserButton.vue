@@ -194,16 +194,16 @@ function handlePin() {
   }
 
   .user-buttons__btn {
-    width: 32px;
-    min-width: 32px;
-    min-height: 32px;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
     padding: 4px 0;
   }
 
   .user-buttons--compact .user-buttons__btn {
-    width: 26px;
-    min-width: 26px;
-    min-height: 26px;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
     padding: 2px 0;
   }
 }

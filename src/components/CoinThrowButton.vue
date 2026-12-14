@@ -133,6 +133,14 @@ function onChanged(nextMy: number, delta: number) {
     font-size: 12px;
   }
 
+  /* 触屏：点按面积与同排的「码住」一致 */
+  @media (max-width: 768px) {
+    &--muted,
+    &--prominent {
+      min-height: 40px;
+    }
+  }
+
   /* prominent：详情页操作行的描边药丸，与「码住」同构（币图 + 个数横排）。
      投过币后淡底填充——比「码住」的实心激活态轻一档，避免两个按钮抢视觉重心。 */
   &--prominent {

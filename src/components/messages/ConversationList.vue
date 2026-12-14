@@ -546,8 +546,10 @@ function formatContactTime(value?: string) {
 }
 
 .conversation-list__empty-action {
+  flex-shrink: 0;
   margin-top: 16px;
   padding: 7px 16px;
+  white-space: nowrap;
   border: 1px solid var(--chat-border-strong);
   border-radius: var(--radius-full);
   background: var(--color-card);

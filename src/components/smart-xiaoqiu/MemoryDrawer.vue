@@ -409,7 +409,7 @@ function timeLabel(iso: string) {
 
 /* 保存：主色主按钮 */
 .mem-btn.primary {
-  background: var(--accent);
+  background: var(--color-primary);
   border-color: var(--accent);
   color: var(--color-button);
 }

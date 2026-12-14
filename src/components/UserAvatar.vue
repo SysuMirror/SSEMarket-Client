@@ -152,7 +152,7 @@ function onProfileKeydown(event: KeyboardEvent) {
 
     .user-name {
       font-size: 0.9375rem;
-      line-height: 1.25;
+      line-height: 1.4;
     }
 
     .user-level {
@@ -204,6 +204,8 @@ function onProfileKeydown(event: KeyboardEvent) {
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
+    /* 行高留足：中文字形比 normal 行框高，line-height: normal 时 overflow: hidden 会切掉上下缘 */
+    line-height: 1.4;
 
     color: var(--color-user-text);
   }

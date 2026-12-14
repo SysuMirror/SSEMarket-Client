@@ -410,6 +410,15 @@ function entryStyle(entry: CommonEntry) {
   color: var(--color-text-secondary);
 }
 
+/* 触屏：快捷入口加高到 40px */
+@media screen and (max-width: 768px) {
+  .workbench__quick-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+}
+
 /* PC：4 列，配合 900px 容器保持留白 */
 @media screen and (min-width: 769px) {
   .workbench__grid {

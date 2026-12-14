@@ -42,6 +42,10 @@ export function applyColorMode() {
   const dark = colorMode.value === 'dark'
     || (colorMode.value === 'auto' && window.matchMedia(SYSTEM_DARK_QUERY).matches)
   document.body.classList.toggle('dark-mode', dark)
+  // 浏览器 UI（地址栏/状态栏）跟随页面底色，避免深色页配白色系统条
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (meta)
+    meta.setAttribute('content', dark ? '#111111' : '#f8f8f9')
 }
 
 // 系统深色偏好变化时实时跟随（仅 auto 模式生效）；模块加载时注册一次，单例存续无需解绑

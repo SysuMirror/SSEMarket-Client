@@ -366,7 +366,7 @@ defineExpose({ retry: loadImage })
     height: 16px;
     border-radius: var(--radius-full);
     border: 2px solid var(--color-card);
-    background: var(--accent);
+    background: var(--color-primary);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     cursor: pointer;
   }
@@ -376,7 +376,7 @@ defineExpose({ retry: loadImage })
     height: 16px;
     border-radius: var(--radius-full);
     border: 2px solid var(--color-card);
-    background: var(--accent);
+    background: var(--color-primary);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     cursor: pointer;
   }

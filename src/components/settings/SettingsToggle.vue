@@ -28,6 +28,7 @@ defineEmits<{
       :class="{ 'settings-toggle__switch--on': modelValue }"
       :disabled="disabled"
       role="switch"
+      :aria-label="title"
       :aria-checked="modelValue"
       @click="$emit('update:modelValue', !modelValue)"
     >
@@ -86,12 +87,19 @@ defineEmits<{
     -webkit-tap-highlight-color: transparent;
 
     &--on {
-      background: var(--accent);
+      background: var(--color-primary);
     }
 
     &:disabled {
       opacity: 0.55;
       cursor: not-allowed;
+    }
+
+    /* 透明热区：轨道只有 22px 高，实际可点范围上下各扩 9px（>= 40px） */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -9px -2px;
     }
   }
 

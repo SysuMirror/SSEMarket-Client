@@ -370,6 +370,9 @@ function openPost() {
 
   .nova-metric,
   .nova-post-card__metrics :deep(.coin-throw) {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 6px;
     font-size: 12px;
   }
 }

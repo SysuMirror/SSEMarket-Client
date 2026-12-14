@@ -74,7 +74,7 @@ onMounted(() => {
         <Icon icon="tabler:coin" width="18" height="18" aria-hidden="true" />
         <span>币中心</span>
       </div>
-      <button type="button" class="coin-page__refresh" :disabled="loading" @click="loadAll">
+      <button type="button" class="coin-page__refresh" aria-label="刷新" title="刷新" :disabled="loading" @click="loadAll">
         <Icon icon="tabler:refresh" width="15" height="15" aria-hidden="true" />
       </button>
     </header>
