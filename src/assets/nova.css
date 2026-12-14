@@ -203,6 +203,12 @@ body.dark-mode .nova-shell {
   text-align: center;
 }
 
+.nova-nav__more:hover,
+.nova-nav__more[aria-expanded='true'] {
+  background: transparent;
+  color: var(--nova-accent);
+}
+
 .nova-nav__item--more {
   font-size: 12px;
 }
