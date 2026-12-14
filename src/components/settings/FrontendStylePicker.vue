@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import type { Ref } from 'vue'
 import { Icon } from '@iconify/vue'
-import { inject, ref } from 'vue'
 import { useFrontendStyleStore } from '@/store/frontendStyleStore'
 
 const { style, setStyle } = useFrontendStyleStore()
-const isPC = inject<Ref<boolean>>('isPC', ref(false))
 </script>
 
 <template>
-  <section v-if="isPC" class="frontend-style-picker">
+  <section class="frontend-style-picker">
     <header>
       <h3>前端风格</h3>
       <p>选择你喜欢的首页信息流风格，设置只影响当前账号。</p>
@@ -26,7 +23,7 @@ const isPC = inject<Ref<boolean>>('isPC', ref(false))
           <i /><i /><i />
         </span>
         <span class="frontend-style-option__copy">
-          <b>简约风</b>
+          <b>默认模式</b>
           <small>单列时间线，安静阅读</small>
         </span>
         <Icon v-if="style === 'minimal'" icon="tabler:check" width="17" height="17" />
@@ -42,7 +39,7 @@ const isPC = inject<Ref<boolean>>('isPC', ref(false))
           <i /><i /><i /><i />
         </span>
         <span class="frontend-style-option__copy">
-          <b>小红书风</b>
+          <b>小红书模式</b>
           <small>双列卡片，发现更多内容</small>
         </span>
         <Icon v-if="style === 'redbook'" icon="tabler:check" width="17" height="17" />

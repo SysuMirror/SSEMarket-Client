@@ -333,6 +333,12 @@ const router = createRouter({
           component: () => import('@/views/admin/AdminVoiceView.vue'),
         },
         {
+          path: 'xiaoqiu',
+          name: 'AdminXiaoqiu',
+          meta: { title: '小秋模型' },
+          component: () => import('@/views/admin/AdminXiaoqiuView.vue'),
+        },
+        {
           path: 'audit-logs',
           name: 'AdminAuditLogs',
           meta: { title: '操作日志' },

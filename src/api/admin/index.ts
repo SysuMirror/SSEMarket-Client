@@ -11,6 +11,8 @@ import type {
   AdminUserList,
   AdminVoiceConfig,
   AdminVoiceTestResult,
+  AdminXiaoqiuLLMConfig,
+  AdminXiaoqiuLLMUpdate,
   AuditLogList,
   ExperienceGrant,
   ExperienceGrantList,
@@ -155,6 +157,17 @@ export function testAdminVoiceConnection(input: { api_key?: string, base_url?: s
   return adminRequest<AdminVoiceTestResult>('/auth/admin/voice/test', {
     method: 'POST',
     body: JSON.stringify(input),
+  }, { timeoutMs: 30000 })
+}
+
+export function getAdminXiaoqiuLLMConfig() {
+  return adminRequest<AdminXiaoqiuLLMConfig>('/auth/admin/xiaoqiu/llm', { method: 'GET' })
+}
+
+export function updateAdminXiaoqiuLLMConfig(config: AdminXiaoqiuLLMUpdate) {
+  return adminRequest<AdminXiaoqiuLLMConfig>('/auth/admin/xiaoqiu/llm', {
+    method: 'PUT',
+    body: JSON.stringify(config),
   }, { timeoutMs: 30000 })
 }
 

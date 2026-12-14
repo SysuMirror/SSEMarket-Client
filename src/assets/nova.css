@@ -1212,6 +1212,23 @@ body.dark-mode .nova-shell {
 }
 
 @media (max-width: 768px) {
+  .nova-shell {
+    --nova-mobile-nav-h: 72px;
+  }
+
+  .nova-shell .iwiki-floating-entry {
+    right: 16px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    min-height: 42px;
+    padding: 6px;
+    border-radius: 50%;
+  }
+
+  .nova-shell .iwiki-floating-entry__copy,
+  .nova-shell .iwiki-floating-entry__arrow {
+    display: none;
+  }
+
   .nova-sidebar {
     background: var(--nova-surface);
     box-shadow: var(--nova-shadow-lg);

@@ -128,6 +128,7 @@ const mobileItems = computed(() => [
 const isHome = computed(() => route.name === 'Home')
 const isLayoutFill = computed(() => route.meta.layoutFill === true)
 const isImmersive = computed(() => route.meta.immersive === true)
+const showMobileNav = computed(() => !isLayoutFill.value && (!isImmersive.value || route.name === 'Postdetail'))
 
 /** 详情弹层的来源页衬底：与旧布局一致，避免返回时首页重新拉取。 */
 const overlayBackground = shallowRef<{ component: unknown, path: string } | null>(null)
@@ -368,7 +369,7 @@ onBeforeUnmount(() => {
       </main>
     </div>
 
-    <nav v-show="!isImmersive && !isLayoutFill" class="nova-mobile-nav" aria-label="新版移动导航">
+    <nav v-show="showMobileNav" class="nova-mobile-nav" aria-label="新版移动导航">
       <template v-for="item in mobileItems" :key="item.to">
         <span v-if="item.center" class="nova-mobile-nav__spacer" />
         <RouterLink

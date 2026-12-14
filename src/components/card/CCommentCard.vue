@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import type { StaffAlias } from '@/api/staff/staff'
 import type { SubComment } from '@/types/comment'
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import {
   delCcomment,
   sendPComment,
 } from '@/api/editPostAndComment/editComment'
-import {
-  likeCommentComment,
-} from '@/api/SaveAndLike/SaveAndLike'
+import { likeCommentComment } from '@/api/SaveAndLike/SaveAndLike'
 import { fetchThreadStaffAliases } from '@/composables/useStaffAliases'
 
 import { useUserStore } from '@/store/userStore'
 import { debounceAsync } from '@/utils/debounced'
 import { buildMentionPrefix } from '@/utils/mention'
-import BasicInfo from '../BasicInfo.vue'
-import CommentToolbar from '../comment/CommentToolbar.vue'
+import CommentComposer from '../comment/CommentComposer.vue'
 import StaffReplyToggle from '../comment/StaffReplyToggle.vue'
 
 import MarkdownContainer from '../MarkdownContainer.vue'
@@ -29,8 +32,6 @@ const { subComment, pCommentId, postId } = defineProps<{
 }>()
 
 const UserButton = defineAsyncComponent(() => import('../UserButton.vue'))
-
-const MarkdownEditor = defineAsyncComponent(() => import('../MarkdownEditor.vue'))
 
 const commentButtonIsShow = ref(false)
 const commentContent = ref('')
@@ -49,12 +50,16 @@ watch(commentButtonIsShow, async (open) => {
 const { userInfo } = useUserStore()
 
 /** 是否显示删除入口：优先服务端 IsOwn（职位身份回复时 phone 判不出本人），否则退回 phone 比对 */
-const canManageSubComment = computed(() =>
-  subComment.isOwn === true || subComment.authorTelephone === userInfo.phone,
+const canManageSubComment = computed(
+  () =>
+    subComment.isOwn === true || subComment.authorTelephone === userInfo.phone,
 )
 
 const subCommentAuthorProfileId = computed(() => {
-  const s = subComment as SubComment & { AuthorID?: number, author_id?: number }
+  const s = subComment as SubComment & {
+    AuthorID?: number
+    author_id?: number
+  }
   const n = Number(s.authorID ?? s.AuthorID ?? s.author_id)
   if (Number.isFinite(n) && n > 0)
     return n
@@ -80,7 +85,7 @@ const formattedTime = computed(() => {
 })
 
 const replyTargetLabel = computed(() => {
-  if (!subComment.hasOwnProperty('userTargetName'))
+  if (!Object.prototype.hasOwnProperty.call(subComment, 'userTargetName'))
     return ''
   return subComment.userTargetName || '层主'
 })
@@ -131,9 +136,11 @@ const deleteDebounced = debounceAsync(async () => {
     showMsg('删除失败')
     return
   }
-  root.value?.dispatchEvent(new CustomEvent('comment-handle', {
-    bubbles: true,
-  }))
+  root.value?.dispatchEvent(
+    new CustomEvent('comment-handle', {
+      bubbles: true,
+    }),
+  )
 })
 
 async function submitComment() {
@@ -150,34 +157,36 @@ async function submitComment() {
       showMsg('评论失败')
       return
     }
-    root.value?.dispatchEvent(new CustomEvent('comment-handle', {
-      bubbles: true,
-    }))
+    root.value?.dispatchEvent(
+      new CustomEvent('comment-handle', {
+        bubbles: true,
+      }),
+    )
   }
   finally {
     commentSubmitting.value = false
   }
 }
 
+/* eslint-disable vue/no-mutating-props -- 乐观更新父组件持有的响应式子评论对象 */
 async function like() {
   const prevLiked = subComment.isLiked
   const prevNum = subComment.likeNum
   subComment.isLiked = !subComment.isLiked
   subComment.likeNum += subComment.isLiked ? 1 : -1
   try {
-    const res = await likeCommentComment(
-      subComment.ccommentID,
-      userInfo.phone,
-    )
+    const res = await likeCommentComment(subComment.ccommentID, userInfo.phone)
     if (!res) {
       subComment.isLiked = prevLiked
       subComment.likeNum = prevNum
       showMsg('点赞失败')
       return
     }
-    root.value?.dispatchEvent(new CustomEvent('comment-handle', {
-      bubbles: true,
-    }))
+    root.value?.dispatchEvent(
+      new CustomEvent('comment-handle', {
+        bubbles: true,
+      }),
+    )
   }
   catch (e) {
     subComment.isLiked = prevLiked
@@ -186,12 +195,17 @@ async function like() {
     showMsg('失败了:-(')
   }
 }
+/* eslint-enable vue/no-mutating-props */
 
 function toggleReply() {
   const opening = !commentButtonIsShow.value
   commentButtonIsShow.value = opening
   // 匿名帖作者已被脱敏为「匿名用户」，不预填 @前缀（避免无效提及）
-  if (opening && !commentContent.value.trim() && subComment.author !== '匿名用户') {
+  if (
+    opening
+    && !commentContent.value.trim()
+    && subComment.author !== '匿名用户'
+  ) {
     const prefix = buildMentionPrefix(subComment.author)
     if (prefix)
       commentContent.value = prefix
@@ -200,72 +214,74 @@ function toggleReply() {
 </script>
 
 <template>
-  <article ref="root" class="comment-row comment-row--sub">
-    <header class="comment-row__header">
-      <div class="comment-row__identity">
-        <UserAvatar
-          class="comment-row__avatar"
-          size="compact"
-          :src="subComment.authorAvatar"
-          :user-id="subCommentAuthorProfileId"
-          :user-phone="subComment.authorTelephone"
-          :user-identity="subComment.authorIdentity"
-          :user-name="subComment.author"
-          :user-score="subComment.authorScore"
-          :user-title="subComment.authorTitle"
+  <article ref="root" class="comment-row comment-row--modern comment-row--sub">
+    <UserAvatar
+      class="comment-row__avatar"
+      size="compact"
+      :src="subComment.authorAvatar"
+      :user-id="subCommentAuthorProfileId"
+      :user-identity="subComment.authorIdentity"
+    />
+    <div class="comment-row__main">
+      <header class="comment-row__header">
+        <span class="comment-row__author">{{ subComment.author }}</span>
+        <span v-if="replyTargetLabel" class="comment-row__reply-label">回复 {{ replyTargetLabel }}</span>
+        <time
+          class="comment-row__time"
+          :datetime="String(subComment.commentTime)"
+        >{{ formattedTime }}</time>
+        <UserButton
+          v-if="canManageSubComment"
+          compact
+          class="comment-row__actions"
+          :no-save="true"
+          :is-self="true"
+          :show-privacy="false"
+          @user-action="deleteDebounced"
+        />
+      </header>
+      <MarkdownContainer
+        class="comment-row__body"
+        :markdown-content="subComment.content || 'loading'"
+        :extra-mention-users="extraMentionUsers"
+      />
+      <div class="comment-row__toolbar">
+        <button
+          type="button"
+          :class="{ 'is-liked': subComment.isLiked }"
+          @click="like"
+        >
+          {{ subComment.isLiked ? "已赞" : "点赞" }}
+          {{ subComment.likeNum || "" }}
+        </button>
+        <button type="button" @click="toggleReply">
+          {{ commentButtonIsShow ? "取消回复" : "回复" }}
+        </button>
+      </div>
+      <div v-if="commentButtonIsShow" class="comment-compose">
+        <StaffReplyToggle v-model="staffReplyAs" :aliases="staffAliases" />
+        <CommentComposer
+          v-model="commentContent"
+          :submitting="commentSubmitting"
+          compact
+          placeholder="回复 TA…"
+          @send="submitComment"
         />
       </div>
-      <time class="comment-row__time" :datetime="String(subComment.commentTime)">{{ formattedTime }}</time>
-      <UserButton
-        v-if="canManageSubComment"
-        compact
-        class="comment-row__actions"
-        :no-save="true"
-        :is-self="true"
-        :show-privacy="false"
-        @user-action="deleteDebounced"
-      />
-    </header>
-    <div v-if="replyTargetLabel" class="comment-row__meta">
-      <span class="comment-row__reply-label">
-        回复 {{ replyTargetLabel }}
-      </span>
+      <slot name="showComment" />
     </div>
-    <MarkdownContainer
-      class="comment-row__body"
-      :markdown-content="subComment.content || 'loading'"
-      :extra-mention-users="extraMentionUsers"
-    />
-    <time class="comment-row__time comment-row__time--mobile" :datetime="String(subComment.commentTime)">{{ formattedTime }}</time>
-    <CommentToolbar
-
-      reply-align-end inline
-      :reply-open="commentButtonIsShow"
-      :show-sub-toggle="false"
-      @toggle-reply="toggleReply"
-    >
-      <template #leading>
-        <BasicInfo
-
-          layout="inline"
-          :time="subComment.commentTime"
-          :is-like="subComment.isLiked"
-          :like="subComment.likeNum"
-          nocomment hide-time
-          @like-change="like"
-        />
-      </template>
-    </CommentToolbar>
-    <div v-if="commentButtonIsShow" class="comment-compose">
-      <StaffReplyToggle v-model="staffReplyAs" :aliases="staffAliases" />
-      <MarkdownEditor
-        v-model="commentContent"
-        compact
-        placeholder="回复 TA…（@昵称+空格 可通知对方）"
-        :submit-busy="commentSubmitting"
-        @send="submitComment"
-      />
-    </div>
-    <slot name="showComment" />
   </article>
 </template>
+
+<style scoped>
+.comment-row--modern .comment-row__reply-label {
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.comment-row--modern .comment-row__time {
+  margin-left: auto;
+}
+</style>

@@ -222,3 +222,36 @@ export interface AdminVoiceTestResult {
   infer_ready?: boolean
   quota?: unknown
 }
+
+export interface AdminXiaoqiuEndpoint {
+  name: string
+  base_url: string
+  model: string
+  api_key_env: string
+  api_key?: string
+  has_api_key: boolean
+  extra_body?: Record<string, unknown>
+}
+
+export interface AdminXiaoqiuLLMConfig {
+  llm: {
+    endpoints: AdminXiaoqiuEndpoint[]
+    request_timeout_seconds: number
+    retry_attempts: number
+    breaker_failure_threshold: number
+    breaker_cooldown_seconds: number
+  }
+  chain: Array<{ name: string, model: string, breaker: string }>
+  breakers: Record<string, string>
+  source: string
+}
+
+export interface AdminXiaoqiuLLMUpdate {
+  llm: {
+    endpoints: Array<Omit<AdminXiaoqiuEndpoint, 'has_api_key'>>
+    request_timeout_seconds: number
+    retry_attempts: number
+    breaker_failure_threshold: number
+    breaker_cooldown_seconds: number
+  }
+}

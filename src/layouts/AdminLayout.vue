@@ -26,6 +26,7 @@ const navigation = [
   { path: '/admin/admins', title: '管理员', icon: 'tabler:user-shield' },
   { path: '/admin/keys', title: '邀请码', icon: 'tabler:key' },
   { path: '/admin/voice', title: 'Voice Studio', icon: 'tabler:microphone' },
+  { path: '/admin/xiaoqiu', title: '小秋模型', icon: 'tabler:robot' },
   { path: '/admin/audit-logs', title: '操作日志', icon: 'tabler:history' },
 ]
 

@@ -1,26 +1,35 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import type { Comment } from '@/types/comment'
-import { computed, defineAsyncComponent, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  inject,
+  nextTick,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { delComment, sendPComment } from '@/api/editPostAndComment/editComment'
 import { likeRatingComment } from '@/api/rating'
-import {
-  likePostComment,
-} from '@/api/SaveAndLike/SaveAndLike'
+import { likePostComment } from '@/api/SaveAndLike/SaveAndLike'
 
 import { useUserStore } from '@/store/userStore'
 import { debounceAsync } from '@/utils/debounced'
 import { buildMentionPrefix } from '@/utils/mention'
 import { scrollElementBelowHeader } from '@/utils/scrollBelowHeader'
-import BasicInfo from '../BasicInfo.vue'
-
-import CommentToolbar from '../comment/CommentToolbar.vue'
+import CommentComposer from '../comment/CommentComposer.vue'
 import MarkdownContainer from '../MarkdownContainer.vue'
 import { showMsg } from '../MessageBox'
 import UserAvatar from '../UserAvatar.vue'
 import UserButton from '../UserButton.vue'
 
-const { comment, postId, commentable = true, isDense = false, likeMode = 'post' } = defineProps<{
+const {
+  comment,
+  postId,
+  commentable = true,
+  likeMode = 'post',
+} = defineProps<{
   comment: Comment
   postId: number
   commentable?: boolean
@@ -28,10 +37,8 @@ const { comment, postId, commentable = true, isDense = false, likeMode = 'post' 
   likeMode?: 'post' | 'rating'
 }>()
 
-const CCommentCard = defineAsyncComponent(() => import('@/components/card/CCommentCard.vue'))
-
-const MarkdownEditor = defineAsyncComponent(
-  () => import('../MarkdownEditor.vue'),
+const CCommentCard = defineAsyncComponent(
+  () => import('@/components/card/CCommentCard.vue'),
 )
 
 const root = useTemplateRef('root')
@@ -55,7 +62,10 @@ if (dismissInlineReplies) {
 
 const { userInfo } = useUserStore()
 
-type CommentWithAuthorKeys = Comment & { authorID?: number, author_id?: number }
+type CommentWithAuthorKeys = Comment & {
+  authorID?: number
+  author_id?: number
+}
 
 const commentAuthorProfileId = computed(() => {
   const c = comment as CommentWithAuthorKeys
@@ -125,9 +135,11 @@ const deleteDebounced = debounceAsync(async () => {
     showMsg('删除失败')
     return
   }
-  root.value?.dispatchEvent(new CustomEvent('comment-handle', {
-    bubbles: true,
-  }))
+  root.value?.dispatchEvent(
+    new CustomEvent('comment-handle', {
+      bubbles: true,
+    }),
+  )
 })
 
 async function submitComment() {
@@ -144,9 +156,11 @@ async function submitComment() {
       showMsg('评论失败')
       return
     }
-    root.value?.dispatchEvent(new CustomEvent('comment-handle', {
-      bubbles: true,
-    }))
+    root.value?.dispatchEvent(
+      new CustomEvent('comment-handle', {
+        bubbles: true,
+      }),
+    )
   }
   finally {
     commentSubmitting.value = false
@@ -159,7 +173,10 @@ async function scrollToFirstSubComment() {
   if (!thread)
     return
   const first = thread.querySelector('.comment-row--sub') as HTMLElement | null
-  scrollElementBelowHeader(first ?? thread, { behavior: 'smooth', extraGap: 12 })
+  scrollElementBelowHeader(first ?? thread, {
+    behavior: 'smooth',
+    extraGap: 12,
+  })
 }
 
 watch(showSubComment, (open) => {
@@ -171,7 +188,11 @@ function toggleReply() {
   const opening = !commentButtonIsShow.value
   commentButtonIsShow.value = opening
   // 匿名帖作者已被脱敏为「匿名用户」，不预填 @前缀（避免无效提及）
-  if (opening && !commentContent.value.trim() && comment.Author !== '匿名用户') {
+  if (
+    opening
+    && !commentContent.value.trim()
+    && comment.Author !== '匿名用户'
+  ) {
     const prefix = buildMentionPrefix(comment.Author)
     if (prefix)
       commentContent.value = prefix
@@ -179,32 +200,35 @@ function toggleReply() {
   // 展开的编辑器滚入可视区：位于屏幕下部时键盘一弹就把它推出视野
   if (opening) {
     void nextTick(() => {
-      root.value?.querySelector('.comment-compose')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      root.value
+        ?.querySelector('.comment-compose')
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     })
   }
 }
 
+/* eslint-disable vue/no-mutating-props -- 乐观更新父组件持有的响应式评论对象 */
 async function like() {
   const prevLiked = comment.IsLiked
   const prevNum = comment.LikeNum
   comment.IsLiked = !comment.IsLiked
   comment.LikeNum += comment.IsLiked ? 1 : -1
   try {
-    const res = likeMode === 'rating'
-      ? await likeRatingComment(comment.PcommentID)
-      : await likePostComment(
-          comment.PcommentID,
-          userInfo.phone,
-        )
+    const res
+      = likeMode === 'rating'
+        ? await likeRatingComment(comment.PcommentID)
+        : await likePostComment(comment.PcommentID, userInfo.phone)
     if (!res) {
       comment.IsLiked = prevLiked
       comment.LikeNum = prevNum
       showMsg('点赞失败')
       return
     }
-    root.value?.dispatchEvent(new CustomEvent('comment-handle', {
-      bubbles: true,
-    }))
+    root.value?.dispatchEvent(
+      new CustomEvent('comment-handle', {
+        bubbles: true,
+      }),
+    )
   }
   catch (e) {
     comment.IsLiked = prevLiked
@@ -213,101 +237,189 @@ async function like() {
     showMsg('失败了:-(')
   }
 }
+/* eslint-enable vue/no-mutating-props */
 </script>
 
 <template>
-  <article ref="root" class="comment-row">
-    <header v-if="!isDense" class="comment-row__header">
-      <div class="comment-row__identity">
-        <UserAvatar
-          class="comment-row__avatar"
-          size="compact"
-          :src="comment.AuthorAvatar"
-          :user-id="commentAuthorProfileId"
-          :user-phone="comment.AuthorTelephone"
-          :user-identity="comment.AuthorIdentity"
-          :user-name="comment.Author"
-          :user-score="comment.AuthorScore"
+  <article ref="root" class="comment-row comment-row--modern">
+    <UserAvatar
+      class="comment-row__avatar"
+      size="compact"
+      :src="comment.AuthorAvatar"
+      :user-id="commentAuthorProfileId"
+      :user-identity="comment.AuthorIdentity"
+    />
+    <div class="comment-row__main">
+      <header class="comment-row__header">
+        <span class="comment-row__author">{{ comment.Author }}</span>
+        <time
+          class="comment-row__time"
+          :datetime="String(comment.CommentTime)"
+        >{{ formattedTime }}</time>
+        <UserButton
+          v-if="userInfo.phone === comment.AuthorTelephone"
+          compact
+          class="comment-row__actions"
+          :no-save="true"
+          :is-self="true"
+          :show-privacy="false"
+          @user-action="deleteDebounced"
+        />
+      </header>
+      <div v-if="$slots['right-extension']" class="rating-display-area">
+        <slot name="right-extension" />
+      </div>
+      <MarkdownContainer
+        class="comment-row__body"
+        :markdown-content="comment.Content || 'loading'"
+        :extra-mention-users="extraMentionUsers"
+      />
+      <div v-if="commentable" class="comment-row__toolbar">
+        <button
+          type="button"
+          :class="{ 'is-liked': comment.IsLiked }"
+          @click="like"
+        >
+          {{ comment.IsLiked ? "已赞" : "点赞" }} {{ comment.LikeNum || "" }}
+        </button>
+        <button type="button" @click="toggleReply">
+          {{ commentButtonIsShow ? "取消回复" : "回复" }}
+        </button>
+        <button
+          v-if="comment.SubComments.length"
+          type="button"
+          @click="showSubComment = !showSubComment"
+        >
+          {{ showSubComment ? "收起" : "展开" }}
+          {{ comment.SubComments.length }}
+        </button>
+      </div>
+      <div v-if="commentButtonIsShow && commentable" class="comment-compose">
+        <CommentComposer
+          v-model="commentContent"
+          :submitting="commentSubmitting"
+          compact
+          placeholder="回复这条评论…"
+          @send="submitComment"
         />
       </div>
-      <time class="comment-row__time" :datetime="String(comment.CommentTime)">{{ formattedTime }}</time>
-      <UserButton
-        compact
-        class="comment-row__actions"
-        :no-save="true"
-        :is-self="userInfo.phone === comment.AuthorTelephone"
-        :show-privacy="false"
-        @user-action="deleteDebounced"
-      />
-    </header>
-    <div v-if="$slots['right-extension']" class="rating-display-area">
-      <slot name="right-extension" />
-    </div>
-    <MarkdownContainer
-      class="comment-row__body"
-      :markdown-content="comment.Content || 'loading'"
-      :extra-mention-users="extraMentionUsers"
-    />
-    <time class="comment-row__time comment-row__time--mobile" :datetime="String(comment.CommentTime)">{{ formattedTime }}</time>
-    <CommentToolbar
-      v-if="commentable"
-
-      reply-align-end inline
-      :reply-open="commentButtonIsShow"
-      :sub-count="comment.SubComments.length"
-      :sub-open="showSubComment"
-      @toggle-reply="toggleReply"
-      @toggle-sub="showSubComment = !showSubComment"
-    >
-      <template #leading>
-        <BasicInfo
-          hide-time
-          layout="inline"
-          :time="comment.CommentTime"
-          :comment="comment.SubComments.length"
-          :nocomment="!commentable"
-          :is-like="comment.IsLiked"
-          :like="comment.LikeNum"
-          @like-change="like"
+      <div
+        v-if="
+          comment.SubComments
+            && comment.SubComments.length > 0
+            && showSubComment
+        "
+        ref="subThread"
+        class="sub-comments-thread"
+      >
+        <CCommentCard
+          v-for="subComment in comment.SubComments"
+          :key="subComment.ccommentID"
+          class="w-full"
+          :p-comment-id="comment.PcommentID"
+          :sub-comment="subComment"
+          :post-id="postId"
         />
-      </template>
-    </CommentToolbar>
-    <div v-else class="comment-row__footer">
-      <BasicInfo
-        hide-time
-        layout="inline"
-        :time="comment.CommentTime"
-        nocomment
-        :is-like="comment.IsLiked"
-        :like="comment.LikeNum"
-        @like-change="like"
-      />
-    </div>
-    <div
-      v-if="commentButtonIsShow && commentable"
-      class="comment-compose"
-    >
-      <MarkdownEditor
-        v-model="commentContent"
-        compact
-        placeholder="写下你的回复…（输入 @昵称 可通知对方，后接空格）"
-        :submit-busy="commentSubmitting"
-        @send="submitComment"
-      />
-    </div>
-    <div
-      v-if="comment.SubComments && comment.SubComments.length > 0 && showSubComment"
-      ref="subThread"
-      class="sub-comments-thread"
-    >
-      <CCommentCard
-        v-for="subComment in comment.SubComments"
-        :key="subComment.ccommentID"
-        class="w-full"
-        :p-comment-id="comment.PcommentID"
-        :sub-comment="subComment"
-        :post-id="postId"
-      />
+      </div>
     </div>
   </article>
 </template>
+
+<style scoped>
+.comment-row--modern {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-hr);
+}
+
+.comment-row--modern .comment-row__avatar {
+  width: 36px;
+  flex: 0 0 36px;
+}
+
+.comment-row--modern .comment-row__avatar :deep(.user) {
+  width: 36px;
+  min-height: 36px;
+}
+
+.comment-row--modern .comment-row__avatar :deep(.user-avatar) {
+  width: 36px;
+  height: 36px;
+}
+
+.comment-row__main {
+  min-width: 0;
+  flex: 1;
+}
+
+.comment-row--modern .comment-row__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.comment-row__author {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comment-row--modern .comment-row__time {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.comment-row--modern .comment-row__actions {
+  display: none;
+}
+
+.comment-row--modern:hover .comment-row__actions,
+.comment-row--modern:focus-within .comment-row__actions {
+  display: block;
+}
+
+.comment-row--modern .comment-row__body {
+  padding-left: 0;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.comment-row__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.comment-row__toolbar button {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.comment-row__toolbar button.is-liked {
+  color: var(--color-like);
+}
+
+.comment-row--modern .comment-compose {
+  margin-top: 10px;
+}
+
+.comment-row--modern .sub-comments-thread {
+  margin-left: 0;
+  padding-left: 12px;
+  background: transparent;
+  border-left: 1px solid var(--color-border-strong);
+}
+</style>

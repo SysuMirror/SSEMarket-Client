@@ -377,6 +377,45 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+@media (max-width: 768px) {
+  .nova-home {
+    padding-top: 2px;
+  }
+
+  .nova-section-head {
+    display: block;
+    margin: 0 0 10px;
+  }
+
+  .nova-section-head h2 {
+    font-size: 18px;
+  }
+
+  .nova-section-head p {
+    display: none;
+  }
+
+  .nova-feed-controls {
+    margin-top: 10px;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .nova-tabs {
+    flex: 1;
+    gap: 18px;
+  }
+
+  .nova-tab {
+    min-height: 36px;
+    padding: 0 2px;
+  }
+
+  .nova-sort-select {
+    flex: 0 0 auto;
+  }
+}
+
 .nova-post-card__comment-like {
   display: inline-flex;
   flex: 0 0 auto;
