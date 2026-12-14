@@ -5,10 +5,10 @@
  */
 
 .nova-shell {
-  --nova-bg: #f7f8fb;
+  --nova-bg: #f4f8ff;
   --nova-surface: #ffffff;
-  --nova-surface-2: #f1f4f9;
-  --nova-surface-3: #eaf0fa;
+  --nova-surface-2: #eef4ff;
+  --nova-surface-3: #e4eeff;
   --nova-ink: #171a21;
   --nova-ink-soft: #424956;
   --nova-muted: #7b8494;
@@ -193,6 +193,17 @@ body.dark-mode .nova-shell {
 .nova-nav__item:hover {
   background: var(--nova-surface-2);
   color: var(--nova-ink);
+}
+
+.nova-nav__more {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.nova-nav__item--more {
+  font-size: 12px;
 }
 
 .nova-nav__item--active {
@@ -1782,10 +1793,10 @@ body.dark-mode .nova-shell {
 }
 
 .nova-post-card:hover {
-  border-color: var(--nova-line);
+  border-color: color-mix(in srgb, var(--nova-accent) 24%, var(--nova-line));
   background: var(--nova-surface-2);
-  box-shadow: none;
-  transform: none;
+  box-shadow: 0 8px 22px rgba(26, 124, 248, 0.09);
+  transform: translateY(-1px);
 }
 
 .nova-post-card {

@@ -26,6 +26,7 @@ const { startPolling, stopPolling, newPostsNotification, hideNotification } = us
 const unreadTotal = computed(() => Number(chatNum.value || 0) + Number(noticeNum.unreadTotalNum || 0))
 
 const navOpen = ref(false)
+const moreOpen = ref(false)
 const collapsed = ref(false)
 const searchOpen = ref(false)
 const isPC = ref(window.innerWidth > 768)
@@ -100,21 +101,28 @@ const navItems = computed(() => {
     { label: '课程', icon: 'tabler:school', to: '/course' },
     { label: '打分', icon: 'tabler:star', to: '/rating' },
     { label: '小说', icon: 'tabler:book-2', to: '/novel' },
-    { label: '排行榜', icon: 'tabler:chart-bar', to: '/ranking' },
   ]
   if (features.isEnabled('xiaoqiu.enabled')) {
     items.push({ label: '小秋', icon: 'tabler:sparkles', to: '/smart-xiaoqiu' })
   }
-  if (features.isEnabled('music.enabled')) {
-    items.push({ label: '音乐', icon: 'tabler:music', to: '/music' })
-  }
-  if (features.isEnabled('shop.enabled')) {
-    items.push({ label: '商城', icon: 'tabler:shopping-bag', to: '/shop' })
-  }
-  items.push(
+  return items
+})
+
+const moreNavItems = computed(() => {
+  const items = [
+    { label: '排行榜', icon: 'tabler:chart-bar', to: '/ranking' },
+    { label: '收藏', icon: 'tabler:bookmark', to: '/save' },
+    { label: '历史', icon: 'tabler:history', to: '/history' },
+    { label: '反馈', icon: 'tabler:message-report', to: '/feedback' },
     { label: '简历', icon: 'tabler:file-text', to: '/resume' },
     { label: '工作台', icon: 'tabler:apps', to: '/workbench' },
-  )
+  ]
+  if (features.isEnabled('music.enabled')) {
+    items.splice(1, 0, { label: '音乐', icon: 'tabler:music', to: '/music' })
+  }
+  if (features.isEnabled('shop.enabled')) {
+    items.splice(2, 0, { label: '商城', icon: 'tabler:shopping-bag', to: '/shop' })
+  }
   return items
 })
 
@@ -222,33 +230,6 @@ onBeforeUnmount(() => {
         <span class="nova-nav__label">个人</span>
         <RouterLink
           class="nova-nav__item"
-          :class="{ 'nova-nav__item--active': isActive({ to: '/save' }) }"
-          to="/save"
-          @click="navOpen = false"
-        >
-          <span class="nova-nav__icon"><Icon icon="tabler:bookmark" width="19" height="19" /></span>
-          <span>收藏</span>
-        </RouterLink>
-        <RouterLink
-          class="nova-nav__item"
-          :class="{ 'nova-nav__item--active': isActive({ to: '/history' }) }"
-          to="/history"
-          @click="navOpen = false"
-        >
-          <span class="nova-nav__icon"><Icon icon="tabler:history" width="19" height="19" /></span>
-          <span>历史</span>
-        </RouterLink>
-        <RouterLink
-          class="nova-nav__item"
-          :class="{ 'nova-nav__item--active': isActive({ to: '/feedback' }) }"
-          to="/feedback"
-          @click="navOpen = false"
-        >
-          <span class="nova-nav__icon"><Icon icon="tabler:message-report" width="19" height="19" /></span>
-          <span>反馈</span>
-        </RouterLink>
-        <RouterLink
-          class="nova-nav__item"
           :class="{ 'nova-nav__item--active': isActive({ to: '/messages' }) }"
           to="/messages"
           @click="navOpen = false"
@@ -274,6 +255,30 @@ onBeforeUnmount(() => {
           <span class="nova-nav__icon"><Icon icon="tabler:shield" width="19" height="19" /></span>
           <span>平台管理</span>
         </RouterLink>
+
+        <button
+          type="button"
+          class="nova-nav__item nova-nav__more"
+          :aria-expanded="moreOpen"
+          @click="moreOpen = !moreOpen"
+        >
+          <span class="nova-nav__icon"><Icon :icon="moreOpen ? 'tabler:chevron-up' : 'tabler:dots'" width="19" height="19" /></span>
+          <span>{{ moreOpen ? '收起更多' : '更多' }}</span>
+        </button>
+        <template v-if="moreOpen">
+          <RouterLink
+            v-for="item in moreNavItems"
+            :key="item.to"
+            class="nova-nav__item nova-nav__item--more"
+            :class="{ 'nova-nav__item--active': isActive(item) }"
+            :to="item.to"
+            :title="item.label"
+            @click="navOpen = false"
+          >
+            <span class="nova-nav__icon"><Icon :icon="item.icon" width="18" height="18" /></span>
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </template>
       </nav>
 
       <div class="nova-sidebar__footer">
