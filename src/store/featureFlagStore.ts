@@ -29,7 +29,11 @@ function isEnabled(key: string): boolean {
   return enabled.value[key] === true
 }
 
-function refresh(): Promise<void> {
+/** 已加载过则直接复用（布局层与入口都会调用，避免同一次进入重复请求）；force 用于手动刷新。 */
+function refresh(force = false): Promise<void> {
+  if (loaded.value && !force) {
+    return Promise.resolve()
+  }
   if (!refreshPromise) {
     refreshPromise = runRefresh().finally(() => {
       refreshPromise = null

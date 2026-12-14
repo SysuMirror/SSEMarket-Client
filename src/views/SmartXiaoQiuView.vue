@@ -129,7 +129,7 @@ const greeting = computed(() => {
   return '晚上好，想聊点什么？'
 })
 
-const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.png`
+const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
 
 function scrollToBottom(force = false) {
   if (!force && !stickToBottom.value)

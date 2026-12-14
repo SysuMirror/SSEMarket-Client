@@ -12,7 +12,7 @@ type FeedTab = 'latest' | 'hot' | 'featured'
 
 const route = useRoute()
 const { userInfo } = useUserStore()
-const { setRecommendationFeedActive } = useNewPostsStore()
+const { setRecommendationFeedActive, seedHomePosts } = useNewPostsStore()
 
 const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
@@ -88,6 +88,9 @@ async function loadFeed(reset = true) {
     offset.value += result.posts.length
     hasMore.value = result.posts.length >= PAGE_SIZE
     loaded.value = true
+    // 时间序的正常帖与新帖轮询口径一致：首屏结果直接播种轮询基线，省掉一次重复请求
+    if (reset && activeTab.value === 'latest' && sortOrder.value === 'time_desc')
+      seedHomePosts(result.posts.map(post => post.PostID), result.total)
   }
   catch (cause) {
     if (seq !== requestSeq)
@@ -158,11 +161,13 @@ function setupLoadMore() {
   loadMoreObserver.observe(loadMoreEl.value)
 }
 
+// 只在列表本身变化（重置/追加）时重新挂观察器；不深度监听，
+// 否则点赞等改动任意帖子的字段都会触发一次全列表 querySelectorAll。
 watch(allPosts, async () => {
   await nextTick()
   setupReveal()
   setupLoadMore()
-}, { deep: true })
+})
 
 onMounted(async () => {
   await loadFeed(true)

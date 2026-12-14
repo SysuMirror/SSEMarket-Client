@@ -1,5 +1,5 @@
+import type { Howl } from 'howler'
 import type { MusicSummary } from '@/api/music/uploadMusic'
-import { Howl } from 'howler'
 import { computed, ref } from 'vue'
 import { reportMusicPlayed } from '@/api/music/controlMusic'
 import { getMusicList } from '@/api/music/getMusicList'
@@ -52,6 +52,17 @@ const playError = ref('')
 let howl: Howl | null = null
 let progressTimer: number | null = null
 let restored = false
+/** howler 播放器本体：首次点播时才加载，不进首屏 chunk（并发点播共享同一个加载过程） */
+let howlerPromise: Promise<typeof Howl> | null = null
+/** 播放器加载中：期间忽略「切换播放/暂停」，避免重复起播同一首 */
+let pendingLoad = false
+/** 每次切歌自增：加载期间又点了别的歌时，旧的加载结果作废 */
+let loadSeq = 0
+
+function loadHowler(): Promise<typeof Howl> {
+  howlerPromise ??= import('howler').then(m => m.Howl)
+  return howlerPromise
+}
 
 function persistState() {
   try {
@@ -113,55 +124,67 @@ function onTrackEnd() {
   nextTrack(true)
 }
 
-function loadHowl(music: MusicSummary) {
+async function loadHowl(music: MusicSummary) {
+  const seq = ++loadSeq
   howl?.unload()
+  howl = null
   progress.value = 0
   duration.value = music.durationSec
   playError.value = ''
-  howl = new Howl({
-    src: [musicFileURL(music.musicID)],
-    format: [music.format],
-    html5: true, // 原生流式播放，支持 Range/Seek，不整段缓冲
-    preload: 'metadata',
-    volume: volume.value,
-    onload: () => {
-      if (howl) {
-        const d = howl.duration()
-        if (Number.isFinite(d) && d > 0)
-          duration.value = Math.round(d)
-      }
-    },
-    onplay: () => {
-      isPlaying.value = true
-      startProgressTimer()
-    },
-    onpause: () => {
-      isPlaying.value = false
-      stopProgressTimer()
-    },
-    onend: onTrackEnd,
-    onloaderror: () => {
-      isPlaying.value = false
-      stopProgressTimer()
-      playError.value = '音频加载失败'
-      showMsg(`音频加载失败：${music.title}`)
-    },
-    onplayerror: () => {
-      // 多为浏览器自动播放策略拦截，回到暂停态等用户再次点击
-      isPlaying.value = false
-    },
-  })
+  pendingLoad = true
+  try {
+    const HowlCtor = await loadHowler()
+    if (seq !== loadSeq)
+      return
+    howl = new HowlCtor({
+      src: [musicFileURL(music.musicID)],
+      format: [music.format],
+      html5: true, // 原生流式播放，支持 Range/Seek，不整段缓冲
+      preload: 'metadata',
+      volume: volume.value,
+      onload: () => {
+        if (howl) {
+          const d = howl.duration()
+          if (Number.isFinite(d) && d > 0)
+            duration.value = Math.round(d)
+        }
+      },
+      onplay: () => {
+        isPlaying.value = true
+        startProgressTimer()
+      },
+      onpause: () => {
+        isPlaying.value = false
+        stopProgressTimer()
+      },
+      onend: onTrackEnd,
+      onloaderror: () => {
+        isPlaying.value = false
+        stopProgressTimer()
+        playError.value = '音频加载失败'
+        showMsg(`音频加载失败：${music.title}`)
+      },
+      onplayerror: () => {
+        // 多为浏览器自动播放策略拦截，回到暂停态等用户再次点击
+        isPlaying.value = false
+      },
+    })
+  }
+  finally {
+    if (seq === loadSeq)
+      pendingLoad = false
+  }
 }
 
-function playIndex(index: number) {
+async function playIndex(index: number) {
   const music = playlist.value[index]
   if (!music)
     return
   currentIndex.value = index
-  loadHowl(music)
-  howl?.play()
   persistState()
   reportMusicPlayed(music.musicID)
+  await loadHowl(music)
+  howl?.play()
 }
 
 function nextIndex(): number {
@@ -193,7 +216,7 @@ function prevIndex(): number {
 function nextTrack(fromEnd = false) {
   const i = nextIndex()
   if (i >= 0)
-    playIndex(i)
+    void playIndex(i)
   else if (fromEnd)
     togglePlay()
 }
@@ -206,7 +229,7 @@ function prevTrack() {
   }
   const i = prevIndex()
   if (i >= 0)
-    playIndex(i)
+    void playIndex(i)
 }
 
 /** 播放一首：已在列表则定位，否则追加到列表末尾 */
@@ -221,11 +244,11 @@ function playMusic(music: MusicSummary) {
         howl.play()
       return
     }
-    playIndex(idx)
+    void playIndex(idx)
   }
   else {
     playlist.value.push(music)
-    playIndex(playlist.value.length - 1)
+    void playIndex(playlist.value.length - 1)
   }
 }
 
@@ -253,14 +276,17 @@ function playAll(list: MusicSummary[], startIndex = 0) {
   playlist.value = [...list]
   if (playlist.value.length === 0)
     return
-  playIndex(Math.min(Math.max(startIndex, 0), playlist.value.length - 1))
+  void playIndex(Math.min(Math.max(startIndex, 0), playlist.value.length - 1))
 }
 
 function togglePlay() {
   if (!howl) {
+    // 播放器还在加载：等它落定，忽略这次点击
+    if (pendingLoad)
+      return
     // 刷新恢复后 howl 为空但列表/游标还在：从当前游标起播
     if (playlist.value.length > 0)
-      playIndex(Math.max(currentIndex.value, 0))
+      void playIndex(Math.max(currentIndex.value, 0))
     return
   }
   if (isPlaying.value)
@@ -287,14 +313,21 @@ function cyclePlayMode() {
   persistState()
 }
 
+/** 销毁播放器并作废仍在进行的加载（关闭播放器 / 清空列表时用） */
+function disposeHowl() {
+  loadSeq++
+  pendingLoad = false
+  howl?.unload()
+  howl = null
+}
+
 function removeFromPlaylist(index: number) {
   if (index < 0 || index >= playlist.value.length)
     return
   const wasCurrent = index === currentIndex.value
   playlist.value.splice(index, 1)
   if (playlist.value.length === 0) {
-    howl?.unload()
-    howl = null
+    disposeHowl()
     currentIndex.value = -1
     isPlaying.value = false
     stopProgressTimer()
@@ -306,7 +339,7 @@ function removeFromPlaylist(index: number) {
   }
   else if (wasCurrent) {
     // 删除的是当前曲目：接着播同位置的下一首（原下一首补位）
-    playIndex(Math.min(currentIndex.value, playlist.value.length - 1))
+    void playIndex(Math.min(currentIndex.value, playlist.value.length - 1))
   }
   persistState()
 }
@@ -314,8 +347,7 @@ function removeFromPlaylist(index: number) {
 /** 关闭播放器：停止播放并清空列表（悬浮球关闭按钮用） */
 function closePlayer() {
   stopProgressTimer()
-  howl?.unload()
-  howl = null
+  disposeHowl()
   playlist.value = []
   currentIndex.value = -1
   isPlaying.value = false

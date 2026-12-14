@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import FloatingWidget from '@/components/FloatingWidget.vue'
 import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { useXiaoqiuLauncherStore } from '@/store/xiaoqiuLauncherStore'
+import '@/assets/xiaoqiu-launcher.css'
 
 const XiaoqiuFloatingView = defineAsyncComponent(() => import('@/views/xiaoqiu/XiaoqiuV2View.vue'))
 

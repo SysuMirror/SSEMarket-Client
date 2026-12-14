@@ -253,6 +253,12 @@ async function getPostByID(
   userTelephone: string,
 ): Promise<Post> {
   try {
+    // 浏览量上报是副作用：与正文并行发出，不让详情正文等它（失败只记日志）
+    const browsePromise = updateBrowseNum(PostID, userTelephone).then((browseOk) => {
+      if (!browseOk) {
+        console.error('增加浏览量失败')
+      }
+    })
     const res = await requestFunc(
       `/auth/showDetails`,
       {
@@ -267,10 +273,7 @@ async function getPostByID(
       },
       true,
     )
-    const browseOk = await updateBrowseNum(PostID, userTelephone)
-    if (!browseOk) {
-      console.error('增加浏览量失败')
-    }
+    void browsePromise
     if (!res) {
       return {
         ...defaultPost,

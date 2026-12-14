@@ -1,11 +1,18 @@
-import type { OutputAsset, OutputBundle, OutputChunk } from 'rollup'
 import type { Plugin } from 'vite'
 
 interface DnsPrefetchOptions {
   maxLinks?: number
   exclude?: string[]
+  /**
+   * 只为这些域名生成 dns-prefetch 标签（精确匹配域名或其子域）。
+   * 留空则不输出任何标签：产物里能扫到的 URL 绝大多数是 SVG 命名空间、
+   * 注释、文档链接之类的噪声，预解析它们没有意义。
+   */
   include?: string[]
 }
+
+/** 合法主机名：至少两段、每段以字母数字开头结尾、TLD 为字母。 */
+const HOSTNAME_RE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i
 
 export function dnsPrefetchPlugin(options: DnsPrefetchOptions = {}): Plugin {
   const { maxLinks = 10, exclude = [], include = [] } = options
@@ -15,63 +22,17 @@ export function dnsPrefetchPlugin(options: DnsPrefetchOptions = {}): Plugin {
     name: 'vite-plugin-dns-prefetch',
     apply: 'build',
 
-    generateBundle(opts, bundle: OutputBundle) {
-      const urlRegex = /https?:\/\/([^/\s"']+)/gi
-
-      Object.values(bundle).forEach((file) => {
-        let content = ''
-
-        if (file.type === 'asset') {
-          const asset = file as OutputAsset
-          if (typeof asset.source === 'string') {
-            content = asset.source
-          }
-          else if (asset.source instanceof Uint8Array) {
-            content = new TextDecoder().decode(asset.source)
-          }
-        }
-        else if (file.type === 'chunk') {
-          const chunk = file as OutputChunk
-          content = chunk.code
-        }
-
-        const matches = content.matchAll(urlRegex)
-        for (const match of matches) {
-          const domain = match[1]
-
-          if (include.length > 0 && !include.some(pattern => domain.includes(pattern))) {
-            continue
-          }
-
-          if (exclude.some(pattern => domain.includes(pattern))) {
-            continue
-          }
-
-          extractedDomains.add(domain)
-
-          if (extractedDomains.size >= maxLinks) {
-            break
-          }
-        }
-        // let match : RegExpExecArray | null;
-        // while ((match = urlRegex.exec(content)) !== null) {
-        //   const domain = match[1]
-
-        //   if (include.length > 0 && !include.some(pattern => domain.includes(pattern))) {
-        //     continue
-        //   }
-
-        //   if (exclude.some(pattern => domain.includes(pattern))) {
-        //     continue
-        //   }
-
-        //   extractedDomains.add(domain)
-
-        //   if (extractedDomains.size >= maxLinks) {
-        //     break
-        //   }
-        // }
-      })
+    generateBundle() {
+      // 只输出显式列出的域名：产物里能扫到的 URL 绝大多数是 SVG 命名空间、注释、文档链接之类的噪声，
+      // 逐个扫描既不可靠（曾把压缩代码里和 URL 粘连的片段当成域名输出成坏标签），也没有收益。
+      for (const domain of include) {
+        const host = domain.trim().toLowerCase()
+        if (!HOSTNAME_RE.test(host) || exclude.some(pattern => host.includes(pattern)))
+          continue
+        extractedDomains.add(host)
+        if (extractedDomains.size >= maxLinks)
+          break
+      }
     },
 
     transformIndexHtml: {
@@ -88,15 +49,11 @@ export function dnsPrefetchPlugin(options: DnsPrefetchOptions = {}): Plugin {
 
         // 在head标签结束前插入DNS预解析标签
         const headEndIndex = html.indexOf('</head>')
-        if (headEndIndex !== -1) {
-          const modifiedHtml = `${html.slice(0, headEndIndex)
-            + dnsPrefetchTags}\n${
-            html.slice(headEndIndex)}`
-
-          return modifiedHtml
+        if (headEndIndex === -1) {
+          return html
         }
 
-        return html
+        return `${html.slice(0, headEndIndex)}${dnsPrefetchTags}\n${html.slice(headEndIndex)}`
       },
     },
   }

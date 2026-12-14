@@ -29,7 +29,7 @@ const emit = defineEmits<{
   (e: 'retry', item: TimelineUser): void
 }>()
 
-const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.png`
+const xiaoQiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
 
 interface TimelineTurn {
   id: string
@@ -467,7 +467,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--color-primary);
   animation: pulse 1.4s ease-in-out infinite;
 }
 
@@ -663,7 +663,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   margin-left: 3px;
   vertical-align: -0.15em;
   border-radius: 1px;
-  background: var(--accent);
+  background: var(--color-primary);
   animation: caret-blink 0.9s ease-in-out infinite;
 }
 
@@ -756,7 +756,7 @@ function canRate(a: TimelineAssistant | undefined): boolean {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--color-primary);
   opacity: 0.35;
   animation: typing 1.2s ease-in-out infinite;
 }

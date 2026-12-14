@@ -45,7 +45,9 @@ export default defineConfig({
     // }),
     dnsPrefetchPlugin({
       maxLinks: 5,
-      exclude: ['localhost', '127.0.0.1', 'vuejs.org'],
+      // 只预解析首屏真正会连的第三方图床；不传 include 时插件不输出任何标签
+      // （产物里扫到的 URL 大多是 SVG 命名空间、注释之类的噪声）。
+      include: ['image.ssemarket.cn'],
     }),
   ],
   build: {
@@ -57,13 +59,30 @@ export default defineConfig({
           if (!id.includes('node_modules')) {
             return
           }
-          id = id.split('node_modules/')[1]
+          // pnpm 路径形如 .pnpm/<包>@<版本>/node_modules/<包>/...，取最后一段 node_modules 之后的包路径
+          id = id.slice(id.lastIndexOf('node_modules/') + 'node_modules/'.length)
 
-          if (id.includes('vue')) {
+          // 只在动态 import() 里用到的库必须返回 undefined，让 rollup 按 import() 自动分包。
+          // 一旦并进入口静态引用的 chunk（vendor / vue / markdown），它就会被 modulepreload 拖进首屏：
+          // 视频（artplayer + hls.js）、音乐（howler）、日期选择器（@vuepic/vue-datepicker 及其
+          // @vueuse / @floating-ui 依赖）、表情面板（emoji-mart ≈ 500KB）、上传（tus-js-client）、
+          // date-fns、github-markdown-css、pdfjs 的垫片都是这一类。
+          if (id.includes('artplayer') || id.includes('hls.js') || id.includes('howler')
+            || id.includes('@vuepic') || id.includes('@vueuse') || id.includes('@floating-ui') || id.includes('vue-demi')
+            || id.includes('emoji-mart') || id.includes('@emoji-mart/data')
+            || id.includes('date-fns') || id.includes('tus-js-client')
+            || id.includes('github-markdown-css') || id.includes('dommatrix') || id.includes('web-streams-polyfill')) {
+            return
+          }
+
+          if (/^(?:vue|vue-router|@vue\/[^/]+|@iconify\/vue)\//.test(id)) {
             return 'vue'
           }
 
-          if (id.includes('markdown-it') || id.includes('dompurify') || id.includes('katex') || id.includes('@vscode/markdown-it-katex')) {
+          // markdown-it 及其依赖（linkify-it / mdurl / uc.micro / entities / punycode / url-parse …），
+          // 与 katex、dompurify 一起组成正文渲染 chunk，只在渲染 Markdown 的页面加载
+          if (id.includes('markdown-it') || id.includes('dompurify') || id.includes('katex') || id.includes('@vscode/markdown-it-katex')
+            || /^(?:linkify-it|mdurl|uc\.micro|entities|punycode\.js|url-parse|querystringify|requires-port|js-base64)\//.test(id)) {
             return 'markdown'
           }
 
@@ -78,13 +97,6 @@ export default defineConfig({
 
           if (id.includes('pdfjs-dist')) {
             return 'pdfjs'
-          }
-
-          // emoji-mart（表情面板组件 + 全量表情数据，~500KB）：只在用户首次点开
-          // 表情按钮时动态 import。必须返回 undefined 让 rollup 按动态 import 分包，
-          // 若并入 vendor（静态 chunk，被入口引用）会把表情资源拖进首屏。
-          if (id.includes('emoji-mart') || id.includes('@emoji-mart/data')) {
-            return
           }
 
           return 'vendor'

@@ -1,4 +1,3 @@
-import { setPassword } from '@/api/LoginAndRegister/utils'
 import { requestFunc } from '@/api/req'
 import { getApiBaseURL } from '@/utils/apiBase'
 
@@ -202,6 +201,8 @@ export async function ssoExchange(ticket: string): Promise<SsoExchangeResult | n
 
 /** bind_needed ticket + 集市邮箱密码 → 写绑定 + 发令牌。失败抛 Error(msg)。 */
 export async function ssoBind(ticket: string, email: string, password: string): Promise<{ token: string, refresh_token: string } | null> {
+  // 密码加密工具依赖 crypto-js：只在真正走密码绑定时才加载，不进首屏 chunk
+  const { setPassword } = await import('@/api/LoginAndRegister/utils')
   const res = await requestFunc('/sso/bind', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -244,6 +245,7 @@ export async function ssoStatus(): Promise<SsoStatus | null> {
 
 /** 验证登录密码后解绑 SSO。 */
 export async function ssoUnbind(password: string): Promise<boolean> {
+  const { setPassword } = await import('@/api/LoginAndRegister/utils')
   const res = await requestFunc('/sso/unbind', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

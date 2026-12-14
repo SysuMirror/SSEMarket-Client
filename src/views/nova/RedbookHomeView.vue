@@ -18,7 +18,7 @@ type FeedTab = 'latest' | 'hot' | 'featured'
 
 const router = useRouter()
 const { userInfo } = useUserStore()
-const { setRecommendationFeedActive } = useNewPostsStore()
+const { setRecommendationFeedActive, seedHomePosts } = useNewPostsStore()
 const isPC = inject<Ref<boolean>>('isPC', ref(false))
 const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
@@ -78,6 +78,9 @@ async function loadFeed(reset = true) {
     offset.value += result.posts.length
     hasMore.value = result.posts.length >= PAGE_SIZE
     loaded.value = true
+    // 「最新」时间序的正常帖与新帖轮询口径一致：首屏结果直接播种轮询基线，省掉一次重复请求
+    if (reset && activeTab.value === 'latest')
+      seedHomePosts(result.posts.map(post => post.PostID), result.total)
   }
   catch (cause) {
     if (seq !== requestSeq)
@@ -106,39 +109,47 @@ function selectTab(tab: FeedTab) {
   void loadFeed(true)
 }
 
-function imagesOf(post: Post) {
-  return extractPostImages(post, 9)
+interface CardMeta {
+  images: string[]
+  cover: string
+  excerpt: string
+  coverText: string
+  avatar: string
+  author: string
 }
 
-function coverOf(post: Post) {
-  return imagesOf(post)[0] || ''
-}
+/**
+ * 卡片派生数据（图片提取、正文清洗等）只随帖子列表变化算一次：
+ * 模板里多次读取不再各自跑一遍正则。
+ */
+const cardMeta = computed(() => {
+  const map = new Map<number, CardMeta>()
+  for (const post of allPosts.value) {
+    const images = extractPostImages(post, 9)
+    const excerpt = stripPostImageMarkup(post.Content || '')
+      .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[[^\]]*\]\([^)]*$/gm, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/[#>*_`~-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    const text = excerpt || post.Title
+    map.set(post.PostID, {
+      images,
+      cover: images[0] || '',
+      excerpt,
+      coverText: text.length > 42 ? `${text.slice(0, 42)}…` : text,
+      avatar: post.IsAnonymous ? defaultAvatarFor(0) : (post.UserAvatar || defaultAvatarFor(post.UserID || 0)),
+      author: post.IsAnonymous ? '匿名同学' : post.UserName,
+    })
+  }
+  return map
+})
 
-function avatarFor(post: Post) {
-  if (post.IsAnonymous)
-    return defaultAvatarFor(0)
-  return post.UserAvatar || defaultAvatarFor(post.UserID || 0)
-}
-
-function authorFor(post: Post) {
-  return post.IsAnonymous ? '匿名同学' : post.UserName
-}
-
-function coverText(post: Post) {
-  const text = excerpt(post) || post.Title
-  return text.length > 42 ? `${text.slice(0, 42)}…` : text
-}
-
-function excerpt(post: Post) {
-  return stripPostImageMarkup(post.Content || '')
-    .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[[^\]]*\]\([^)]*$/gm, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/[#>*_`~-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+function metaOf(post: Post): CardMeta {
+  return cardMeta.value.get(post.PostID)!
 }
 
 function onCoverError(post: Post) {
@@ -184,7 +195,7 @@ function openPost(post: Post) {
 }
 
 function openCover(post: Post) {
-  const images = imagesOf(post)
+  const images = metaOf(post).images
   if (images.length)
     showImg(images, 0)
   else
@@ -228,11 +239,13 @@ function setupLoadMore() {
   loadMoreObserver.observe(loadMoreEl.value)
 }
 
+// 只在列表本身变化（重置/追加）时重新挂观察器；不深度监听，
+// 否则点赞等改动任意帖子的字段都会触发一次全列表 querySelectorAll。
 watch(allPosts, async () => {
   await nextTick()
   setupReveal()
   setupLoadMore()
-}, { deep: true })
+})
 
 watch(isPC, (pc) => {
   if (pc && !loaded.value) {
@@ -309,32 +322,32 @@ onBeforeUnmount(() => {
           class="redbook-card__cover"
           role="button"
           tabindex="0"
-          :aria-label="imagesOf(post).length ? '预览图片' : '打开帖子'"
+          :aria-label="metaOf(post).images.length ? '预览图片' : '打开帖子'"
           :style="{
             '--cover-aspect': coverAspect(post),
-            'background': coverOf(post) && !failedCovers.has(post.PostID) ? undefined : coverColor(post),
+            'background': metaOf(post).cover && !failedCovers.has(post.PostID) ? undefined : coverColor(post),
           }"
           @click.stop="openCover(post)"
           @keydown.enter.stop="openCover(post)"
         >
-          <img v-if="coverOf(post) && !failedCovers.has(post.PostID)" :src="coverOf(post)" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
+          <img v-if="metaOf(post).cover && !failedCovers.has(post.PostID)" :src="metaOf(post).cover" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
           <span v-else class="redbook-card__cover-text">
             <Icon icon="tabler:quote-filled" width="24" height="24" />
-            <span>{{ coverText(post) }}</span>
+            <span>{{ metaOf(post).coverText }}</span>
           </span>
-          <span v-if="imagesOf(post).length > 1" class="redbook-card__count">
-            <Icon icon="tabler:photos" width="11" height="11" />{{ imagesOf(post).length }}
+          <span v-if="metaOf(post).images.length > 1" class="redbook-card__count">
+            <Icon icon="tabler:stack-2" width="11" height="11" />{{ metaOf(post).images.length }}
           </span>
           <span v-if="post.IsPinned" class="redbook-card__pin"><Icon icon="tabler:pin-filled" width="11" height="11" />置顶</span>
         </div>
         <div class="redbook-card__body">
           <h2>{{ post.Title }}</h2>
-          <p>{{ excerpt(post) || '点击查看这条讨论。' }}</p>
+          <p>{{ metaOf(post).excerpt || '点击查看这条讨论。' }}</p>
           <div class="redbook-card__author">
             <span class="redbook-card__avatar">
-              <img :src="avatarFor(post)" :alt="authorFor(post)" loading="lazy">
+              <img :src="metaOf(post).avatar" :alt="metaOf(post).author" loading="lazy">
             </span>
-            <span class="redbook-card__author-name">{{ authorFor(post) }}</span>
+            <span class="redbook-card__author-name">{{ metaOf(post).author }}</span>
           </div>
           <div class="redbook-card__meta">
             <span class="redbook-card__like redbook-card__browse">

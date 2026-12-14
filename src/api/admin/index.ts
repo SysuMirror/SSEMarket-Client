@@ -21,14 +21,15 @@ import type {
   FrontendApplicationList,
   MutedUserList,
 } from './types'
-import { setPassword } from '@/api/LoginAndRegister/utils'
 import { requestFunc } from '@/api/req'
 import { AdminApiError, adminRequest } from './client'
 
 export * from './client'
 export * from './types'
 
-export function adminLogin(email: string, password: string) {
+export async function adminLogin(email: string, password: string) {
+  // 密码加密工具依赖 crypto-js：只在真正走密码登录时才加载，不进首屏 chunk
+  const { setPassword } = await import('@/api/LoginAndRegister/utils')
   return adminRequest<AdminSession>('/auth/admin/sso/login', {
     method: 'POST',
     body: JSON.stringify({
