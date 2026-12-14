@@ -849,7 +849,9 @@
   width: 100%;
   max-width: 824px;
   margin: 0 auto;
-  overflow: hidden;
+  /* 不能裁切：加号菜单（.xq-composer__extras）向输入框上方弹出，overflow: hidden 会把它切掉，
+     表现就是「点了加号什么都没出现」 */
+  overflow: visible;
   border: 1px solid var(--xq-line-strong);
   border-radius: 22px;
   background: var(--xq-surface);
@@ -1280,5 +1282,17 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* 触屏：所有图标按钮统一 40px 点按面积（会话行操作钮、消息操作钮原先 26~38px） */
+@media (max-width: 820px) {
+  .xq-icon-btn,
+  .xq-conversation__actions .xq-icon-btn,
+  .xq-message__actions .xq-icon-btn,
+  .xq-topbar__actions .xq-icon-btn {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
   }
 }

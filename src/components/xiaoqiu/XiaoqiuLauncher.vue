@@ -24,6 +24,8 @@ const hidden = computed(() =>
   !features.isEnabled('xiaoqiu.enabled')
   || route.path.startsWith('/admin')
   || route.path === '/smart-xiaoqiu'
+  // 手机端发帖页不挂入口：悬浮按钮会压住正文输入区的右下角
+  || (!isPC.value && route.path === '/post')
   || (isPC.value ? !launcherPrefs.desktopEnabled.value : !launcherPrefs.mobileEnabled.value),
 )
 

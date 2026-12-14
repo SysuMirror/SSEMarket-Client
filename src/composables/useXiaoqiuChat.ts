@@ -200,7 +200,9 @@ export function useXiaoqiuChat() {
     }
     catch (cause) {
       console.error('[xiaoqiu] new chat failed', cause)
-      showMsg('开启新对话失败，请稍后重试。')
+      // 带出具体原因（未登录 / 服务未连接 / 状态码），方便定位，不再只说「请稍后重试」
+      const reason = cause instanceof Error && cause.message ? `：${cause.message}` : '，请稍后重试。'
+      showMsg(`开启新对话失败${reason}`)
     }
   }
 

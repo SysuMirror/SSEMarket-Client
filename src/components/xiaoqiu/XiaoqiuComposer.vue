@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps<{
   modelValue: string
@@ -29,7 +29,35 @@ const emit = defineEmits<{
 
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
+const toolsRef = ref<HTMLElement | null>(null)
 const extraOpen = ref(false)
+
+/** 加号菜单：点菜单外面或按 Esc 收起（原先只能再点一次加号或选一项才关） */
+function onDocumentPointerDown(event: PointerEvent) {
+  if (!toolsRef.value?.contains(event.target as Node))
+    extraOpen.value = false
+}
+
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape')
+    extraOpen.value = false
+}
+
+watch(extraOpen, (open) => {
+  if (open) {
+    document.addEventListener('pointerdown', onDocumentPointerDown, true)
+    document.addEventListener('keydown', onDocumentKeydown, true)
+  }
+  else {
+    document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+    document.removeEventListener('keydown', onDocumentKeydown, true)
+  }
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+  document.removeEventListener('keydown', onDocumentKeydown, true)
+})
 
 function resize() {
   const el = textarea.value
@@ -103,7 +131,7 @@ watch(() => props.disabled, () => nextTick(resize))
           @input="onInput"
           @keydown="onKeydown"
         />
-        <div class="xq-composer__tools">
+        <div ref="toolsRef" class="xq-composer__tools">
           <input ref="fileInput" type="file" accept="image/*" hidden @change="onFile">
           <button
             v-if="speaking"

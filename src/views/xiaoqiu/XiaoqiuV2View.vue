@@ -261,11 +261,37 @@ onBeforeUnmount(() => {
           >
             <Icon :icon="voice.autoSpeak.value ? 'tabler:volume' : 'tabler:volume-off'" width="18" height="18" />
           </button>
-          <button v-if="!floating" class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="开启新对话" @click="newChat">
+          <button
+            v-if="!floating"
+            class="xq-icon-btn"
+            type="button"
+            aria-label="开启新对话"
+            title="开启新对话"
+            @click="newChat"
+          >
             <Icon icon="tabler:square-plus" width="18" height="18" />
           </button>
           <button
-            v-if="!floating"
+            v-if="floating"
+            class="xq-icon-btn"
+            type="button"
+            aria-label="开启新对话"
+            title="开启新对话"
+            @click="newChat"
+          >
+            <Icon icon="tabler:square-plus" width="18" height="18" />
+          </button>
+          <button
+            v-if="floating"
+            class="xq-icon-btn"
+            type="button"
+            aria-label="历史会话"
+            title="历史会话"
+            @click="sidebarOpen = true"
+          >
+            <Icon icon="tabler:layout-sidebar-left-expand" width="18" height="18" />
+          </button>
+          <button
             class="xq-icon-btn xq-topbar__more"
             type="button"
             aria-label="更多操作"
@@ -489,15 +515,36 @@ onBeforeUnmount(() => {
 }
 
 .xq-app--floating {
+  position: relative;
   width: 100%;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
   border-radius: 16px;
 }
 
-.xq-app--floating .xq-drawer-scrim,
+/* 悬浮窗里的会话列表：覆盖式抽屉（原先直接隐藏，悬浮窗内因此没有历史会话） */
 .xq-app--floating .xq-sidebar {
-  display: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 60;
+  display: flex;
+  width: min(284px, 88%);
+  box-shadow: var(--xq-shadow-lg);
+  transform: translateX(-102%);
+  transition: transform 220ms var(--xq-ease);
+}
+
+.xq-app--floating.xq-app--nav-open .xq-sidebar {
+  transform: translateX(0);
+}
+
+.xq-app--floating.xq-app--nav-open .xq-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: block;
+  background: rgba(8, 13, 22, 0.42);
 }
 
 .xq-app--floating .xq-main {
@@ -513,8 +560,7 @@ onBeforeUnmount(() => {
 }
 
 .xq-app--floating .xq-topbar__desktop-mode,
-.xq-app--floating .xq-topbar__desktop-action,
-.xq-app--floating .xq-topbar__more {
+.xq-app--floating .xq-topbar__desktop-action {
   display: none;
 }
 
@@ -538,6 +584,107 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+/* 悬浮窗：更多菜单（开启新对话 / 历史会话 / 记忆 / 猜拳 / 音色）始终可用，样式同窄屏 */
+.xq-app--floating .xq-topbar__more {
+  display: inline-grid;
+}
+
+.xq-app--floating .xq-menu-scrim {
+  position: absolute;
+  top: 100%;
+  left: -100vw;
+  z-index: 40;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  background: transparent;
+}
+
+.xq-app--floating .xq-more-menu {
+  position: absolute;
+  top: calc(100% - 4px);
+  right: 10px;
+  z-index: 42;
+  display: flex;
+  width: min(248px, calc(100% - 20px));
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--xq-line);
+  border-radius: 16px;
+  background: var(--xq-surface);
+  box-shadow: var(--xq-shadow-lg);
+}
+
+.xq-app--floating .xq-more-menu__label {
+  padding: 6px 9px 5px;
+  color: var(--xq-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.xq-app--floating .xq-more-menu__modes {
+  margin-bottom: 4px;
+}
+
+.xq-app--floating .xq-more-menu__modes button {
+  flex: 1;
+  justify-content: center;
+}
+
+.xq-app--floating .xq-more-menu__item {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--xq-ink);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+
+.xq-app--floating .xq-more-menu__item:hover,
+.xq-app--floating .xq-more-menu__item--on {
+  background: var(--xq-surface-2);
+}
+
+.xq-app--floating .xq-more-menu__item--on {
+  color: var(--xq-accent);
+}
+
+.xq-app--floating .xq-more-menu__state {
+  margin-left: auto;
+  color: var(--xq-muted);
+  font-size: 10px;
+}
+
+.xq-app--floating .xq-more-menu__voice {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 9px;
+  color: var(--xq-ink);
+  font-size: 13px;
+}
+
+.xq-app--floating .xq-more-menu__voice select {
+  min-width: 0;
+  max-width: 130px;
+  height: 32px;
+  border: 1px solid var(--xq-line);
+  border-radius: 8px;
+  background: var(--xq-surface-2);
+  color: var(--xq-ink);
+  font-size: 12px;
+}
 .xq-app .xq-topbar .xq-icon-btn--on,
 .xq-app .xq-more-menu__item--on {
   color: var(--xq-accent);
@@ -583,7 +730,8 @@ onBeforeUnmount(() => {
 @media (max-width: 860px) {
   .xq-app .xq-topbar {
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 76px;
+    /* 第三列自适应：手机端顶栏固定露出「开启新对话」+「更多操作」两个按钮 */
+    grid-template-columns: 40px minmax(0, 1fr) auto;
     gap: 4px;
     padding: 0 12px;
   }
@@ -632,6 +780,7 @@ onBeforeUnmount(() => {
     grid-row: 1;
     gap: 0;
     margin-left: 0;
+    justify-self: end;
   }
 
   .xq-app .xq-topbar__desktop-mode,

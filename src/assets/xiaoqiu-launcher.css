@@ -114,15 +114,24 @@ body.dark-mode .xq-launcher {
 }
 
 @media (max-width: 600px) {
+  /* 手机上收成 44px 头像球：宽药丸会压住信息流右列卡片的操作按钮 */
   .xq-launcher {
-    right: 14px;
+    right: 12px;
     bottom: calc(78px + env(safe-area-inset-bottom, 0px));
-    min-height: 50px;
-    padding-right: 6px;
+    gap: 0;
+    min-height: 44px;
+    padding: 2px;
   }
 
-  .xq-launcher__text {
+  .xq-launcher__text,
+  .xq-launcher > svg {
     display: none;
+  }
+
+  .xq-launcher__orb {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
   }
 }
 
