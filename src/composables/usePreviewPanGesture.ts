@@ -39,18 +39,22 @@ export function usePreviewPanGesture(options: {
       return
 
     const { width, height } = options.getContentSize()
-    const vpW = vp.clientWidth
-    const vpH = vp.clientHeight
+    // 可视区按内容盒算（clientWidth 含 padding）：放大后要能拖到画面真实边缘
+    const style = getComputedStyle(vp)
+    const vpW = vp.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)
+    const vpH = vp.clientHeight - (Number.parseFloat(style.paddingTop) || 0) - (Number.parseFloat(style.paddingBottom) || 0)
 
+    // 画面比可视区小：容器 flex 已经把它居中，平移归零即可
+    // （旧实现这里再平移半个空隙，会把已居中的画面推到右下角）
     if (width <= vpW)
-      panX.value = (vpW - width) / 2
+      panX.value = 0
     else
-      panX.value = Math.max(vpW - width, Math.min(0, panX.value))
+      panX.value = Math.max((vpW - width) / 2, Math.min((width - vpW) / 2, panX.value))
 
     if (height <= vpH)
-      panY.value = (vpH - height) / 2
+      panY.value = 0
     else
-      panY.value = Math.max(vpH - height, Math.min(0, panY.value))
+      panY.value = Math.max((vpH - height) / 2, Math.min((height - vpH) / 2, panY.value))
   }
 
   function onPointerDown(e: PointerEvent) {

@@ -9,7 +9,7 @@ interface ImageShowerProps {
 }
 
 const ZOOM_MIN = 50
-const ZOOM_MAX = 300
+const ZOOM_MAX = 400
 const ZOOM_STEP = 25
 
 const ImageShower = defineComponent({
@@ -124,12 +124,35 @@ const ImageShower = defineComponent({
       nextTick(clampPan)
     }
 
-    function setZoom(next: number) {
-      zoomPercent.value = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next))
+    /**
+     * 缩放。带 anchor 时以视口内该点为锚：锚点下的画面位置保持不动
+     * （滚轮缩放手感的关键）；不带则围绕画面中心缩放。
+     */
+    function setZoom(next: number, anchor?: { x: number, y: number }) {
+      const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next))
+      const vp = viewportRef.value
+      if (vp && anchor && clamped !== zoomPercent.value) {
+        const rect = vp.getBoundingClientRect()
+        const px = anchor.x - (rect.left + rect.width / 2)
+        const py = anchor.y - (rect.top + rect.height / 2)
+        const ratio = clamped / zoomPercent.value
+        const fromX = panMode.value ? panX.value : 0
+        const fromY = panMode.value ? panY.value : 0
+        panX.value = px - (px - fromX) * ratio
+        panY.value = py - (py - fromY) * ratio
+      }
+      zoomPercent.value = clamped
       nextTick(() => {
         if (panMode.value)
           clampPan()
+        else
+          resetPan()
       })
+    }
+
+    /** 在某点双击/双点：100% ↔ 200% */
+    function toggleZoomAt(x: number, y: number) {
+      setZoom(zoomPercent.value > 100 ? 100 : 200, { x, y })
     }
 
     function zoomIn() {
@@ -148,11 +171,27 @@ const ImageShower = defineComponent({
       if (!imageLoaded.value)
         return
       event.preventDefault()
-      setZoom(zoomPercent.value + (event.deltaY < 0 ? 12 : -12))
+      // 滚轮与触控板捏合（ctrlKey）统一成连续缩放：按 deltaY 指数变化，
+      // 鼠标滚轮一格约 16%，触控板细粒度滚动更平滑；以指针位置为锚。
+      const unit = event.deltaMode === 1 ? 0.03 : 0.0015
+      setZoom(zoomPercent.value * Math.exp(-event.deltaY * unit), { x: event.clientX, y: event.clientY })
     }
 
-    function handleDoubleClick() {
-      setZoom(zoomPercent.value === 100 ? 200 : 100)
+    /**
+     * 触屏点按（单点/双点）全部由 pointer 逻辑处理，浏览器随后补发的 dblclick 不能再来切一次：
+     *   - 双点放大后补发的 dblclick 会把画面又缩回去；
+     *   - 点图片打开预览后紧接着再点一下，浏览器会把「打开的那一下 + 这一下」当成双击。
+     * 所以触屏点按之后 700ms 内的 dblclick 一律忽略，鼠标双击不受影响。
+     */
+    let lastTouchTapAt = 0
+
+    function handleDoubleClick(event: MouseEvent) {
+      if (Date.now() - lastTouchTapAt < 700)
+        return
+      // 双击的是切换按钮/缩略图时不缩放
+      if ((event.target as HTMLElement | null)?.closest('button, a'))
+        return
+      toggleZoomAt(event.clientX, event.clientY)
     }
 
     function go(delta: number) {
@@ -182,26 +221,19 @@ const ImageShower = defineComponent({
       resetView()
     }
 
-    let swipeStart: { x: number, y: number, id: number } | null = null
-    function onSwipeStart(event: PointerEvent) {
-      if (event.pointerType !== 'touch' || !hasMultiple.value)
-        return
-      swipeStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
-    }
-    function onSwipeEnd(event: PointerEvent) {
-      if (!swipeStart || swipeStart.id !== event.pointerId)
-        return
-      const dx = event.clientX - swipeStart.x
-      const dy = event.clientY - swipeStart.y
-      swipeStart = null
-      if (zoomPercent.value === 100 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4)
-        go(dx < 0 ? 1 : -1)
-    }
-
+    /*
+     * 触屏手势（单指拖动/滑动、双指捏合、双点缩放）统一走 pointer 事件：
+     *   - 已放大：单指拖动画布；双指捏合缩放并跟随中点平移
+     *   - 100%：左右滑动切图，向下滑动关闭；双点放大
+     */
     const touchPointers = new Map<number, { x: number, y: number }>()
     let touchPanStart: { x: number, y: number, panX: number, panY: number } | null = null
-    let pinchStart: { distance: number, zoom: number } | null = null
+    let pinchStart: { distance: number, zoom: number, midX: number, midY: number, panX: number, panY: number } | null = null
     let lastTap = { at: 0, x: 0, y: 0 }
+    /** 本次手势是否出现过双指（出现过就不算点按） */
+    let gestureMultiTouch = false
+    /** 单指按下位置：用于区分点按与拖动/滑动 */
+    let touchDown: { x: number, y: number, id: number } | null = null
 
     function touchDistance() {
       const points = [...touchPointers.values()]
@@ -210,16 +242,32 @@ const ImageShower = defineComponent({
       return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
     }
 
+    function touchMidpoint() {
+      const points = [...touchPointers.values()]
+      return { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 }
+    }
+
     function onTouchStart(event: PointerEvent) {
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
       viewportRef.value?.setPointerCapture(event.pointerId)
       if (touchPointers.size === 1) {
         touchPanStart = { x: event.clientX, y: event.clientY, panX: panX.value, panY: panY.value }
+        touchDown = { x: event.clientX, y: event.clientY, id: event.pointerId }
         pinchStart = null
+        gestureMultiTouch = false
       }
       else if (touchPointers.size === 2) {
-        pinchStart = { distance: touchDistance(), zoom: zoomPercent.value }
+        const mid = touchMidpoint()
+        pinchStart = {
+          distance: touchDistance(),
+          zoom: zoomPercent.value,
+          midX: mid.x,
+          midY: mid.y,
+          panX: panMode.value ? panX.value : 0,
+          panY: panMode.value ? panY.value : 0,
+        }
         touchPanStart = null
+        gestureMultiTouch = true
       }
     }
 
@@ -229,8 +277,18 @@ const ImageShower = defineComponent({
       touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
       if (touchPointers.size >= 2 && pinchStart) {
         const distance = touchDistance()
-        if (pinchStart.distance > 0)
-          setZoom(pinchStart.zoom * distance / pinchStart.distance)
+        if (pinchStart.distance > 0) {
+          const mid = touchMidpoint()
+          const target = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, pinchStart.zoom * distance / pinchStart.distance))
+          // 先跟随双指中点平移，再缩放
+          panX.value = pinchStart.panX + (mid.x - pinchStart.midX)
+          panY.value = pinchStart.panY + (mid.y - pinchStart.midY)
+          zoomPercent.value = target
+          if (target > 100)
+            clampPan()
+          else
+            resetPan()
+        }
         event.preventDefault()
         return
       }
@@ -251,20 +309,39 @@ const ImageShower = defineComponent({
       if (touchPointers.size < 2)
         pinchStart = null
       if (touchPointers.size === 1) {
+        // 双指抬起一指：剩下一指继续拖动，从当前位置接上
         const point = [...touchPointers.values()][0]
         touchPanStart = { x: point.x, y: point.y, panX: panX.value, panY: panY.value }
         return
       }
       touchPanStart = null
-      if (touchPointers.size === 0 && zoomPercent.value === 100) {
-        const now = Date.now()
-        if (now - lastTap.at < 300 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30) {
-          setZoom(200)
-          lastTap.at = 0
+      if (touchPointers.size > 0 || gestureMultiTouch || !touchDown || touchDown.id !== event.pointerId) {
+        touchDown = null
+        return
+      }
+      const dx = event.clientX - touchDown.x
+      const dy = event.clientY - touchDown.y
+      touchDown = null
+      const moved = Math.hypot(dx, dy)
+      if (moved > 10) {
+        // 100% 时的滑动：左右切图，下滑关闭
+        if (zoomPercent.value === 100) {
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4 && hasMultiple.value)
+            go(dx < 0 ? 1 : -1)
+          else if (dy > 90 && dy > Math.abs(dx) * 1.5)
+            props.close()
         }
-        else {
-          lastTap = { at: now, x: event.clientX, y: event.clientY }
-        }
+        return
+      }
+      // 点按：300ms 内同一位置第二次点按 = 双点缩放
+      const now = Date.now()
+      lastTouchTapAt = now
+      if (now - lastTap.at < 300 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30) {
+        toggleZoomAt(event.clientX, event.clientY)
+        lastTap.at = 0
+      }
+      else {
+        lastTap = { at: now, x: event.clientX, y: event.clientY }
       }
     }
 
@@ -311,13 +388,14 @@ const ImageShower = defineComponent({
         class="fixed inset-0 z-9999 flex flex-col bg-black/85"
         onClick={handleBackdropClick}
       >
-        <div class="z-10000 flex items-center justify-between gap-3 px-4 py-3 text-white">
+        {/* 右侧给绝对定位的关闭按钮留出 64px，避免工具条与关闭按钮重叠 */}
+        <div class="z-10000 flex items-center justify-between gap-3 py-3 pl-4 pr-16 text-white">
           <span class="min-w-80px text-sm tabular-nums op-80">
             {hasMultiple.value ? `${currentIndex.value + 1} / ${props.imgs.length}` : ''}
           </span>
-          <div class="flex max-w-[calc(100vw-96px)] items-center gap-1 overflow-x-auto rounded-full bg-black/35 px-2 py-1 backdrop-blur">
+          <div class="flex max-w-[calc(100vw-172px)] items-center gap-1 overflow-x-auto rounded-full bg-black/35 px-2 py-1 backdrop-blur">
             <button
-              class="h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 disabled:cursor-not-allowed hover:bg-white/15 disabled:op-30 hover:op-100"
+              class="h-40px w-40px flex flex-none cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 disabled:cursor-not-allowed hover:bg-white/15 disabled:op-30 hover:op-100"
               aria-label="缩小"
               disabled={zoomPercent.value <= ZOOM_MIN}
               onClick={() => zoomOut()}
@@ -325,7 +403,7 @@ const ImageShower = defineComponent({
               <Icon icon="tabler:zoom-out" width="18" height="18" />
             </button>
             <button
-              class="min-w-48px cursor-pointer border-none bg-transparent text-xs text-white tabular-nums op-80 hover:op-100"
+              class="h-40px min-w-48px flex-none cursor-pointer border-none bg-transparent text-xs text-white tabular-nums op-80 hover:op-100"
               title="重置为 100%"
               onClick={() => resetZoom()}
             >
@@ -333,7 +411,7 @@ const ImageShower = defineComponent({
               %
             </button>
             <button
-              class="h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 disabled:cursor-not-allowed hover:bg-white/15 disabled:op-30 hover:op-100"
+              class="h-40px w-40px flex flex-none cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 disabled:cursor-not-allowed hover:bg-white/15 disabled:op-30 hover:op-100"
               aria-label="放大"
               disabled={zoomPercent.value >= ZOOM_MAX}
               onClick={() => zoomIn()}
@@ -341,14 +419,14 @@ const ImageShower = defineComponent({
               <Icon icon="tabler:zoom-in" width="18" height="18" />
             </button>
             <button
-              class="h-32px w-40px cursor-pointer border-none bg-transparent text-[11px] text-white op-80 hover:op-100"
+              class="h-40px w-44px flex-none cursor-pointer border-none bg-transparent text-[11px] text-white op-80 hover:op-100"
               title="适应窗口"
               onClick={() => resetZoom()}
             >
               适应
             </button>
             <a
-              class="hidden h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100 sm:flex"
+              class="hidden h-40px w-40px flex flex-none cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100 sm:flex"
               href={currentUrl.value}
               target="_blank"
               rel="noopener noreferrer"
@@ -358,7 +436,7 @@ const ImageShower = defineComponent({
               <Icon icon="tabler:external-link" width="17" height="17" />
             </a>
             <a
-              class="hidden h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100 sm:flex"
+              class="hidden h-40px w-40px flex flex-none cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100 sm:flex"
               href={currentUrl.value}
               download
               target="_blank"
@@ -373,7 +451,7 @@ const ImageShower = defineComponent({
 
         <button
           type="button"
-          class="absolute right-3 top-3 z-10001 flex h-40px w-40px cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100"
+          class="absolute right-3 top-3 z-10001 flex h-44px w-44px cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100"
           aria-label="关闭图片预览"
           onClick={(event) => {
             event.stopPropagation()
@@ -391,13 +469,10 @@ const ImageShower = defineComponent({
           onWheel={handleWheel}
           onDblclick={handleDoubleClick}
           onPointerdown={(event) => {
-            if (event.pointerType === 'touch') {
-              onSwipeStart(event)
+            if (event.pointerType === 'touch')
               onTouchStart(event)
-            }
-            else {
+            else
               onPointerDown(event)
-            }
           }}
           onPointermove={(event) => {
             if (event.pointerType === 'touch')
@@ -406,13 +481,10 @@ const ImageShower = defineComponent({
               onPointerMove(event)
           }}
           onPointerup={(event) => {
-            if (event.pointerType === 'touch') {
-              onSwipeEnd(event)
+            if (event.pointerType === 'touch')
               onTouchEnd(event)
-            }
-            else {
+            else
               onPointerUp(event)
-            }
           }}
           onPointercancel={(event) => {
             if (event.pointerType === 'touch')
