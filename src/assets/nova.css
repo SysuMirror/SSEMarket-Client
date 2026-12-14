@@ -197,9 +197,10 @@ body.dark-mode .nova-shell {
 
 .nova-nav__more {
   width: 100%;
+  justify-content: center;
   border: 0;
   background: transparent;
-  text-align: left;
+  text-align: center;
 }
 
 .nova-nav__item--more {

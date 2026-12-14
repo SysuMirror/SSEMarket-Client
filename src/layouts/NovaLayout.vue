@@ -261,11 +261,12 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="nova-nav__item nova-nav__more"
+          :aria-label="moreOpen ? '收起更多' : '更多'"
+          :title="moreOpen ? '收起更多' : '更多'"
           :aria-expanded="moreOpen"
           @click="moreOpen = !moreOpen"
         >
           <span class="nova-nav__icon"><Icon :icon="moreOpen ? 'tabler:chevron-up' : 'tabler:dots'" width="19" height="19" /></span>
-          <span>{{ moreOpen ? '收起更多' : '更多' }}</span>
         </button>
         <template v-if="moreOpen">
           <RouterLink
