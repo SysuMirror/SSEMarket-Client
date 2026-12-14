@@ -1883,6 +1883,18 @@ body.dark-mode .nova-shell {
   text-underline-offset: 3px;
 }
 
+/* 正文与评论图片独占一行并按容器缩放，避免图片和文字挤在同一行。 */
+.markdown-body p > img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: min(70vh, 720px);
+  height: auto;
+  margin: 10px 0;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
 /* 所有文字徽标按实际内容撑开，禁止固定高度把文字裁出背景框。 */
 .nova-pin,
 .nova-tag,

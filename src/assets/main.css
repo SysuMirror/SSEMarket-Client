@@ -119,8 +119,9 @@ button,
 button:hover,
 .fileInput:hover,
 .btn:hover {
-  background-color: var(--color-button-bg-hover, var(--accent-hover, #3d5170));
-  color: var(--color-button-hover, #ffffff);
+  /* 不再全局强制替换背景/文字色：自定义按钮常只覆盖文字色，
+     全局再改背景会导致同色看不见。统一用轻微亮度反馈，组件可自行覆盖。 */
+  filter: brightness(0.97);
 }
 
 button:active,
@@ -163,7 +164,6 @@ button.btn-ghost:hover,
 }
 
 @media screen and (max-width: 768px) {
-
   button,
   .fileInput,
   .btn {
@@ -253,4 +253,3 @@ hr {
 .text-accent {
   color: var(--accent);
 }
-

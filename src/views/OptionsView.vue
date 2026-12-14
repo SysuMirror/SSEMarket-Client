@@ -19,6 +19,7 @@ import SkinSettings from '@/components/skin/SkinSettings.vue'
 import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
+import { useXiaoqiuLauncherStore } from '@/store/xiaoqiuLauncherStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { switchFrontendPackage } from '@/utils/frontendPackage'
 import { levelClassHandler, levelExpHandler, levelNameHandler, titleNameHandler } from '@/utils/level'
@@ -26,6 +27,12 @@ import { levelClassHandler, levelExpHandler, levelNameHandler, titleNameHandler 
 const router = useRouter()
 const { setRecommendationModeEnabled } = useNewPostsStore()
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
+const {
+  desktopEnabled: desktopLauncherEnabled,
+  mobileEnabled: mobileLauncherEnabled,
+  setDesktopEnabled: setDesktopLauncherEnabled,
+  setMobileEnabled: setMobileLauncherEnabled,
+} = useXiaoqiuLauncherStore()
 
 const allInfo = ref<AllInfo>({
   avatarURL: '',
@@ -773,6 +780,21 @@ onMounted(() => {
         title="禁用邮箱推送"
         hint="开启后将不再接收系统邮件"
         @update:model-value="togglePush"
+      />
+    </SettingsGroup>
+
+    <SettingsGroup title="悬浮助手">
+      <SettingsToggle
+        :model-value="desktopLauncherEnabled"
+        title="电脑端悬浮小秋"
+        hint="开启后电脑端右下角显示悬浮球，点击打开可拖拽、可缩放的小窗"
+        @update:model-value="setDesktopLauncherEnabled"
+      />
+      <SettingsToggle
+        :model-value="mobileLauncherEnabled"
+        title="手机端悬浮小秋"
+        hint="开启后手机端显示悬浮球，点击进入完整小秋页面"
+        @update:model-value="setMobileLauncherEnabled"
       />
     </SettingsGroup>
 

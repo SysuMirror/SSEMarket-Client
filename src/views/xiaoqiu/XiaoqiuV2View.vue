@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TimelineImage, TimelinePostDraft } from '@/composables/useOpsAgentStream'
 import { Icon } from '@iconify/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, withDefaults } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showMsg } from '@/components/MessageBox'
 import BanBanner from '@/components/smart-xiaoqiu/BanBanner.vue'
@@ -15,6 +15,9 @@ import { useXiaoqiuVoice } from '@/composables/useXiaoqiuVoice'
 import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { useUserStore } from '@/store/userStore'
 import '@/assets/xiaoqiu.css'
+
+const props = withDefaults(defineProps<{ floating?: boolean }>(), { floating: false })
+const emit = defineEmits<{ close: [] }>()
 
 const route = useRoute()
 const router = useRouter()
@@ -38,6 +41,8 @@ const showWelcome = computed(() => {
 })
 
 function updateViewportHeight() {
+  if (props.floating)
+    return
   const height = window.visualViewport?.height || window.innerHeight
   document.documentElement.style.setProperty('--xq-app-height', `${Math.round(height)}px`)
 }
@@ -137,7 +142,7 @@ function imageAction(action: 'redo' | 'tweak', item: TimelineImage) {
 }
 
 watch(chat.sessionId, (id) => {
-  if (id && route.query.c !== id)
+  if (!props.floating && id && route.query.c !== id)
     router.replace({ query: { ...route.query, c: id } })
 })
 
@@ -155,7 +160,7 @@ onMounted(async () => {
   window.visualViewport?.addEventListener('resize', updateViewportHeight)
   window.visualViewport?.addEventListener('scroll', updateViewportHeight)
   window.addEventListener('resize', updateViewportHeight)
-  const initialId = typeof route.query.c === 'string' ? route.query.c : undefined
+  const initialId = !props.floating && typeof route.query.c === 'string' ? route.query.c : undefined
   await chat.runBootstrap(initialId)
   void chat.refreshConversations()
   void voice.loadOptions()
@@ -172,7 +177,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="xq-app" :class="{ 'xq-app--nav-open': sidebarOpen }">
+  <div class="xq-app" :class="{ 'xq-app--nav-open': sidebarOpen, 'xq-app--floating': floating }">
     <button class="xq-drawer-scrim" aria-label="关闭会话列表" @click="sidebarOpen = false" />
 
     <XiaoqiuConversationSidebar
@@ -190,9 +195,14 @@ onBeforeUnmount(() => {
 
     <main class="xq-main">
       <header class="xq-topbar">
-        <RouterLink class="xq-icon-btn xq-topbar__back" to="/" aria-label="返回主站">
-          <Icon icon="tabler:x" width="21" height="21" />
+        <RouterLink v-if="!floating" class="xq-topbar__home" to="/" aria-label="返回主站">
+          <Icon icon="tabler:arrow-left" width="18" height="18" />
+          <span>返回主页</span>
         </RouterLink>
+        <button v-else type="button" class="xq-topbar__home" aria-label="关闭小秋悬浮窗" @click="emit('close')">
+          <Icon icon="tabler:x" width="18" height="18" />
+          <span>关闭</span>
+        </button>
 
         <div class="xq-topbar__identity">
           <span class="xq-avatar xq-avatar--sm">
@@ -440,8 +450,69 @@ onBeforeUnmount(() => {
   z-index: 30;
 }
 
-.xq-app .xq-topbar__back {
-  display: inline-grid;
+.xq-app .xq-topbar__home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: var(--xq-surface-2);
+  color: var(--xq-ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.xq-app .xq-topbar__home:hover {
+  background: var(--xq-surface-3);
+  color: var(--xq-accent);
+}
+
+.xq-app--floating {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 16px;
+}
+
+.xq-app--floating .xq-drawer-scrim,
+.xq-app--floating .xq-sidebar {
+  display: none;
+}
+
+.xq-app--floating .xq-main {
+  width: 100%;
+  height: 100%;
+}
+
+.xq-app--floating .xq-topbar {
+  min-height: 52px;
+  height: 52px;
+  flex-basis: 52px;
+  padding: 0 10px;
+}
+
+.xq-app--floating .xq-topbar__desktop-mode,
+.xq-app--floating .xq-topbar__desktop-action,
+.xq-app--floating .xq-topbar__more {
+  display: none;
+}
+
+.xq-app--floating .xq-topbar__home {
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.xq-app--floating .xq-thread__inner {
+  padding: 14px 12px 20px;
+}
+
+.xq-app--floating .xq-composer-wrap {
+  padding: 8px 10px 10px;
 }
 
 .xq-app .xq-topbar__more,

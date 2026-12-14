@@ -309,21 +309,21 @@ onBeforeUnmount(() => {
 
 .nova-hero h1 {
   margin: 0;
-  font-family: inherit;
-  font-size: 30px;
-  font-style: normal;
-  font-weight: 750;
-  letter-spacing: -0.04em;
+  font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
+  font-size: 32px;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   transform: none;
 }
 
 .nova-hero h1 em {
   color: var(--nova-accent);
-  font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
-  font-size: 1.12em;
-  font-style: italic;
-  font-weight: 700;
+  font-family: inherit;
+  font-size: inherit;
+  font-style: inherit;
+  font-weight: inherit;
 }
 
 .nova-hero__greeting {

@@ -235,11 +235,12 @@ const ImageShower = defineComponent({
               适应
             </button>
             <button
-              class="ml-1 h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-white/90 text-gray-800 hover:bg-white"
+              class="ml-1 h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none hover:bg-white"
+              style={{ backgroundColor: '#ffffff', color: '#111827' }}
               aria-label="关闭"
               onClick={() => props.close()}
             >
-              <Icon icon="tabler:x" width="18" height="18" />
+              <Icon icon="tabler:x" width="18" height="18" color="#111827" />
             </button>
           </div>
         </div>
