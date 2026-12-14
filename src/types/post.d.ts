@@ -40,6 +40,10 @@ export interface HotComment {
   id: number
   userID: number
   userName: string
+  userAvatar?: string
+  userIdentity?: string
+  userTitle?: string
+  userScore?: number
   content: string
   likeNum: number
   createdAt: string

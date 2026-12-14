@@ -256,6 +256,14 @@ body.dark-mode .comment-row {
   margin-bottom: 0;
 }
 
+.comment-row .markdown-body :deep(img) {
+  max-width: min(100%, 320px);
+  max-height: 240px;
+  border-radius: 8px;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
 .rating-display-area {
   margin: 4px 0 6px;
   padding-left: calc(var(--comment-avatar-size) + var(--comment-avatar-gap));

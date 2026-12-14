@@ -1883,6 +1883,19 @@ body.dark-mode .nova-shell {
   text-underline-offset: 3px;
 }
 
+/* 所有文字徽标按实际内容撑开，禁止固定高度把文字裁出背景框。 */
+.nova-pin,
+.nova-tag,
+.nova-recommend-badge,
+.settings-hero__level-badge {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  box-sizing: border-box;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
 /* Collapsible desktop icon rail. */
 .nova-shell--collapsed .nova-sidebar {
   width: 76px;

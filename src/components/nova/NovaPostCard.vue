@@ -4,11 +4,13 @@ import { Icon } from '@iconify/vue'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import CoinThrowButton from '@/components/CoinThrowButton.vue'
+import { showImg } from '@/components/ImageShower'
 import PostImageStrip from '@/components/PostImageStrip.vue'
 import UserButton from '@/components/UserButton.vue'
 import { usePostActions } from '@/composables/usePostActions'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
-import { stripPostImageMarkup } from '@/utils/postImages'
+import { levelClassHandler, levelNameHandler } from '@/utils/level'
+import { extractPostImages, stripPostImageMarkup } from '@/utils/postImages'
 
 const props = defineProps<{
   post: Post
@@ -43,6 +45,15 @@ const excerpt = computed(() => stripPostImageMarkup(props.post.Content || '')
   .replace(/[#>*_`~-]/g, ' ')
   .replace(/\s+/g, ' ')
   .trim())
+
+const hotCommentText = computed(() => stripPostImageMarkup(props.post.HotComment?.content || '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim())
+const hotCommentImage = computed(() => extractPostImages(props.post.HotComment?.content || '')[0] || '')
+const hotCommentAvatar = computed(() => props.post.HotComment?.userAvatar || defaultAvatarFor(props.post.HotComment?.userID || 0))
+const hotCommentLevel = computed(() => levelNameHandler(props.post.HotComment?.userScore || 0))
+const hotCommentLevelClass = computed(() => levelClassHandler(props.post.HotComment?.userScore || 0))
 
 const timeText = computed(() => {
   const date = new Date(props.post.PostTime)
@@ -121,9 +132,24 @@ function openPost() {
     </p>
     <PostImageStrip :post="post" />
     <div v-if="post.HotComment" class="nova-post-card__comment">
-      <span class="nova-post-card__comment-name">{{ post.HotComment.userName }}</span>
-      <span class="nova-post-card__comment-text">{{ post.HotComment.content }}</span>
-      <span class="nova-post-card__comment-like"><Icon icon="tabler:heart" width="12" height="12" />{{ post.HotComment.likeNum }}</span>
+      <div class="nova-post-card__comment-head">
+        <img :src="hotCommentAvatar" class="nova-post-card__comment-avatar" alt="" loading="lazy">
+        <span class="nova-post-card__comment-name">{{ post.HotComment.userName }}</span>
+        <span class="nova-post-card__comment-level" :class="hotCommentLevelClass">{{ hotCommentLevel }}</span>
+        <span class="nova-post-card__comment-like"><Icon icon="tabler:heart" width="12" height="12" />{{ post.HotComment.likeNum }}</span>
+      </div>
+      <div class="nova-post-card__comment-body">
+        <img
+          v-if="hotCommentImage"
+          :src="hotCommentImage"
+          class="nova-post-card__comment-image"
+          alt="评论图片预览"
+          loading="lazy"
+          @click.stop="showImg(hotCommentImage)"
+          @error="(event) => { (event.target as HTMLImageElement).style.display = 'none' }"
+        >
+        <span class="nova-post-card__comment-text">{{ hotCommentText || '图片评论' }}</span>
+      </div>
     </div>
 
     <div class="nova-post-card__bottom" @click.stop>
@@ -193,6 +219,84 @@ function openPost() {
   align-items: center;
   gap: 16px;
   margin-left: auto;
+}
+
+.nova-post-card__comment {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-left: 2px solid var(--nova-line-strong);
+  background: var(--nova-surface-2);
+  color: var(--nova-ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.nova-post-card__comment-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nova-post-card__comment-avatar {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.nova-post-card__comment-name {
+  overflow: hidden;
+  color: var(--nova-ink);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nova-post-card__comment-level {
+  flex: 0 0 auto;
+  color: var(--nova-muted);
+  font-size: 10px;
+}
+
+.nova-post-card__comment-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 26px;
+}
+
+.nova-post-card__comment-image {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+.nova-post-card__comment-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nova-post-card__comment-like {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--nova-muted);
+  font-size: 11px;
 }
 
 .nova-metric,

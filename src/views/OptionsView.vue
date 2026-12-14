@@ -933,13 +933,22 @@ onMounted(() => {
 }
 
 .options-rec__mode {
-  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  min-height: 36px;
+  padding: 8px 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   background: var(--color-card);
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
   cursor: pointer;
 }
 

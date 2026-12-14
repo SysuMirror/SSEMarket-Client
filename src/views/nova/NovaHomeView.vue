@@ -404,33 +404,6 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-.nova-post-card__comment {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 9px 11px;
-  border-left: 2px solid var(--nova-line-strong);
-  background: var(--nova-surface-2);
-  color: var(--nova-ink-soft);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.nova-post-card__comment-name {
-  flex: 0 0 auto;
-  color: var(--nova-muted);
-  font-weight: 700;
-}
-
-.nova-post-card__comment-text {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (max-width: 768px) {
   .nova-home {
     padding-top: 2px;

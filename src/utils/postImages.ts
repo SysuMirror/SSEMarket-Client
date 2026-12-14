@@ -50,7 +50,9 @@ export function extractPostImages(
   const content = post.Content || ''
   for (const pattern of [/!?\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/gi, /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi]) {
     for (let match = pattern.exec(content); match; match = pattern.exec(content)) {
-      if (imageUrlPattern().test(match[1]))
+      const imageUrl = imageUrlPattern()
+      imageUrl.lastIndex = 0
+      if (imageUrl.test(match[1]))
         add(match[1])
     }
   }
@@ -63,6 +65,9 @@ export function extractPostImages(
 /** 清理正文中的 Markdown 图片、图片链接和裸图片地址，避免信息流出现链接文本。 */
 export function stripPostImageMarkup(content: string): string {
   return (content || '')
+    // 列表接口会把正文截断到 100 字，图片语法可能只剩前半段；同时兼容完整与截断形式。
+    .replace(/!\[[^\]]*\]\([^)]*(?:\)|$)/g, '')
+    .replace(/!\[[^\]]*$/g, '')
     .replace(/!?\[[^\]]*\]\(https?:\/\/(?:image\.ssemarket\.cn\/[^)\s]+|[^)\s]+\.(?:png|jpe?g|webp|gif)(?:\?[^)\s]+)?)\)/gi, '')
     .replace(/https?:\/\/image\.ssemarket\.cn\/[^\s<>()]+/gi, '')
 }
