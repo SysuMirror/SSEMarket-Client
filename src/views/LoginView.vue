@@ -4,9 +4,9 @@ import type { CustomFormData } from '@/composables/FormExam'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { reportDailyVisit } from '@/api/coin/coin'
 import { getInfo } from '@/api/info/getInfo'
 import { userLogin } from '@/api/LoginAndRegister/login'
-import { reportDailyVisit } from '@/api/coin/coin'
 import { onSsoProbeSettled, ssoMode, ssoTry } from '@/api/sso/sso'
 import FormContainer from '@/components/FormContainer.vue'
 import { showMsg } from '@/components/MessageBox'
@@ -75,6 +75,9 @@ async function loginHandler() {
     setUserInfo(info)
     // 每日进入网页 +1 币（后端按日期幂等，重复登录不会重复发）
     void reportDailyVisit()
+    // 登录成功后会种下 SSO Cookie；整页重载让 nginx 重新分流，
+    // 管理员才能从匿名时期的旧包切到 Nova，普通用户仍保持旧包。
+    window.location.replace(router.resolve(redirectTarget()).href)
   }
   catch (error) {
     console.error('登录失败', error)
@@ -155,7 +158,7 @@ onMounted(async () => {
       if (info && info.userID && info.userID !== 0) {
         setUserInfo(info)
         void reportDailyVisit()
-        router.replace(redirectTarget())
+        window.location.replace(router.resolve(redirectTarget()).href)
       }
     }
     catch {
@@ -165,7 +168,7 @@ onMounted(async () => {
   onUnmounted(() => stopSsoLate())
   // 进入登录页先试静默 SSO（共享父域 Cookie），成功则无跳转直接进入已登录态。
   if (await tryAutoLogin()) {
-    router.replace(redirectTarget())
+    window.location.replace(router.resolve(redirectTarget()).href)
     return
   }
   // 登录无感：主模式同一表单，密码由后端转 unisso M2M 校验；仅在探测判定故障时提示兜底。

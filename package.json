@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "build": "vue-tsc && vite build",
+    "build:release": "bash scripts/build-release.sh",
     "type-check": "vue-tsc --noEmit",
     "test": "find src -type f -name \"*.test.ts\" -print0 | xargs -0 tsx --test",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-pattern .gitignore",
