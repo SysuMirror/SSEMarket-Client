@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import type { FrontendNovaEligibility } from '@/api/frontendApplication'
 import { onMounted, ref } from 'vue'
-import { applyFrontendNova, cancelFrontendNovaApplication, getMyFrontendApplication } from '@/api/frontendApplication'
+import { applyFrontendNova, cancelFrontendNovaApplication, getFrontendNovaEligibility } from '@/api/frontendApplication'
 import { showMsg } from '@/components/MessageBox'
 import { SettingsRow } from '@/components/settings'
+import { switchFrontendPackage } from '@/utils/frontendPackage'
 
+const eligibility = ref<FrontendNovaEligibility | null>(null)
 const status = ref<'none' | 'pending' | 'approved' | 'rejected'>('none')
 const busy = ref(false)
 
 async function load() {
-  const application = await getMyFrontendApplication().catch(() => null)
-  status.value = application?.status ?? 'none'
+  eligibility.value = await getFrontendNovaEligibility().catch(() => null)
+  status.value = eligibility.value?.application?.status ?? 'none'
 }
 
 async function apply() {
@@ -51,9 +54,17 @@ onMounted(load)
 
 <template>
   <SettingsRow
+    v-if="eligibility?.eligible"
+    label="前往 Nova 新前端"
+    hint="你已有 Nova 体验资格，点击切换到新版集市"
+    clickable
+    @click="switchFrontendPackage('nova')"
+  />
+  <SettingsRow
+    v-else
     label="申请体验 Nova 新前端"
-    :hint="status === 'pending' ? '申请审核中，通过后刷新即可进入新版' : status === 'approved' ? '已通过，刷新页面进入新版' : status === 'rejected' ? '申请未通过，可重新申请' : '新版正在灰度，提交后由管理员审核'"
+    :hint="status === 'pending' ? '申请审核中，通过后这里会显示前往新版' : status === 'approved' ? '已通过，点击进入新版' : status === 'rejected' ? '申请未通过，可重新申请' : '新版正在灰度，提交后由管理员审核'"
     :clickable="status !== 'pending'"
-    @click="status === 'pending' ? cancel() : apply()"
+    @click="status === 'pending' ? cancel() : status === 'approved' ? switchFrontendPackage('nova') : apply()"
   />
 </template>
