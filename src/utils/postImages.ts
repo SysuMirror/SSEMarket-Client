@@ -22,8 +22,17 @@ export function extractPostImages(
   const urls: string[] = []
   const add = (value: string) => {
     const url = value.trim()
-    if (url && urls.length < max && !urls.includes(url))
-      urls.push(url)
+    if (!url || urls.length >= max || urls.includes(url))
+      return
+    // 列表正文会被截断，可能再次提取出完整图片 URL 的前半段；不要渲染成第二张破图。
+    if (urls.some(existing => existing.startsWith(url)))
+      return
+    const prefixIndex = urls.findIndex(existing => url.startsWith(existing))
+    if (prefixIndex >= 0) {
+      urls[prefixIndex] = url
+      return
+    }
+    urls.push(url)
   }
 
   const photos = post.Photos || ''

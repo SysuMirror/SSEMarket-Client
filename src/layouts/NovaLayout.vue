@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { exchangeAdminSession } from '@/api/admin'
 import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
@@ -14,8 +14,6 @@ import { useNoticeStore } from '@/store/noticeStore'
 import { useUserStore } from '@/store/userStore'
 import { showSnackbar } from '@/utils/snackbar'
 import '@/assets/nova.css'
-
-const PostDetailPage = defineAsyncComponent(() => import('@/views/PostDetailView.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -132,30 +130,6 @@ const isHome = computed(() => route.name === 'Home')
 const isLayoutFill = computed(() => route.meta.layoutFill === true)
 const showMobileNav = computed(() => !isLayoutFill.value && (!isImmersive.value || route.name === 'Postdetail'))
 
-/** 详情弹层的来源页衬底：与旧布局一致，避免返回时首页重新拉取。 */
-const overlayBackground = shallowRef<{ component: unknown, path: string } | null>(null)
-watch(() => route.path, (to, from) => {
-  if (to.startsWith('/postdetail')) {
-    if (!isPC.value)
-      return
-    if (from && !from.startsWith('/postdetail')) {
-      const resolved = router.resolve(from)
-      const component = resolved.matched[resolved.matched.length - 1]?.components?.default
-      overlayBackground.value = component ? { component, path: from } : null
-    }
-    else if (!from) {
-      overlayBackground.value = null
-    }
-    return
-  }
-  if (from?.startsWith('/postdetail'))
-    overlayBackground.value = null
-}, { immediate: true })
-
-watch(isPC, (pc) => {
-  if (!pc)
-    overlayBackground.value = null
-})
 const canAccessAdmin = computed(() => !!adminStore.token.value)
 const avatarText = computed(() => userInfo.name.trim().slice(0, 1) || '同')
 const brandLogoUrl = `${import.meta.env.BASE_URL}android-chrome-512x512.png`
@@ -361,13 +335,9 @@ onBeforeUnmount(() => {
       >
         <RouterView v-slot="{ Component }">
           <KeepAlive include="ExperienceHomeView,HomeView">
-            <component
-              :is="overlayBackground?.component ?? Component"
-              :key="overlayBackground?.path ?? route.path"
-            />
+            <component :is="Component" :key="route.path" />
           </KeepAlive>
         </RouterView>
-        <PostDetailPage v-if="overlayBackground" />
       </main>
     </div>
 

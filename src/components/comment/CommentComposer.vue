@@ -92,7 +92,7 @@ function send() {
 .comment-composer {
   overflow: hidden;
   border: 1px solid var(--color-border-strong);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--color-card);
   transition:
     border-color 0.15s ease,
@@ -107,7 +107,7 @@ function send() {
 .comment-composer textarea {
   display: block;
   width: 100%;
-  min-height: 72px;
+  min-height: 80px;
   max-height: 180px;
   box-sizing: border-box;
   padding: 12px 14px;
@@ -130,8 +130,7 @@ function send() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 10px 8px 14px;
-  border-top: 1px solid var(--color-hr);
+  padding: 0 14px 10px;
 }
 
 .comment-composer__foot span {
