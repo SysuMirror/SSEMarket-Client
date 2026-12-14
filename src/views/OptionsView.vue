@@ -21,7 +21,7 @@ import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { switchFrontendPackage } from '@/utils/frontendPackage'
-import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
+import { levelClassHandler, levelExpHandler, levelNameHandler, titleNameHandler } from '@/utils/level'
 
 const router = useRouter()
 const { setRecommendationModeEnabled } = useNewPostsStore()
@@ -188,12 +188,21 @@ watch(
 
 /** 从服务端拉取设置并同步开关状态(避免本地状态与 DB 不一致) */
 async function reloadSettingsFromServer() {
+  if (userInfo.userID <= 0)
+    return
   const info = normalizeAllInfo(await getSelfAllInfo(userInfo.userID))
   allInfo.value = info
   isPushDisabled.value = isEmailNotificationBlocked(
     info.emailNotificationBlocked ?? info.emailpush,
   )
 }
+
+// userStore 可能晚于设置页挂载才完成水合；ID 从 0 变为真实值时必须重新拉取，
+// 否则 score 会一直是 0，满级自定义称号入口也不会出现。
+watch(() => userInfo.userID, (id) => {
+  if (id > 0)
+    void reloadSettingsFromServer()
+}, { immediate: true })
 
 /** 将当前 allInfo 同步到服务器(头像 / 隐藏发帖开关会即时调用) */
 async function persistUserInfoToServer(): Promise<void> {
@@ -552,7 +561,7 @@ onMounted(() => {
       :name="allInfo.name"
       :uid="allInfo.userID"
       :phone="allInfo.phone"
-      :level-label="levelNameHandler(allInfo.score || 0)"
+      :level-label="titleNameHandler(allInfo.score || 0, allInfo.customTitle, allInfo.name)"
       :level-class="levelClassHandler(allInfo.score || 0)"
       :exp-percent="expPercent"
       :score="allInfo.score ?? 0"
@@ -929,7 +938,8 @@ onMounted(() => {
 .options-rec__modes {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 22px;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .options-rec__mode {
@@ -939,11 +949,12 @@ onMounted(() => {
   box-sizing: border-box;
   width: auto;
   height: auto;
-  min-height: 36px;
-  padding: 8px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-card);
+  min-height: 40px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 13px;
@@ -953,10 +964,10 @@ onMounted(() => {
 }
 
 .options-rec__mode--active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+  border-bottom-color: var(--accent);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 650;
 }
 
 .options-hint {

@@ -125,4 +125,14 @@ function levelToneHandler(userScore: number): 'low' | 'mid' | 'high' | 'top' {
   return 'low'
 }
 
-export { levelClassHandler, levelExpHandler, levelNameHandler, levelShortHandler, levelToneHandler }
+/** 满级(Lv8)称号：优先自定义称号，未自定义时显示用户名。 */
+function titleNameHandler(userScore: number, customTitle: string | undefined, userName: string | undefined): string {
+  if (userScore < 5000)
+    return levelNameHandler(userScore)
+  const title = (customTitle ?? '').trim()
+  if (title)
+    return title
+  return (userName ?? '').trim() || 'Lv8'
+}
+
+export { levelClassHandler, levelExpHandler, levelNameHandler, levelShortHandler, levelToneHandler, titleNameHandler }
