@@ -206,12 +206,12 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 42px;
-  padding: 9px 11px;
-  border-radius: 9px;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  font-weight: 550;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 600;
   text-decoration: none;
   transition:
     color 0.15s ease,
@@ -556,6 +556,17 @@
   width: 16px;
   height: 16px;
   accent-color: var(--accent);
+}
+
+.admin-route-rule {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-route-rule p {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.7;
 }
 
 .admin-table-wrap {
@@ -1209,8 +1220,9 @@
 
 .admin-nav__link.router-link-active {
   background: var(--accent-soft);
-  box-shadow: inset 2px 0 var(--accent);
-  color: var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--color-text);
+  font-weight: 700;
 }
 
 .admin-sidebar__footer {

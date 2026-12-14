@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import type { Comment } from '@/types/comment'
+import { Icon } from '@iconify/vue'
 import {
   computed,
   defineAsyncComponent,
@@ -280,18 +281,20 @@ async function like() {
           :class="{ 'is-liked': comment.IsLiked }"
           @click="like"
         >
-          {{ comment.IsLiked ? "已赞" : "点赞" }} {{ comment.LikeNum || "" }}
+          <Icon :icon="comment.IsLiked ? 'tabler:heart-filled' : 'tabler:heart'" width="14" height="14" />
+          <span>{{ comment.IsLiked ? '已赞' : '点赞' }} {{ comment.LikeNum || '' }}</span>
         </button>
         <button type="button" @click="toggleReply">
-          {{ commentButtonIsShow ? "取消回复" : "回复" }}
+          <Icon icon="tabler:message-circle" width="14" height="14" />
+          <span>{{ commentButtonIsShow ? '取消回复' : '回复' }}</span>
         </button>
         <button
           v-if="comment.SubComments.length"
           type="button"
           @click="showSubComment = !showSubComment"
         >
-          {{ showSubComment ? "收起" : "展开" }}
-          {{ comment.SubComments.length }}
+          <Icon :icon="showSubComment ? 'tabler:chevron-up' : 'tabler:chevron-down'" width="14" height="14" />
+          <span>{{ showSubComment ? '收起' : '展开' }} {{ comment.SubComments.length }}</span>
         </button>
       </div>
       <div v-if="commentButtonIsShow && commentable" class="comment-compose">
@@ -371,7 +374,7 @@ async function like() {
 }
 
 .comment-row--modern .comment-row__time {
-  margin-left: auto;
+  margin-left: 0;
   font-size: 11px;
 }
 
@@ -399,6 +402,10 @@ async function like() {
 }
 
 .comment-row__toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
   padding: 2px 0;
   border: 0;
   background: transparent;

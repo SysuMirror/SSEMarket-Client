@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StaffAlias } from '@/api/staff/staff'
 import type { SubComment } from '@/types/comment'
+import { Icon } from '@iconify/vue'
 import {
   computed,
   defineAsyncComponent,
@@ -251,11 +252,12 @@ function toggleReply() {
           :class="{ 'is-liked': subComment.isLiked }"
           @click="like"
         >
-          {{ subComment.isLiked ? "已赞" : "点赞" }}
-          {{ subComment.likeNum || "" }}
+          <Icon :icon="subComment.isLiked ? 'tabler:heart-filled' : 'tabler:heart'" width="13" height="13" />
+          <span>{{ subComment.isLiked ? '已赞' : '点赞' }} {{ subComment.likeNum || '' }}</span>
         </button>
         <button type="button" @click="toggleReply">
-          {{ commentButtonIsShow ? "取消回复" : "回复" }}
+          <Icon icon="tabler:message-circle" width="13" height="13" />
+          <span>{{ commentButtonIsShow ? '取消回复' : '回复' }}</span>
         </button>
       </div>
       <div v-if="commentButtonIsShow" class="comment-compose">
@@ -274,6 +276,43 @@ function toggleReply() {
 </template>
 
 <style scoped>
+.comment-row--sub {
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.comment-row--sub .comment-row__avatar {
+  width: 28px;
+  flex-basis: 28px;
+}
+
+.comment-row--sub .comment-row__avatar :deep(.user) {
+  width: 28px;
+  min-height: 28px;
+}
+
+.comment-row--sub .comment-row__avatar :deep(.user-avatar) {
+  width: 28px;
+  height: 28px;
+}
+
+.comment-row--sub .comment-row__header {
+  gap: 6px;
+  min-height: 20px;
+}
+
+.comment-row--sub .comment-row__body {
+  margin-top: 3px;
+  padding-left: 0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.comment-row--sub .comment-row__toolbar {
+  gap: 16px;
+  margin-top: 6px;
+}
+
 .comment-row__toolbar {
   display: flex;
   align-items: center;
@@ -282,6 +321,10 @@ function toggleReply() {
 }
 
 .comment-row__toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -307,6 +350,7 @@ function toggleReply() {
 }
 
 .comment-row--modern .comment-row__time {
-  margin-left: auto;
+  margin-left: 0;
+  font-size: 10px;
 }
 </style>

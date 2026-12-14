@@ -187,17 +187,18 @@ onBeforeUnmount(() => {
   <div class="nova-home">
     <section class="nova-hero">
       <div class="nova-hero__content">
-        <span class="nova-eyebrow">
-          <Icon icon="tabler:sparkles" width="14" height="14" />
-          {{ todayText }}
-        </span>
-        <p class="nova-hero__greeting">
-          {{ greeting }}，{{ userInfo.name || '同学' }}。
-        </p>
-        <h1>今天，<em>集市</em>里发生了什么？</h1>
-        <p class="nova-hero__desc">
-          课程经验、校园信息、技术分享与生活碎片，都在这里。新版保留了全部旧版能力，只把信息整理得更清楚一点。
-        </p>
+        <div class="nova-hero__heading">
+          <div>
+            <p class="nova-hero__greeting">
+              {{ greeting }}，{{ userInfo.name || '同学' }}。
+            </p>
+            <h1>集市</h1>
+          </div>
+          <span class="nova-eyebrow">
+            <Icon icon="tabler:calendar" width="14" height="14" />
+            {{ todayText }}
+          </span>
+        </div>
       </div>
     </section>
 
@@ -295,6 +296,56 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.nova-hero {
+  padding: 6px 0 20px;
+}
+
+.nova-hero__heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.nova-hero h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 30px;
+  font-style: normal;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  transform: none;
+}
+
+.nova-hero__greeting {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.nova-hero .nova-eyebrow {
+  flex: 0 0 auto;
+  padding-bottom: 3px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.nova-home-grid {
+  max-width: 760px;
+}
+
+.nova-section-head {
+  align-items: flex-end;
+  margin-bottom: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--nova-line-strong);
+}
+
+.nova-section-head h2 {
+  font-size: 17px;
+}
+
 .nova-feed-controls {
   display: flex;
   align-items: center;
@@ -337,11 +388,6 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-.nova-post-card__audio {
-  display: inline-flex;
-  margin-left: auto;
-}
-
 .nova-load-sentinel {
   display: grid;
   min-height: 84px;
@@ -380,6 +426,29 @@ onBeforeUnmount(() => {
 @media (max-width: 768px) {
   .nova-home {
     padding-top: 2px;
+  }
+
+  .nova-hero {
+    display: block;
+    padding: 2px 0 14px;
+  }
+
+  .nova-hero__heading {
+    align-items: center;
+    gap: 12px;
+  }
+
+  .nova-hero h1 {
+    font-size: 24px;
+  }
+
+  .nova-hero__greeting {
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+
+  .nova-hero .nova-eyebrow {
+    font-size: 11px;
   }
 
   .nova-section-head {
@@ -427,10 +496,6 @@ onBeforeUnmount(() => {
 @media (max-width: 680px) {
   .nova-post-card__bottom {
     gap: 10px;
-  }
-
-  .nova-post-card__audio {
-    margin-left: 0;
   }
 }
 </style>

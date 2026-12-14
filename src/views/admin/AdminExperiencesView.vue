@@ -21,8 +21,8 @@ const loading = ref(true)
 const saving = ref(false)
 const busyId = ref<number | null>(null)
 const error = ref('')
-const fullRollout = ref(false)
-const rolloutSaving = ref(false)
+const adminRouteAll = ref(false)
+const adminRouteSaving = ref(false)
 const form = reactive({ userId: '', experience: 'nova', enabled: true, note: '' })
 const applications = ref<FrontendApplication[]>([])
 const applicationsLoading = ref(false)
@@ -71,7 +71,7 @@ async function load() {
   try {
     const [result, featureResult] = await Promise.all([getAdminExperienceGrants(), getAdminFeatures()])
     grants.value = result.grants || []
-    fullRollout.value = featureResult.features.some(item => item.key === 'nova.full_rollout' && item.enabled)
+    adminRouteAll.value = featureResult.features.some(item => item.key === 'frontend.admin_route_all' && item.enabled)
   }
   catch (err) {
     error.value = err instanceof Error ? err.message : '体验授权加载失败'
@@ -111,32 +111,32 @@ async function save() {
   }
 }
 
-async function toggleFullRollout() {
-  if (rolloutSaving.value)
+async function toggleAdminRouteAll() {
+  if (adminRouteSaving.value)
     return
-  const next = !fullRollout.value
+  const next = !adminRouteAll.value
   if (!await confirmDialog({
-    title: next ? '开启 Nova 全量发版' : '关闭 Nova 全量发版',
+    title: next ? '允许所有管理员进入 Nova' : '恢复仅最高管理员进入 Nova',
     message: next
-      ? '开启后所有用户都会进入 Nova 新版和新版小秋，逐用户灰度授权将不再生效。确定继续吗？'
-      : '关闭后恢复逐用户灰度，只有被授权的用户和管理员能看到新版。',
-    confirmText: next ? '确认全量发布' : '恢复灰度',
+      ? '开启后所有有效管理员都会由 nginx 分流到 Nova；普通用户仍然默认旧包，只有获得 nova 授权的用户才能进入新版。'
+      : '关闭后只有 ssemarket@163.com 由 nginx 分流到 Nova，其他管理员保持旧包。普通用户规则不变。',
+    confirmText: next ? '确认开启' : '确认关闭',
     danger: !next,
   })) {
     return
   }
-  rolloutSaving.value = true
+  adminRouteSaving.value = true
   error.value = ''
   try {
-    await updateAdminFeature('nova.full_rollout', { enabled: next })
-    fullRollout.value = next
-    showMsg(next ? 'Nova 已全量发布' : 'Nova 已恢复灰度', 'success')
+    await updateAdminFeature('frontend.admin_route_all', { enabled: next })
+    adminRouteAll.value = next
+    showMsg(next ? '所有有效管理员将进入 Nova' : '已恢复仅最高管理员进入 Nova', 'success')
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : '全量发版设置失败'
+    error.value = err instanceof Error ? err.message : '管理员分流设置失败'
   }
   finally {
-    rolloutSaving.value = false
+    adminRouteSaving.value = false
   }
 }
 
@@ -172,8 +172,8 @@ onMounted(() => {
 <template>
   <div>
     <AdminPageHeader
-      title="新前端体验"
-      description="Nova 新版与新版小秋一起灰度；可逐用户授权，也可一键全量发布。"
+      title="新前端灰度"
+      description="nginx 只负责选择前端包：普通用户默认旧包，有效管理员与已授权用户进入 Nova。这里管理申请、授权和管理员分流规则。"
     />
 
     <section class="admin-card">
@@ -265,18 +265,19 @@ onMounted(() => {
     <section class="admin-card">
       <header class="admin-card__header">
         <div>
-          <h2>全量发版</h2>
-          <p>开启后所有用户进入 Nova 新版与新版小秋；关闭后恢复逐用户灰度。</p>
+          <h2>管理员分流规则</h2>
+          <p>默认只让 ssemarket@163.com 进入 Nova；开启后所有有效管理员进入 Nova。普通用户始终默认旧包。</p>
         </div>
-        <span class="admin-badge" :class="fullRollout ? 'admin-badge--success' : 'admin-badge--neutral'">
-          {{ fullRollout ? '全量模式' : '灰度模式' }}
+        <span class="admin-badge" :class="adminRouteAll ? 'admin-badge--success' : 'admin-badge--neutral'">
+          {{ adminRouteAll ? '全部管理员' : '仅最高管理员' }}
         </span>
       </header>
-      <div class="admin-card__body">
+      <div class="admin-card__body admin-route-rule">
         <label class="admin-checkbox">
-          <input type="checkbox" :checked="fullRollout" :disabled="rolloutSaving" @change="toggleFullRollout">
-          {{ fullRollout ? '关闭全量发版，恢复灰度' : '开启全量发版' }}
+          <input type="checkbox" :checked="adminRouteAll" :disabled="adminRouteSaving" @change="toggleAdminRouteAll">
+          {{ adminRouteAll ? '关闭：恢复仅最高管理员进入 Nova' : '开启：允许所有有效管理员进入 Nova' }}
         </label>
+        <p>nginx 每次加载 /new/ HTML 时重新判定；登录后会整页重载，避免停留在旧包。</p>
       </div>
     </section>
 

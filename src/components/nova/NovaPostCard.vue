@@ -4,7 +4,6 @@ import { Icon } from '@iconify/vue'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import CoinThrowButton from '@/components/CoinThrowButton.vue'
-import PostAudioButton from '@/components/PostAudioButton.vue'
 import PostImageStrip from '@/components/PostImageStrip.vue'
 import UserButton from '@/components/UserButton.vue'
 import { usePostActions } from '@/composables/usePostActions'
@@ -132,10 +131,6 @@ function openPost() {
         <Icon icon="tabler:tag" width="11" height="11" />
         {{ tag }}
       </span>
-      <button type="button" class="nova-metric nova-metric--button" aria-label="查看评论" @click="openPost">
-        <Icon icon="tabler:message-circle" width="13" height="13" />
-        {{ compactNumber(post.Comment) }}
-      </button>
       <button
         type="button"
         class="nova-metric nova-metric--button"
@@ -151,10 +146,6 @@ function openPost() {
         <Icon icon="tabler:eye" width="13" height="13" />
         {{ compactNumber(post.Browse) }}
       </span>
-      <span class="nova-metric nova-metric--heat">
-        <Icon icon="tabler:flame" width="13" height="13" />
-        {{ compactNumber(post.Heat) }}
-      </span>
       <CoinThrowButton
         target-type="post"
         :target-i-d="post.PostID"
@@ -164,9 +155,6 @@ function openPost() {
         variant="muted"
         @thrown="onThrown"
       />
-      <span class="nova-post-card__audio">
-        <PostAudioButton :post-id="post.PostID" compact />
-      </span>
     </div>
   </article>
 </template>
@@ -193,11 +181,6 @@ function openPost() {
 
 .nova-post-card__bottom {
   flex-wrap: wrap;
-}
-
-.nova-post-card__audio {
-  display: inline-flex;
-  margin-left: auto;
 }
 
 .nova-pin--new {

@@ -289,19 +289,19 @@ body.dark-mode .comment-row {
   color: var(--color-like) !important;
 }
 
-/* 子评论线程：浅标签底 + 左侧层级线，缩进表达从属关系 */
+/* 子评论线程：透明底 + 细层级线，缩进表达从属关系，避免卡片感 */
 .comment-row > .sub-comments-thread {
   display: flex;
   flex-direction: column;
   gap: 0;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   margin-left: calc(var(--comment-avatar-size) + var(--comment-avatar-gap));
-  padding: 6px 12px 8px 14px;
+  padding: 2px 0 2px 14px;
   scroll-margin-top: calc(var(--layout-header-h, 5.75rem) + 8px);
-  background: var(--color-tag-bg);
+  background: transparent;
   border: none;
-  border-left: 2px solid var(--color-border-strong);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-left: 1px solid var(--color-border-strong);
+  border-radius: 0;
   box-sizing: border-box;
 
   .comment-row--sub {
@@ -327,7 +327,7 @@ body.dark-mode .comment-row {
 }
 
 body.dark-mode .comment-row > .sub-comments-thread {
-  background: var(--color-tag-bg);
+  background: transparent;
   border-left-color: var(--color-border-strong);
 
   .comment-row--sub {
