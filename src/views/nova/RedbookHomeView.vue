@@ -7,14 +7,11 @@ import { useRouter } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
 import { showImg } from '@/components/ImageShower'
 import PostActionMenu from '@/components/nova/PostActionMenu.vue'
-import PostCoinButton from '@/components/nova/PostCoinButton.vue'
 import PostLikeButton from '@/components/nova/PostLikeButton.vue'
-import PostAudioButton from '@/components/PostAudioButton.vue'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { extractPostImages, stripPostImageMarkup } from '@/utils/postImages'
-import NovaHomeView from '@/views/nova/NovaHomeView.vue'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
 
@@ -147,28 +144,30 @@ function onCoverError(post: Post) {
   failedCovers.value = new Set([...failedCovers.value, post.PostID])
 }
 
+const coverPalettes = [
+  ['#ffe3ef', '#ffc2d6', '#b83d73'],
+  ['#dff4ff', '#bfe3ff', '#2463a8'],
+  ['#e5f7ee', '#c3eed9', '#247a57'],
+  ['#fff1d6', '#ffdda1', '#9a6216'],
+  ['#eee7ff', '#d8c9ff', '#6846b8'],
+  ['#ffe7dd', '#ffcbb8', '#a34d2d'],
+  ['#e2f6f7', '#bfecef', '#24747a'],
+  ['#fce6f6', '#f4c9e8', '#9a3f86'],
+]
+
 function coverColor(post: Post) {
-  let hash = 0
-  for (const char of String(post.PostID))
-    hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  const hue = hash % 360
-  return `linear-gradient(135deg, hsl(${hue} 38% 90%), hsl(${(hue + 28) % 360} 32% 84%))`
+  const id = Number(post.PostID)
+  const seed = Number.isFinite(id) ? id : String(post.PostID).length
+  const [from, to] = coverPalettes[seed % coverPalettes.length]
+  return `linear-gradient(135deg, ${from}, ${to})`
 }
 
 /** 封面比例随帖子 ID 稳定变化，避免瀑布流变成整齐划一的卡片墙。 */
 function coverAspect(post: Post) {
   const id = Number(post.PostID)
   const seed = Number.isFinite(id) ? id : String(post.PostID).length
-  const ratios = ['4 / 3.6', '4 / 3.85', '4 / 4.1']
+  const ratios = ['3 / 3.8', '3 / 4', '3 / 4.2']
   return ratios[seed % ratios.length]
-}
-
-function compact(value: number) {
-  if (value >= 10_000)
-    return `${(value / 10_000).toFixed(1)}w`
-  if (value >= 1_000)
-    return `${(value / 1_000).toFixed(1)}k`
-  return String(value || 0)
 }
 
 function openPost(post: Post) {
@@ -238,8 +237,6 @@ watch(isPC, (pc) => {
 watch(feedMode, mode => setRecommendationFeedActive(mode === 'recommend'), { immediate: true })
 
 onMounted(async () => {
-  if (!isPC.value)
-    return
   await loadFeed(true)
   setupReveal()
   setupLoadMore()
@@ -252,8 +249,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NovaHomeView v-if="!isPC" />
-  <div v-else class="redbook-home">
+  <div class="redbook-home">
     <header class="redbook-header">
       <div>
         <span class="redbook-header__eyebrow">发现集市</span>
@@ -324,7 +320,6 @@ onBeforeUnmount(() => {
         </div>
         <div class="redbook-card__body">
           <h2>{{ post.Title }}</h2>
-          <p>{{ excerpt(post) || '点击查看这条讨论。' }}</p>
           <div class="redbook-card__meta">
             <span class="redbook-card__author">
               <span class="redbook-card__avatar">
@@ -332,17 +327,7 @@ onBeforeUnmount(() => {
               </span>
               <span class="redbook-card__author-name">{{ authorFor(post) }}</span>
             </span>
-            <span class="redbook-card__like">
-              <Icon icon="tabler:message-circle" width="13" height="13" />{{ compact(post.Comment) }}
-            </span>
-            <span class="redbook-card__like">
-              <Icon icon="tabler:eye" width="13" height="13" />{{ compact(post.Browse) }}
-            </span>
             <PostLikeButton :post="post" class="redbook-card__like" />
-            <PostCoinButton :post="post" />
-            <span class="redbook-card__audio" @click.stop>
-              <PostAudioButton :post-id="post.PostID" compact />
-            </span>
           </div>
         </div>
         <div class="redbook-card__actions">
@@ -441,17 +426,18 @@ onBeforeUnmount(() => {
 }
 
 .redbook-grid {
-  column-count: 4;
-  column-gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
 }
 
 .redbook-card {
   position: relative;
-  display: inline-block;
+  display: block;
   width: 100%;
   overflow: hidden;
-  margin-bottom: 18px;
-  break-inside: avoid;
+  margin-bottom: 0;
   border: 1px solid var(--color-border-strong);
   border-radius: 14px;
   background: var(--color-card);
@@ -464,7 +450,6 @@ onBeforeUnmount(() => {
   opacity: 0;
   transform: translateY(14px);
   transition-delay: var(--reveal-delay, 0ms);
-  vertical-align: top;
 }
 
 .redbook-card.is-visible {
@@ -549,31 +534,20 @@ onBeforeUnmount(() => {
 .redbook-card h2 {
   display: -webkit-box;
   overflow: hidden;
-  margin: 0 0 7px;
+  margin: 0 0 10px;
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 650;
   line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.redbook-card p {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0 0 12px;
-  color: var(--color-text-muted);
-  font-size: 10px;
-  line-height: 1.6;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .redbook-card__meta {
   display: flex;
-  min-height: 32px;
+  min-height: 28px;
   align-items: center;
   gap: 8px;
-  padding-top: 2px;
 }
 
 .redbook-card__author {
@@ -584,7 +558,7 @@ onBeforeUnmount(() => {
   gap: 6px;
   overflow: hidden;
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .redbook-card__avatar {
@@ -619,7 +593,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 3px;
   color: var(--color-text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .redbook-card__actions {
@@ -642,33 +616,6 @@ onBeforeUnmount(() => {
 
 .redbook-card__actions :deep(.user-buttons__label) {
   display: none;
-}
-
-.redbook-card__audio {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-}
-
-.redbook-card__audio :deep(.post-audio__button) {
-  width: auto;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--color-text-muted);
-}
-
-.redbook-card__audio :deep(.post-audio__button:hover) {
-  background: transparent;
-  color: var(--accent);
-}
-
-.redbook-card__audio :deep(.post-audio__button svg) {
-  width: 13px;
-  height: 13px;
 }
 
 .redbook-card--skeleton {
@@ -742,7 +689,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 980px) {
   .redbook-grid {
-    column-count: 3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -759,12 +706,11 @@ onBeforeUnmount(() => {
   }
 
   .redbook-grid {
-    column-count: 2;
-    column-gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
 
   .redbook-card {
-    margin-bottom: 9px;
     border-radius: 12px;
   }
 
@@ -778,11 +724,6 @@ onBeforeUnmount(() => {
 
   .redbook-card h2 {
     font-size: 13px;
-  }
-
-  .redbook-card__audio {
-    position: static;
-    margin-top: 6px;
   }
 
   .redbook-card__actions {

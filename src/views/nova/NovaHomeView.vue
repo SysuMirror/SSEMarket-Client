@@ -302,9 +302,11 @@ onBeforeUnmount(() => {
 
 .nova-hero__heading {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
 }
 
 .nova-hero h1 {
