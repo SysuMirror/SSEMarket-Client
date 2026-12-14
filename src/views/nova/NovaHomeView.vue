@@ -192,7 +192,7 @@ onBeforeUnmount(() => {
             <p class="nova-hero__greeting">
               {{ greeting }}，{{ userInfo.name || '同学' }}。
             </p>
-            <h1>集市</h1>
+            <h1>软件工程<em>集市</em></h1>
           </div>
           <span class="nova-eyebrow">
             <Icon icon="tabler:calendar" width="14" height="14" />
@@ -316,6 +316,14 @@ onBeforeUnmount(() => {
   letter-spacing: -0.04em;
   line-height: 1.15;
   transform: none;
+}
+
+.nova-hero h1 em {
+  color: var(--nova-accent);
+  font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
+  font-size: 1.12em;
+  font-style: italic;
+  font-weight: 700;
 }
 
 .nova-hero__greeting {

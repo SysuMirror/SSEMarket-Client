@@ -20,6 +20,7 @@ import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
+import { switchFrontendPackage } from '@/utils/frontendPackage'
 import { levelClassHandler, levelExpHandler, levelNameHandler } from '@/utils/level'
 
 const router = useRouter()
@@ -577,6 +578,15 @@ onMounted(() => {
         hint="查看已获得的勋章，选择对外挂载的 1 枚与主页展示范围"
         clickable
         @click="openMyBadges"
+      />
+    </SettingsGroup>
+
+    <SettingsGroup title="前端版本">
+      <SettingsRow
+        label="返回旧版集市"
+        hint="切换到旧版前端；之后可在旧版设置里重新进入 Nova"
+        clickable
+        @click="switchFrontendPackage('master')"
       />
     </SettingsGroup>
 
