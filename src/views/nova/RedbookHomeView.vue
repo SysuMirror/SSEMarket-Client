@@ -337,7 +337,7 @@ onBeforeUnmount(() => {
             <span class="redbook-card__author-name">{{ authorFor(post) }}</span>
           </div>
           <div class="redbook-card__meta">
-            <span class="redbook-card__like">
+            <span class="redbook-card__like redbook-card__browse">
               <Icon icon="tabler:eye" width="13" height="13" />{{ compact(post.Browse) }}
             </span>
             <PostLikeButton :post="post" class="redbook-card__like" />
@@ -788,6 +788,18 @@ body.dark-mode .redbook-card__cover > span {
 
   .redbook-card__actions {
     opacity: 1;
+  }
+}
+
+@media (max-width: 380px) {
+  .redbook-card p,
+  .redbook-card__browse {
+    display: none;
+  }
+
+  .redbook-card__meta {
+    justify-content: flex-end;
+    gap: 16px;
   }
 }
 
