@@ -61,31 +61,85 @@ const modelValue = defineModel({
   required: true,
 })
 
-/* ---------------- 图片上传(点击/粘贴) ---------------- */
+/* ---------------- 图片上传(点击/粘贴，非阻塞) ---------------- */
+
+interface UploadTask {
+  id: string
+  name: string
+  url: string
+  progress: number
+}
+
+const uploadTasks = ref<UploadTask[]>([])
 
 function openImagePicker() {
   fileInputRef.value?.click()
 }
 
-async function upload(file: File) {
-  if (!file)
+function replaceLocalImage(localUrl: string, remoteUrl: string) {
+  const el = textarea.value
+  const selectionStart = el?.selectionStart ?? 0
+  const selectionEnd = el?.selectionEnd ?? 0
+  const current = modelValue.value
+  const next = current.replace(/!\[[^\]]*\]\(([^)]+)\)/g, (full, url) => url === localUrl ? `![图片](${remoteUrl})` : full)
+  if (next === current)
     return
-  try {
-    const data = await uploadPhoto(file)
-    showMsg(data.message)
-    insertAtCursor(`![${file.name}](${data.fileURL})`)
-  }
-  catch (error) {
-    console.error('Error uploading file:', error)
-    showMsg('上传失败，请重试')
-  }
+  modelValue.value = next
+  nextTick(() => {
+    if (el && document.activeElement === el)
+      el.setSelectionRange(selectionStart, selectionEnd)
+  })
 }
 
-async function handleImageUpload(event: Event) {
+function removeLocalImage(localUrl: string) {
+  const el = textarea.value
+  const selectionStart = el?.selectionStart ?? 0
+  const selectionEnd = el?.selectionEnd ?? 0
+  const current = modelValue.value
+  const next = current.replace(/!\[[^\]]*\]\(([^)]+)\)/g, (full, url) => url === localUrl ? '' : full)
+  if (next === current)
+    return
+  modelValue.value = next
+  nextTick(() => {
+    if (el && document.activeElement === el)
+      el.setSelectionRange(selectionStart, selectionEnd)
+  })
+}
+
+function upload(file: File) {
+  if (!file)
+    return
+  const localUrl = URL.createObjectURL(file)
+  const marker = `![${file.name}](${localUrl})`
+  insertAtCursor(marker)
+  const task: UploadTask = { id: localUrl, name: file.name, url: localUrl, progress: 0 }
+  uploadTasks.value.push(task)
+
+  void uploadPhoto(file, (percent) => {
+    const current = uploadTasks.value.find(item => item.id === localUrl)
+    if (current)
+      current.progress = percent
+  })
+    .then((data) => {
+      replaceLocalImage(localUrl, data.fileURL)
+      showMsg(data.message || '图片上传成功')
+    })
+    .catch((error) => {
+      removeLocalImage(localUrl)
+      console.error('Error uploading file:', error)
+      showMsg('图片上传失败，请重试')
+    })
+    .finally(() => {
+      URL.revokeObjectURL(localUrl)
+      uploadTasks.value = uploadTasks.value.filter(item => item.id !== localUrl)
+    })
+}
+
+function handleImageUpload(event: Event) {
   const el = event.target as HTMLInputElement
   const file = el.files?.[0]
   if (file)
-    await upload(file)
+    upload(file)
   el.value = ''
 }
 
@@ -96,8 +150,10 @@ function openFilePicker() {
 async function handleFileUpload(event: Event) {
   const el = event.target as HTMLInputElement
   const file = el.files?.[0]
-  if (!file)
+  if (!file) {
+    el.value = ''
     return
+  }
   try {
     const data = await uploadFile(file)
     showMsg(data.message)
@@ -112,7 +168,7 @@ async function handleFileUpload(event: Event) {
   }
 }
 
-async function handlePaste(event: ClipboardEvent) {
+function handlePaste(event: ClipboardEvent) {
   const items = event.clipboardData?.items
   if (!items)
     return
@@ -123,7 +179,7 @@ async function handlePaste(event: ClipboardEvent) {
       if (!file)
         return
       event.preventDefault()
-      await upload(file)
+      upload(file)
     }
   }
 }
@@ -347,7 +403,8 @@ function handleKeydown(event: KeyboardEvent) {
     const upto = modelValue.value.slice(0, s)
     const lineStart = upto.lastIndexOf('\n') + 1
     const curLine = upto.slice(lineStart)
-    const m = curLine.match(/^(\s*)([-*+]|\d+[.)])(\s+)(.*)$/)
+    // eslint-disable-next-line regexp/no-super-linear-backtracking -- 只解析当前单行列表前缀
+    const m = curLine.match(/^([ \t]*)([-*+]|\d+[.)])([ \t]+)(.*)$/)
     if (!m)
       return
     event.preventDefault()
@@ -518,8 +575,19 @@ watch(isPreview, (preview) => {
         >
           <Icon icon="tabler:mood-smile" width="17" height="17" aria-hidden="true" />
         </button>
-        <button type="button" class="md-editor__tool" title="插入图片(可直接粘贴)" @click="openImagePicker">
-          <Icon icon="tabler:photo" width="17" height="17" aria-hidden="true" />
+        <button
+          type="button"
+          class="md-editor__tool"
+          :title="uploadTasks.length ? '图片上传中，可继续编辑' : '插入图片(可直接粘贴)'"
+          @click="openImagePicker"
+        >
+          <Icon
+            :icon="uploadTasks.length ? 'tabler:loader-2' : 'tabler:photo'"
+            :class="{ 'animate-spin': uploadTasks.length > 0 }"
+            width="17"
+            height="17"
+            aria-hidden="true"
+          />
         </button>
         <button type="button" class="md-editor__tool" title="上传文件" @click="openFilePicker">
           <Icon icon="tabler:paperclip" width="17" height="17" aria-hidden="true" />
@@ -568,6 +636,17 @@ watch(isPreview, (preview) => {
           class="md-editor__file-input"
           @input="handleFileUpload"
         >
+      </div>
+    </div>
+
+    <div v-if="uploadTasks.length" class="md-editor__uploads" aria-live="polite">
+      <div v-for="task in uploadTasks" :key="task.id" class="md-editor__upload">
+        <img :src="task.url" alt="" class="md-editor__upload-thumb">
+        <div class="md-editor__upload-main">
+          <span class="md-editor__upload-name">{{ task.name }}</span>
+          <progress :value="task.progress" max="100" />
+        </div>
+        <span class="md-editor__upload-percent">{{ task.progress }}%</span>
       </div>
     </div>
 
@@ -628,6 +707,65 @@ watch(isPreview, (preview) => {
 <style scoped lang="scss">
 .md-editor {
   width: 100%;
+}
+
+/* ---------- 图片上传进度 ---------- */
+.md-editor__uploads {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+}
+
+.md-editor__upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.md-editor__upload-thumb {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.md-editor__upload-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.md-editor__upload-name {
+  display: block;
+  overflow: hidden;
+  margin-bottom: 5px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-editor__upload-main progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-tag-bg);
+  accent-color: var(--accent);
+}
+
+.md-editor__upload-percent {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 工具栏:干净的分隔图标条,单行不换行,窄屏横向滑动 ---------- */

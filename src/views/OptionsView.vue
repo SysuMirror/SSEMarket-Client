@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AllInfo } from '@/api/info/getInfo'
 import type { RecommendationMode, RecommendationSettings } from '@/api/recommendation'
+import type { ColorMode } from '@/composables/useColorMode'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSelfAllInfo, isEmailNotificationBlocked, normalizeAllInfo } from '@/api/info/getInfo'
@@ -16,6 +17,7 @@ import { showMsg } from '@/components/MessageBox'
 import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsRow, SettingsToggle } from '@/components/settings'
 import FrontendStylePicker from '@/components/settings/FrontendStylePicker.vue'
 import SkinSettings from '@/components/skin/SkinSettings.vue'
+import { colorMode, setColorMode } from '@/composables/useColorMode'
 import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
@@ -25,6 +27,11 @@ import { switchFrontendPackage } from '@/utils/frontendPackage'
 import { levelClassHandler, levelExpHandler, levelNameHandler, titleNameHandler } from '@/utils/level'
 
 const router = useRouter()
+const colorModeOptions: Array<{ value: ColorMode, label: string }> = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'auto', label: '跟随系统' },
+]
 const { setRecommendationModeEnabled } = useNewPostsStore()
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
 const {
@@ -770,6 +777,21 @@ onMounted(() => {
     </SettingsGroup>
 
     <SettingsGroup title="外观">
+      <div class="options-color-mode">
+        <span>显示模式</span>
+        <div class="options-color-mode__options" role="group" aria-label="显示模式">
+          <button
+            v-for="option in colorModeOptions"
+            :key="option.value"
+            type="button"
+            :class="{ 'is-active': colorMode === option.value }"
+            :aria-pressed="colorMode === option.value"
+            @click="setColorMode(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </div>
       <SkinSettings />
     </SettingsGroup>
 
@@ -955,6 +977,41 @@ onMounted(() => {
     cursor: wait;
     opacity: 0.6;
   }
+}
+
+.options-color-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-hr);
+  color: var(--color-text);
+  font-size: 14px;
+}
+
+.options-color-mode__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.options-color-mode__options button {
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.options-color-mode__options button.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--color-text);
+  font-weight: 650;
 }
 
 .options-rec {

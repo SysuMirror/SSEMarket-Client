@@ -37,47 +37,51 @@ if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', () => abortActiveUploads())
 }
 
-async function uploadPhoto(photo: File): Promise<FileInfo> {
+async function uploadPhoto(photo: File, onProgress?: (percent: number) => void): Promise<FileInfo> {
   const token = useUserStore().token.value
   if (!token) {
     throw new Error('Authentication token is missing.')
   }
-  const formData = new FormData()
-
-  if (photo instanceof File) {
-    formData.append('file', photo, photo.name)
-  }
-  else {
+  if (!(photo instanceof File)) {
     console.error('Invalid file object:', photo)
     throw new Error('Invalid file object')
   }
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 120000)
-  try {
-    const response = await fetch(`${apiUrl}/auth/uploadPhotos`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
-      signal: controller.signal,
-    })
+  const formData = new FormData()
+  formData.append('file', photo, photo.name)
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
+  return new Promise<FileInfo>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    const timer = window.setTimeout(() => xhr.abort(), 120000)
+    xhr.open('POST', `${apiUrl}/auth/uploadPhotos`)
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress)
+        onProgress(Math.round((event.loaded / event.total) * 100))
     }
-
-    const data = await response.json()
-    return data
-  }
-  catch (error) {
-    console.error('Error uploading photo:', error)
-    throw error
-  }
-  finally {
-    clearTimeout(timer)
-  }
+    xhr.onload = () => {
+      window.clearTimeout(timer)
+      try {
+        const data = JSON.parse(xhr.responseText) as FileInfo
+        if (xhr.status < 200 || xhr.status >= 300)
+          reject(new Error(`HTTP error! status: ${xhr.status}`))
+        else
+          resolve(data)
+      }
+      catch {
+        reject(new Error('上传响应解析失败'))
+      }
+    }
+    xhr.onerror = () => {
+      window.clearTimeout(timer)
+      reject(new Error('图片上传网络异常'))
+    }
+    xhr.onabort = () => {
+      window.clearTimeout(timer)
+      reject(new Error('图片上传超时或已取消'))
+    }
+    xhr.send(formData)
+  })
 }
 
 /** 向主站换取一张短期上传凭证（前端直连图床 tus 用） */

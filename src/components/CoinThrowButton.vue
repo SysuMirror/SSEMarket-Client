@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CoinTargetType } from '@/api/coin/coin'
+import { Icon } from '@iconify/vue'
 import { computed, ref, watch } from 'vue'
-import coinIcon from '@/assets/coin-icon.png'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 import CoinThrowDialog from './CoinThrowDialog.vue'
@@ -95,13 +95,13 @@ function onChanged(nextMy: number, delta: number) {
     :aria-label="`投币，当前 ${total} 币${my > 0 ? `，我已投 ${my} 币` : ''}`"
     @click="openDialog"
   >
-    <img
+    <Icon
       class="coin-throw__coin"
-      :src="coinIcon"
-      alt=""
+      icon="tabler:coin"
+      width="20"
+      height="20"
       aria-hidden="true"
-      draggable="false"
-    >
+    />
     <span class="coin-throw__num">{{ total }}</span>
   </button>
 

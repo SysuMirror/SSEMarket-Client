@@ -4,7 +4,6 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { exchangeAdminSession } from '@/api/admin'
 import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
-import ModeButton from '@/components/ModeButton.vue'
 import SearchDialog from '@/components/SearchDialog.vue'
 import { useChat } from '@/composables/useChat'
 import { useAdminAuthStore } from '@/store/adminAuthStore'
@@ -305,15 +304,6 @@ onBeforeUnmount(() => {
 
         <div class="nova-topbar__actions">
           <RouterLink
-            v-if="features.isEnabled('xiaoqiu.enabled')"
-            class="nova-icon-btn nova-topbar__mobile-quick"
-            to="/smart-xiaoqiu"
-            aria-label="小秋"
-            title="小秋"
-          >
-            <Icon icon="tabler:sparkles" width="19" height="19" />
-          </RouterLink>
-          <RouterLink
             v-if="features.isEnabled('music.enabled')"
             class="nova-icon-btn nova-topbar__mobile-quick"
             to="/music"
@@ -330,7 +320,6 @@ onBeforeUnmount(() => {
             <Icon icon="tabler:plus" width="17" height="17" />
             <span>发布帖子</span>
           </RouterLink>
-          <ModeButton class="nova-mode-toggle" />
           <RouterLink
             class="nova-user"
             to="/options"

@@ -1337,6 +1337,17 @@ body.dark-mode .nova-shell {
     display: inline-grid;
   }
 
+  .nova-search {
+    width: 40px;
+    flex: 0 0 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nova-search span {
+    display: none;
+  }
+
   .nova-content {
     padding: 8px 16px 92px;
   }

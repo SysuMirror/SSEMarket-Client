@@ -302,11 +302,17 @@ onBeforeUnmount(() => {
 
 .nova-hero__heading {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 8px 18px;
   text-align: center;
+}
+
+.nova-hero__heading > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
 }
 
 .nova-hero h1 {
@@ -436,6 +442,10 @@ onBeforeUnmount(() => {
   .nova-section-head {
     display: block;
     margin: 0 0 10px;
+  }
+
+  .nova-section-head > div:first-child {
+    display: none;
   }
 
   .nova-section-head h2 {
