@@ -593,7 +593,7 @@ watch(
   flex-shrink: 0;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   cursor: pointer;
   transition: background 0.15s ease;
@@ -635,7 +635,7 @@ watch(
     width: 0;
     height: 3px;
     border-radius: 2px;
-    background: var(--accent);
+    background: var(--color-primary);
     transform: translateX(-50%);
     transition: width 0.18s ease;
   }
@@ -744,7 +744,7 @@ watch(
   padding: 0 14px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   font-size: 13px;
   cursor: pointer;

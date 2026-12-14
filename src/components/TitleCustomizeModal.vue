@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
   height: 24px;
   padding: 0 8px;
   border-radius: var(--radius-md);
-  background: var(--accent);
+  background: var(--color-primary);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
   padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--accent);
+  background: var(--color-primary);
   color: #fff;
   font-size: 14px;
   font-weight: 600;

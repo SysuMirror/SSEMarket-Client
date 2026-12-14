@@ -1,22 +1,23 @@
 /* Xiaoqiu v2 — dedicated, mobile-first conversation shell. */
 .xq-app {
-  --xq-bg: #f7f8fb;
-  --xq-surface: #ffffff;
-  --xq-surface-2: #f0f3f8;
-  --xq-surface-3: #e7edf7;
-  --xq-ink: #171a21;
-  --xq-ink-soft: #454d5b;
-  --xq-muted: #818a99;
-  --xq-line: #e2e7ef;
-  --xq-line-strong: #cbd4e1;
-  --xq-accent: #1a7cf8;
-  --xq-accent-hover: #1060d8;
-  --xq-accent-ink: #ffffff;
-  --xq-accent-tint: #edf4ff;
-  --xq-danger: #dc2846;
-  --xq-success: #0e9f6e;
-  --xq-shadow: 0 16px 50px rgba(27, 42, 58, 0.07), 0 2px 8px rgba(27, 42, 58, 0.03);
-  --xq-shadow-lg: 0 24px 80px rgba(27, 42, 58, 0.16), 0 6px 20px rgba(27, 42, 58, 0.07);
+  /* 取值全部映射到全站 token（src/assets/mode.css），暗色随 body.dark-mode 自动切换 */
+  --xq-bg: var(--color-bg);
+  --xq-surface: var(--color-card);
+  --xq-surface-2: var(--color-surface-2);
+  --xq-surface-3: var(--color-surface-3);
+  --xq-ink: var(--color-text);
+  --xq-ink-soft: var(--color-text-secondary);
+  --xq-muted: var(--color-text-muted);
+  --xq-line: var(--color-border);
+  --xq-line-strong: var(--color-border-strong);
+  --xq-accent: var(--accent);
+  --xq-accent-hover: var(--accent-hover);
+  --xq-accent-ink: var(--color-on-primary);
+  --xq-accent-tint: var(--accent-soft);
+  --xq-danger: var(--color-error);
+  --xq-success: var(--color-success);
+  --xq-shadow: 0 16px 50px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --xq-shadow-lg: var(--shadow-float);
   --xq-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   display: flex;
@@ -28,26 +29,6 @@
   color: var(--xq-ink);
   font-family: Inter, 'SF Pro Text', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-}
-
-body.dark-mode .xq-app {
-  --xq-bg: #0e1116;
-  --xq-surface: #161b23;
-  --xq-surface-2: #1c222c;
-  --xq-surface-3: #242e3d;
-  --xq-ink: #eef2f7;
-  --xq-ink-soft: #c4ccd8;
-  --xq-muted: #8b96a7;
-  --xq-line: #29313d;
-  --xq-line-strong: #3b4658;
-  --xq-accent: #3d9bff;
-  --xq-accent-hover: #6db4ff;
-  --xq-accent-ink: #06182b;
-  --xq-accent-tint: rgba(61, 155, 255, 0.13);
-  --xq-danger: #ff6b7e;
-  --xq-success: #35c48d;
-  --xq-shadow: 0 16px 50px rgba(0, 0, 0, 0.22);
-  --xq-shadow-lg: 0 24px 80px rgba(0, 0, 0, 0.42);
 }
 
 .xq-app *,

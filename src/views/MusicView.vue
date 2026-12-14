@@ -391,7 +391,7 @@ const emptyHint = computed(() =>
   font-size: 14px;
 
   &--primary {
-    background: var(--accent);
+    background: var(--color-primary);
     color: var(--color-button);
 
     &:hover:not(:disabled) {
@@ -652,7 +652,7 @@ const emptyHint = computed(() =>
 
   span {
     width: 3px;
-    background: var(--accent);
+    background: var(--color-primary);
     border-radius: 1px;
     animation: eq-bounce 0.9s ease-in-out infinite;
 

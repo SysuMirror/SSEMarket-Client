@@ -656,7 +656,7 @@ function previewSplashScreen() {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--color-primary);
   color: #fff;
   font-size: 11px;
   line-height: 1;
@@ -791,7 +791,7 @@ function previewSplashScreen() {
 
   &--primary {
     border-color: transparent;
-    background: var(--accent);
+    background: var(--color-primary);
     color: #fff;
   }
 

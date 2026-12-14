@@ -580,7 +580,7 @@ function onAvatarError(e: Event) {
   display: block;
   height: 100%;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   transition: width 0.3s ease;
 }
 

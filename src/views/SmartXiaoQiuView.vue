@@ -1720,7 +1720,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
 }
 
 /* 暗色：绿主题微调亮度（对话区光晕为半透明主题色，明暗自动适配） */
-:global(body.dark-mode) .smart-page {
+body.dark-mode .smart-page {
   --accent: #3fd0af;
   --accent-hover: #5adbbe;
 }

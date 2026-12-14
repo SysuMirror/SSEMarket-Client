@@ -268,7 +268,7 @@ const emit = defineEmits<{
 }
 
 .suggest-panel__mode-track--on {
-  background: var(--accent);
+  background: var(--color-primary);
 }
 
 .suggest-panel__mode-thumb {

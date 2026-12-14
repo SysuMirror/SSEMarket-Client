@@ -202,7 +202,7 @@ onMounted(load)
   padding: 7px 16px;
   border: 0;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   font: inherit;
   font-size: 13px;

@@ -93,7 +93,7 @@ function hasSuffixSlot(id: string) {
 }
 
 /* 暗色下阴影加深，保证卡片层次可感知（装饰性半透明黑） */
-:global(body.dark-mode) .auth-card {
+body.dark-mode .auth-card {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
 }
 

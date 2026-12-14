@@ -221,7 +221,7 @@ textarea:disabled {
   letter-spacing: 0.04em;
   font-family: inherit;
   color: var(--color-button);
-  background: var(--accent);
+  background: var(--color-primary);
   border: 1px solid var(--accent);
   border-radius: var(--radius-full);
   cursor: pointer;

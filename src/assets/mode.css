@@ -1,146 +1,166 @@
-/* 全站色彩 Token：瀑布流信息流版式 × 藏青主色
-   - 主色：品牌藏青 --accent (#2c3d56)，主按钮/链接/选中态用它
-   - 点缀红：点赞/未读/发帖按钮等互动元素用 #ff2442（--color-like），占比克制
-   - 中性色：纯中性灰（不再带蓝调 slate），正文 #262626 / 次要 #666 / 弱化 #9c9c9c
-   - 卡片：白底大圆角、静置近无影，hover 才浮起（轻卡片风）
-   - 老变量名全部保留，值映射到新体系 —— 未改到的组件自动跟随换肤
+/* 全站色彩 Token（2026-12 重整）
+   配色原则：
+   - 中性色统一为带一点冷调的灰阶（与品牌蓝同族），不再混用纯灰与 slate
+   - 只有一个主色（品牌蓝）承担交互与强调；点缀红只留给点赞、未读与危险操作
+   - 语义色降饱和，并各配「文字版」与「浅底版」，小字对比度 ≥ 4.5:1
+   - 深浅两套都给出完整层级：底色 / 卡片 / 次级表面 / 边框 / 文字 / 悬浮 / 遮罩 / 焦点环
+   老变量名全部保留，值映射到新体系 —— 未改到的组件自动跟随换肤。
+   注意：--accent 是「文字/图标色」（深色下会提亮），实心按钮与徽标底色请用
+   --color-primary（深浅共用同一个蓝，保证白字对比度）。
 */
 
 body {
   /* ===== 基础中性色 ===== */
-  --color-bg: #f8f8f9;
+  --color-bg: #f5f6f8;
   background-color: var(--color-bg);
 
-  --color-scroll: rgba(0, 0, 0, 0.08);
-  --color-scroll-thumb: rgba(0, 0, 0, 0.22);
+  --color-scroll: rgba(15, 23, 42, 0.08);
+  --color-scroll-thumb: rgba(15, 23, 42, 0.22);
+
+  /* ===== 表面层级 ===== */
+  --color-card: #ffffff;
+  --color-surface-2: #eef0f4;
+  --color-surface-3: #e3e6ec;
+  --color-input-bg: #ffffff;
+  --color-disabled-bg: #eef0f4;
+  --color-disabled-text: #9aa1ae;
+  --color-overlay: rgba(15, 23, 42, 0.45);
+  --color-focus-ring: rgba(37, 99, 235, 0.45);
 
   /* ===== 文字层级 ===== */
-  --color-text: #262626;
-  --color-text-secondary: #666666;
-  --color-text-muted: #9c9c9c;
-  --color-text-tips: #9c9c9c;
-  --color-hr: rgba(0, 0, 0, 0.07);
-  --color-border: rgba(0, 0, 0, 0.07);
-  --color-border-strong: rgba(0, 0, 0, 0.13);
+  --color-text: #1c1f26;
+  --color-text-secondary: #4a5160;
+  --color-text-muted: #5b6374;
+  --color-text-tips: #667085;
+  --color-hr: rgba(15, 23, 42, 0.08);
+  --color-border: rgba(15, 23, 42, 0.08);
+  --color-border-strong: rgba(15, 23, 42, 0.14);
 
   /* ===== 主色 / 强调（品牌蓝，与 logo 同源） ===== */
-  --accent: #1d7bfa;
-  --accent-soft: rgba(29, 123, 250, 0.09);
-  --accent-hover: #0f6ae0;
+  --accent: #1d4fd8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-hover: #1a43b8;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-on-primary: #ffffff;
 
-  /* ===== 点缀红（点赞 / 未读 / 发帖等互动元素专用） ===== */
-  --color-like: #ff2442;
-  --color-like-soft: rgba(255, 36, 66, 0.08);
+  /* ===== 点缀红（点赞 / 未读 / 危险操作专用） ===== */
+  --color-like: #d01a43;
+  --color-like-text: #d01a43;
+  --color-like-soft: rgba(225, 29, 72, 0.1);
 
   /* ===== 卡片 / 阴影（扁平：静置近乎无影，hover 浮起） ===== */
-  --color-card: #ffffff;
-  --color-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --color-card-hover-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
-  --shadow-float: 0 8px 32px rgba(0, 0, 0, 0.14);
+  --color-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --color-card-hover-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  --shadow-float: 0 12px 40px rgba(15, 23, 42, 0.16);
 
   /* ===== 按钮 ===== */
-  --color-button-bg: var(--accent);
-  --color-button: #ffffff;
-  --color-button-bg-secondary: #f4f4f5;
-  --color-button-secondary: #3b3b3b;
-  --color-button-bg-hover: var(--accent-hover);
+  --color-button-bg: var(--color-primary);
+  --color-button: var(--color-on-primary);
+  --color-button-bg-secondary: var(--color-surface-2);
+  --color-button-secondary: #2b303b;
+  --color-button-bg-hover: var(--color-primary-hover);
   --color-button-hover: #ffffff;
 
   /* ===== 导航 / 头部 ===== */
-  --color-nav-bg: rgba(255, 255, 255, 0.92);
-  --color-nav-hover: rgba(0, 0, 0, 0.05);
+  --color-nav-bg: rgba(255, 255, 255, 0.9);
+  --color-nav-hover: rgba(15, 23, 42, 0.05);
   --color-nav-active: var(--accent);
 
   /* ===== 悬浮球（FAB） ===== */
   --color-ball-bg: #ffffff;
   --color-ball-text: var(--accent);
-  --color-ball-box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  --color-ball-box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
 
   /* ===== 选中态 ===== */
-  --color-selected-shadow-first: rgba(29, 123, 250, 0.15);
-  --color-selected-shadow-second: rgba(29, 123, 250, 0.1);
+  --color-selected-shadow-first: rgba(37, 99, 235, 0.16);
+  --color-selected-shadow-second: rgba(37, 99, 235, 0.1);
   --color-title-selected: var(--accent);
   --color-title-bg: var(--accent-soft);
 
   /* ===== 交互 ===== */
-  --color-hover: rgba(0, 0, 0, 0.045);
-  --color-active: rgba(0, 0, 0, 0.09);
+  --color-hover: rgba(15, 23, 42, 0.05);
+  --color-active: rgba(15, 23, 42, 0.09);
   --color-link: var(--accent);
   --color-link-hover: var(--accent-hover);
 
-  /* ===== 发帖按钮（点缀红：全站唯一常驻红色大按钮） ===== */
-  --color-to-post: #ffffff;
-  --color-to-post-bg: var(--color-like);
+  /* ===== 发帖按钮（跟主色，不再另起一个红色） ===== */
+  --color-to-post: var(--color-on-primary);
+  --color-to-post-bg: var(--color-primary);
   --color-to-post-border: transparent;
 
-  /* ===== 帖子内链接（Markdown）===== 正文内链接跟主色藏青 */
+  /* ===== 帖子内链接（Markdown）===== */
   --color-a-in-post: var(--accent);
   --color-a-hover-in-post: var(--accent-hover);
   --color-a-hover-bg-in-post: var(--accent-soft);
 
   /* ===== 用户 ===== */
-  --color-user-text: #666666;
-  --color-user-avatar-bg: #e5e5e5;
+  --color-user-text: var(--color-text-secondary);
+  --color-user-avatar-bg: var(--color-surface-3);
   --color-user-avatar: #ffffff;
-  --color-user-name: #262626;
+  --color-user-name: var(--color-text);
 
   /* ===== 帖子卡片阴影（兼容旧名） ===== */
-  --color-post-card-box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --color-post-card-box-shadow: var(--color-card-shadow);
   --color-post-card-hover-box-shadow: var(--color-card-hover-shadow);
 
   /* ===== 等级 ===== */
-  --color-level-undefined-box-shadow: #9c9c9c80;
-  --color-level-6-bg: #f4f4f5;
-  --color-level: #d97706;
+  --color-level-undefined-box-shadow: #66708580;
+  --color-level-6-bg: var(--color-surface-2);
+  --color-level: #a15c07;
 
-  /* ===== 未读红点（与点赞同族点缀红） ===== */
+  /* ===== 未读红点（与点赞同族点缀红；底色深浅共用，保证白字对比度） ===== */
   --color-unread: var(--color-like);
-  --color-unread-bg: var(--color-like);
+  --color-unread-bg: #e11d48;
   --color-unread-text: #ffffff;
 
   /* ===== 私信 / 对话 ===== */
-  --chat-bg-main: #f1f1f2;
-  --chat-bg-highlight: #f8f8f9;
-  --chat-bg-elevated: #ffffff;
-  --chat-border: rgba(0, 0, 0, 0.06);
-  --chat-border-strong: rgba(0, 0, 0, 0.13);
-  --chat-text: #262626;
-  --chat-text-secondary: #666666;
-  --chat-text-tips: #9c9c9c;
+  --chat-bg-main: #f0f2f5;
+  --chat-bg-highlight: var(--color-bg);
+  --chat-bg-elevated: var(--color-card);
+  --chat-border: var(--color-border);
+  --chat-border-strong: var(--color-border-strong);
+  --chat-text: var(--color-text);
+  --chat-text-secondary: var(--color-text-secondary);
+  --chat-text-tips: var(--color-text-muted);
   --chat-accent: var(--accent);
-  --chat-accent-soft: rgba(255, 36, 66, 0.08);
+  --chat-accent-soft: var(--accent-soft);
   --chat-bubble-peer: #ffffff;
-  --chat-bubble-self: #f2f2f3;
-  --chat-bubble-border-peer: rgba(0, 0, 0, 0.05);
-  --chat-bubble-border-self: rgba(0, 0, 0, 0.06);
-  --chat-unread-bg: var(--color-unread);
-  --chat-unread-text: #ffffff;
+  --chat-bubble-self: #e9effd;
+  --chat-bubble-border-peer: rgba(15, 23, 42, 0.06);
+  --chat-bubble-border-self: rgba(37, 99, 235, 0.14);
+  --chat-unread-bg: var(--color-unread-bg);
+  --chat-unread-text: var(--color-unread-text);
 
-  /* ===== 语义色（降饱和） ===== */
-  --color-success: #10b981;
-  --color-success-soft: rgba(16, 185, 129, 0.1);
-  --color-error: #ef4444;
-  --color-error-soft: rgba(239, 68, 68, 0.1);
-  --color-info: #3b82f6;
-  --color-info-soft: rgba(59, 130, 246, 0.1);
-  --color-warning: #f59e0b;
-  --color-warning-soft: rgba(245, 158, 11, 0.1);
+  /* ===== 语义色（降饱和；*-text 为浅底上的文字版） ===== */
+  --color-success: #0b7a55;
+  --color-success-text: #0b7a55;
+  --color-success-soft: #e3f5ee;
+  --color-error: #dc2626;
+  --color-error-text: #b91c1c;
+  --color-error-soft: #fde8e8;
+  --color-info: #2563eb;
+  --color-info-text: #1d4ed8;
+  --color-info-soft: #e8effd;
+  --color-warning: #a15c07;
+  --color-warning-text: #925400;
+  --color-warning-soft: #fdf1d8;
 
-  /* ===== 商城变量（价格用品牌红） ===== */
-  --shop-card-bg: #ffffff;
-  --shop-section-bg: #ffffff;
-  --shop-filter-bg: #ffffff;
-  --shop-text-secondary: #666666;
-  --shop-text-muted: #9c9c9c;
-  --shop-skeleton-bg: #f1f1f2;
-  --shop-price: #ff2442;
-  --shop-tag-bg: #f4f4f5;
-  --shop-tag-text: #3b3b3b;
+  /* ===== 商城变量（价格用点缀红） ===== */
+  --shop-card-bg: var(--color-card);
+  --shop-section-bg: var(--color-card);
+  --shop-filter-bg: var(--color-card);
+  --shop-text-secondary: var(--color-text-secondary);
+  --shop-text-muted: var(--color-text-muted);
+  --shop-skeleton-bg: var(--color-surface-2);
+  --shop-price: var(--color-like);
+  --shop-tag-bg: var(--color-surface-2);
+  --shop-tag-text: #2b303b;
 
   /* ===== 标签 pill / 骨架 ===== */
-  --color-tag-bg: #f4f4f5;
-  --color-tag-text: #3b3b3b;
-  --color-skeleton: #f1f1f2;
+  --color-tag-bg: var(--color-surface-2);
+  --color-tag-text: #2b303b;
+  --color-skeleton: var(--color-surface-2);
 
   /* ===== 统一圆角 / 间距 Token（轻卡片风：卡片 12，弹层 16，按钮 pill） ===== */
   --radius-sm: 6px;
@@ -150,52 +170,64 @@ body {
   --radius-full: 9999px;
 }
 
-/* ===== 深色模式（夜间：近黑底 + 深灰卡） ===== */
+/* ===== 深色模式（夜间：近黑底 + 深灰卡，避免纯黑纯白） ===== */
 body.dark-mode {
-  --color-bg: #111111;
+  --color-bg: #0f1115;
   background-color: var(--color-bg);
 
   --color-scroll: rgba(255, 255, 255, 0.1);
   --color-scroll-thumb: rgba(255, 255, 255, 0.24);
 
-  --color-text: #e8e8e8;
-  --color-text-secondary: #a6a6a6;
-  --color-text-muted: #6f6f6f;
-  --color-text-tips: #6f6f6f;
-  --color-hr: rgba(255, 255, 255, 0.1);
+  --color-card: #171a21;
+  --color-surface-2: #1e222b;
+  --color-surface-3: #272c37;
+  --color-input-bg: #1e222b;
+  --color-disabled-bg: #232833;
+  --color-disabled-text: #6b7385;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-focus-ring: rgba(110, 160, 255, 0.55);
+
+  --color-text: #e6e9ef;
+  --color-text-secondary: #a9b1c0;
+  --color-text-muted: #949db0;
+  --color-text-tips: #8a93a5;
+  --color-hr: rgba(255, 255, 255, 0.09);
   --color-border: rgba(255, 255, 255, 0.09);
   --color-border-strong: rgba(255, 255, 255, 0.16);
 
-  --accent: #5ea3ff;
-  --accent-soft: rgba(94, 163, 255, 0.16);
-  --accent-hover: #85bcff;
+  --accent: #6ea0ff;
+  --accent-soft: rgba(110, 160, 255, 0.16);
+  --accent-hover: #8fb6ff;
+  --color-primary: #2563eb;
+  --color-primary-hover: #3b82f6;
+  --color-on-primary: #ffffff;
 
   /* ===== 点缀红（暗色下提亮保证对比） ===== */
-  --color-like: #ff5c73;
-  --color-like-soft: rgba(255, 92, 115, 0.16);
+  --color-like: #ff6b86;
+  --color-like-text: #ff7a93;
+  --color-like-soft: rgba(255, 107, 134, 0.16);
 
-  --color-card: #1f1f1f;
   --color-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --color-card-hover-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
-  --shadow-float: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --color-card-hover-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.6);
 
-  --color-button-bg: var(--accent);
-  --color-button: #ffffff;
-  --color-button-bg-secondary: #2c2c2c;
-  --color-button-secondary: #e8e8e8;
-  --color-button-bg-hover: var(--accent-hover);
+  --color-button-bg: var(--color-primary);
+  --color-button: var(--color-on-primary);
+  --color-button-bg-secondary: #232833;
+  --color-button-secondary: #e6e9ef;
+  --color-button-bg-hover: var(--color-primary-hover);
   --color-button-hover: #ffffff;
 
-  --color-nav-bg: rgba(17, 17, 17, 0.9);
+  --color-nav-bg: rgba(15, 17, 21, 0.9);
   --color-nav-hover: rgba(255, 255, 255, 0.08);
   --color-nav-active: var(--accent);
 
-  --color-ball-bg: #1f1f1f;
+  --color-ball-bg: #1e222b;
   --color-ball-text: var(--accent);
   --color-ball-box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 
   /* ===== 选中态 ===== */
-  --color-selected-shadow-first: rgba(94, 163, 255, 0.2);
+  --color-selected-shadow-first: rgba(110, 160, 255, 0.22);
   --color-selected-shadow-second: rgba(0, 0, 0, 0.3);
   --color-title-selected: var(--accent);
   --color-title-bg: var(--accent-soft);
@@ -205,67 +237,71 @@ body.dark-mode {
   --color-link: var(--accent);
   --color-link-hover: var(--accent-hover);
 
-  --color-to-post: #ffffff;
-  --color-to-post-bg: var(--color-like);
+  --color-to-post: var(--color-on-primary);
+  --color-to-post-bg: var(--color-primary);
   --color-to-post-border: transparent;
 
   --color-a-in-post: var(--accent);
   --color-a-hover-in-post: var(--accent-hover);
   --color-a-hover-bg-in-post: var(--accent-soft);
 
-  --color-user-text: #a6a6a6;
-  --color-user-avatar-bg: #3a3a3a;
-  --color-user-avatar: #e8e8e8;
-  --color-user-name: #e8e8e8;
+  --color-user-text: var(--color-text-secondary);
+  --color-user-avatar-bg: #2a2f3a;
+  --color-user-avatar: #e6e9ef;
+  --color-user-name: var(--color-text);
 
-  --color-post-card-box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --color-post-card-box-shadow: var(--color-card-shadow);
   --color-post-card-hover-box-shadow: var(--color-card-hover-shadow);
 
-  --color-level-undefined-box-shadow: #6f6f6f80;
-  --color-level-6-bg: #2c2c2c;
+  --color-level-undefined-box-shadow: #8a93a580;
+  --color-level-6-bg: #232833;
   --color-level: #fbbf24;
 
   --color-unread: var(--color-like);
-  --color-unread-bg: var(--color-like);
+  --color-unread-bg: #e11d48;
   --color-unread-text: #ffffff;
 
-  --chat-bg-main: #111111;
-  --chat-bg-highlight: #1a1a1a;
-  --chat-bg-elevated: #242424;
-  --chat-border: rgba(255, 255, 255, 0.08);
-  --chat-border-strong: rgba(255, 255, 255, 0.15);
-  --chat-text: #e8e8e8;
-  --chat-text-secondary: #a6a6a6;
-  --chat-text-tips: #6f6f6f;
+  --chat-bg-main: #0f1115;
+  --chat-bg-highlight: #14171d;
+  --chat-bg-elevated: #1e222b;
+  --chat-border: var(--color-border);
+  --chat-border-strong: var(--color-border-strong);
+  --chat-text: var(--color-text);
+  --chat-text-secondary: var(--color-text-secondary);
+  --chat-text-tips: var(--color-text-muted);
   --chat-accent: var(--accent);
-  --chat-accent-soft: rgba(255, 36, 66, 0.16);
-  --chat-bubble-peer: #1f1f1f;
-  --chat-bubble-self: #2c2c2c;
-  --chat-bubble-border-peer: rgba(255, 255, 255, 0.07);
-  --chat-bubble-border-self: rgba(255, 255, 255, 0.1);
-  --chat-unread-bg: var(--color-unread);
-  --chat-unread-text: #ffffff;
+  --chat-accent-soft: var(--accent-soft);
+  --chat-bubble-peer: #1e222b;
+  --chat-bubble-self: #1d2a44;
+  --chat-bubble-border-peer: rgba(255, 255, 255, 0.08);
+  --chat-bubble-border-self: rgba(110, 160, 255, 0.2);
+  --chat-unread-bg: var(--color-unread-bg);
+  --chat-unread-text: var(--color-unread-text);
 
   --color-success: #34d399;
-  --color-success-soft: rgba(52, 211, 153, 0.12);
+  --color-success-text: #34d399;
+  --color-success-soft: rgba(52, 211, 153, 0.14);
   --color-error: #f87171;
-  --color-error-soft: rgba(248, 113, 113, 0.12);
-  --color-info: #60a5fa;
-  --color-info-soft: rgba(96, 165, 250, 0.12);
+  --color-error-text: #f87171;
+  --color-error-soft: rgba(248, 113, 113, 0.14);
+  --color-info: #6ea0ff;
+  --color-info-text: #8fb6ff;
+  --color-info-soft: rgba(110, 160, 255, 0.16);
   --color-warning: #fbbf24;
-  --color-warning-soft: rgba(251, 191, 36, 0.12);
+  --color-warning-text: #fbbf24;
+  --color-warning-soft: rgba(251, 191, 36, 0.14);
 
-  --shop-card-bg: #1f1f1f;
-  --shop-section-bg: #1f1f1f;
-  --shop-filter-bg: #1f1f1f;
-  --shop-text-secondary: #a6a6a6;
-  --shop-text-muted: #6f6f6f;
-  --shop-skeleton-bg: #2c2c2c;
-  --shop-price: #ff5c73;
-  --shop-tag-bg: #2c2c2c;
-  --shop-tag-text: #e8e8e8;
+  --shop-card-bg: var(--color-card);
+  --shop-section-bg: var(--color-card);
+  --shop-filter-bg: var(--color-card);
+  --shop-text-secondary: var(--color-text-secondary);
+  --shop-text-muted: var(--color-text-muted);
+  --shop-skeleton-bg: #232833;
+  --shop-price: var(--color-like);
+  --shop-tag-bg: #232833;
+  --shop-tag-text: #e6e9ef;
 
-  --color-tag-bg: #2c2c2c;
-  --color-tag-text: #e8e8e8;
-  --color-skeleton: #262626;
+  --color-tag-bg: #232833;
+  --color-tag-text: #e6e9ef;
+  --color-skeleton: #232833;
 }

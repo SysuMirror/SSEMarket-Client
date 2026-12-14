@@ -195,7 +195,7 @@ defineEmits<{
 
   &__progress-fill {
     height: 100%;
-    background: var(--accent);
+    background: var(--color-primary);
     border-radius: var(--radius-full);
     transition: width 0.35s ease;
   }

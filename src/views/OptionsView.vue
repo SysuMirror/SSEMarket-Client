@@ -932,7 +932,7 @@ onMounted(() => {
   -webkit-tap-highlight-color: transparent;
 
   &--primary {
-    background: var(--accent);
+    background: var(--color-primary);
     color: var(--color-unread-text);
 
     &:hover {

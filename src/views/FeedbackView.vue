@@ -147,7 +147,7 @@ async function submitFeedback() {
   font-weight: 600;
   font-family: inherit;
   color: var(--color-button);
-  background: var(--accent);
+  background: var(--color-primary);
   border: none;
   border-radius: var(--radius-full);
   cursor: pointer;

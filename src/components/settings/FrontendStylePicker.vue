@@ -126,7 +126,7 @@ const { style, setStyle } = useFrontendStyleStore()
 
 .frontend-style-option__preview--minimal i:nth-child(1) {
   width: 70%;
-  background: var(--accent);
+  background: var(--color-primary);
 }
 
 .frontend-style-option__preview--minimal i:nth-child(2) {

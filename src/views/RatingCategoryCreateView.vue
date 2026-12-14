@@ -209,7 +209,7 @@ async function submit() {
   padding: 11px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button, #fff);
   font-size: 15px;
   font-weight: 700;

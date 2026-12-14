@@ -233,7 +233,7 @@ function onProfileKeydown(event: KeyboardEvent) {
   }
 }
 
-:global(body.dark-mode) .user-avatar .user-avatar-img {
+body.dark-mode .user-avatar .user-avatar-img {
   filter: none !important;
 }
 

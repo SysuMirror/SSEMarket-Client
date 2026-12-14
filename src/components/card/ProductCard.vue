@@ -405,7 +405,7 @@ onMounted(() => {
   padding: 9px 18px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   font-weight: 600;
   font-size: 13px;

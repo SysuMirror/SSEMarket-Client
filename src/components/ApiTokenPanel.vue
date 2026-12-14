@@ -789,7 +789,7 @@ onMounted(() => {
   }
 
   &--primary {
-    background: var(--accent);
+    background: var(--color-primary);
     border-color: var(--accent);
     color: var(--color-button);
 

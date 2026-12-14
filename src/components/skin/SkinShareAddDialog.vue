@@ -347,7 +347,7 @@ watch(token, checkQuery)
 
   &--primary {
     border-color: var(--accent);
-    background: var(--accent);
+    background: var(--color-primary);
     color: #fff;
 
     &:not(:disabled):hover {

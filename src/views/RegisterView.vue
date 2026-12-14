@@ -414,7 +414,7 @@ async function stepAction() {
 }
 
 .auth-check__input:checked + .auth-check__box {
-  background: var(--accent);
+  background: var(--color-primary);
   border-color: var(--accent);
 }
 

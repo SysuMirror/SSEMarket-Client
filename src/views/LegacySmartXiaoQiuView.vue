@@ -911,7 +911,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   background: var(--xq-bg-soft);
 }
 
-:global(body.dark-mode) .smart-page {
+body.dark-mode .smart-page {
   --xq-bg: #1a1f26;
   --xq-bg-soft: linear-gradient(180deg, #1e242c 0%, #1a1f26 100%);
   --xq-surface: #252b34;
@@ -1214,7 +1214,7 @@ function onDraftUpdate(updated: TimelinePostDraft) {
   border-radius: 999px;
 }
 
-:global(body.dark-mode) .lite-scrollbar::-webkit-scrollbar-thumb {
+body.dark-mode .lite-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.15);
 }
 

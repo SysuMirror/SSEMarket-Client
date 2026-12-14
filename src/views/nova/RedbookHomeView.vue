@@ -538,16 +538,17 @@ body.dark-mode .redbook-card__cover > span {
   opacity: 0.28;
 }
 
+/* 多图计数放封面右下角：右上角留给卡片「更多」按钮，两者不再重叠 */
 .redbook-card__count {
   position: absolute;
-  top: 9px;
   right: 9px;
+  bottom: 9px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
   padding: 4px 7px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.58);
+  background: rgba(15, 23, 42, 0.72);
   color: #fff;
   font-size: 9px;
   font-weight: 700;
@@ -584,6 +585,8 @@ body.dark-mode .redbook-card__cover > span {
   line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  /* 超长英文/URL 标题按字符断行，不再被卡片边缘直接裁掉 */
+  overflow-wrap: anywhere;
 }
 
 .redbook-card p {

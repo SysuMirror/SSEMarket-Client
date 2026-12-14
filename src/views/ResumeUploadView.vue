@@ -288,7 +288,7 @@ function goBack() {
   padding: 0.7rem;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button, #fff);
   font-size: 1rem;
   font-weight: 600;

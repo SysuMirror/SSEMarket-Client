@@ -522,7 +522,7 @@ async function handleFollowUp() {
   font-weight: 600;
   color: var(--color-button);
   cursor: pointer;
-  background: var(--accent);
+  background: var(--color-primary);
   border: none;
   border-radius: var(--radius-full);
 

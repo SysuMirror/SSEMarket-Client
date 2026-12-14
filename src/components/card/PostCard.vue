@@ -576,7 +576,8 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', value?: bo
   gap: 3px;
   padding: 2px 9px;
   border-radius: var(--radius-full);
-  background: rgba(0, 0, 0, 0.4);
+  /* 纯色深底：叠在浅色文字封面上白字也要够清楚（0.4 黑叠浅灰只有 3:1） */
+  background: rgba(15, 23, 42, 0.78);
   color: #fff;
   font-size: 12px;
   font-weight: 500;

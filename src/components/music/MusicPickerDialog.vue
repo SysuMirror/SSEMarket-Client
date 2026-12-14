@@ -302,7 +302,7 @@ async function onFileChosen(event: Event) {
   padding: 9px 12px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   font-size: 14px;
   font-weight: 600;

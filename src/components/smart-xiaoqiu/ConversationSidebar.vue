@@ -215,7 +215,7 @@ function onItemKeydown(e: KeyboardEvent, sessionId: string) {
   padding: 11px 14px;
   border-radius: var(--radius-full);
   border: none;
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   font-size: 14px;
   font-weight: 600;

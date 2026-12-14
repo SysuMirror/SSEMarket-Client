@@ -576,7 +576,7 @@ function handleCancel() {
 
 /* 主按钮：主色底白字 */
 .draft-btn--confirm {
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
 }
 

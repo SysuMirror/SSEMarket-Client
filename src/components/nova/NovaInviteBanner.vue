@@ -118,18 +118,18 @@ function dismiss() {
   cursor: pointer;
 }
 
-:global(body.dark-mode) .nova-invite {
+body.dark-mode .nova-invite {
   border-color: rgba(61, 155, 255, 0.24);
   background: linear-gradient(110deg, rgba(61, 155, 255, 0.14), #161b23);
   color: #eef2f7;
 }
 
-:global(body.dark-mode) .nova-invite__text span,
-:global(body.dark-mode) .nova-invite__close {
+body.dark-mode .nova-invite__text span,
+body.dark-mode .nova-invite__close {
   color: #9aa5b5;
 }
 
-:global(body.dark-mode) .nova-invite__cta {
+body.dark-mode .nova-invite__cta {
   background: #3d9bff;
   color: #06182b;
 }

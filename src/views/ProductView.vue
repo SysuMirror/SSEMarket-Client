@@ -437,7 +437,7 @@ watch(() => route.params.ProductID, loadDetail)
   }
 
   &--primary {
-    background: var(--accent);
+    background: var(--color-primary);
     color: var(--color-button);
 
     &:hover:not(:disabled) {

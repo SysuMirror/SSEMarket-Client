@@ -31,17 +31,17 @@
 
 .lv-tone-mid {
   background: var(--color-info-soft);
-  color: var(--color-info);
+  color: var(--color-info-text);
 }
 
 .lv-tone-high {
   background: var(--color-warning-soft);
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .lv-tone-top {
   background: var(--color-like-soft);
-  color: var(--color-like);
+  color: var(--color-like-text);
 }
 
 /* 横向滑动行的方向感知渐隐（配套 v-scroll-fade 指令）：

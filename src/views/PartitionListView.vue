@@ -204,13 +204,13 @@ function stickerFor(sticker?: string): string {
   transform: rotate(0deg) scale(1.04);
 }
 
-:global(body.dark-mode) .partition-card__sticker {
+body.dark-mode .partition-card__sticker {
   mix-blend-mode: screen;
   opacity: 0.16;
 }
 
 /* 暗色下浅彩压暗：与卡片底色混合，避免大面积高亮色块 */
-:global(body.dark-mode) .partition-card__cover {
+body.dark-mode .partition-card__cover {
   background: color-mix(in srgb, var(--cover-bg, var(--color-card)) 24%, var(--color-card));
 }
 
@@ -222,7 +222,7 @@ function stickerFor(sticker?: string): string {
   transition: transform 0.4s ease;
 }
 
-:global(body.dark-mode) .partition-card__watermark {
+body.dark-mode .partition-card__watermark {
   color: rgba(255, 255, 255, 0.12);
 }
 

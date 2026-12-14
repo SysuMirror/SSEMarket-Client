@@ -439,8 +439,8 @@ body.dark-mode .comment-row > .sub-comments-thread {
   &--active.watch-link--prominent:focus-visible,
   &--active.watch-link--prominent:active {
     color: var(--color-button) !important;
-    background: var(--accent) !important;
-    background-color: var(--accent) !important;
+    background: var(--color-primary) !important;
+    background-color: var(--color-primary) !important;
     border-color: var(--accent) !important;
     box-shadow: none;
     filter: none;
@@ -625,8 +625,8 @@ body.dark-mode .vote-link--prominent {
     &.watch-link--active:focus-visible,
     &.watch-link--active:active {
       color: var(--color-button) !important;
-      background: var(--accent) !important;
-      background-color: var(--accent) !important;
+      background: var(--color-primary) !important;
+      background-color: var(--color-primary) !important;
       border-color: var(--accent) !important;
       outline: none;
       filter: none;
@@ -641,8 +641,8 @@ body.dark-mode .vote-link--prominent {
     font-weight: 600;
     letter-spacing: 0;
     color: var(--color-button) !important;
-    background: var(--accent) !important;
-    background-color: var(--accent) !important;
+    background: var(--color-primary) !important;
+    background-color: var(--color-primary) !important;
     border: 1px solid var(--accent) !important;
     border-radius: var(--radius-full);
     box-shadow: none;

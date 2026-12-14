@@ -111,7 +111,7 @@ function stepLabel(index: number): string {
 /* 已完成 / 当前：主色底白字 */
 .auth-steps__dot--done,
 .auth-steps__dot--active {
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
 }
 
@@ -145,6 +145,6 @@ function stepLabel(index: number): string {
 }
 
 .auth-steps__line--done {
-  background: var(--accent);
+  background: var(--color-primary);
 }
 </style>

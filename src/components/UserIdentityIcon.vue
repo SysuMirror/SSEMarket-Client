@@ -93,7 +93,7 @@ const identityName = {
   }
 
   &.identity-teacher {
-    background: var(--accent);
+    background: var(--color-primary);
   }
 
   &.identity-organization {

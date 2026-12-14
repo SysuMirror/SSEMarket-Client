@@ -268,9 +268,9 @@ watch(() => route.query.tab, () => {
   color: var(--color-text-secondary, #475569);
 
   &--primary {
-    border-color: var(--accent, #2c3d56);
-    background: var(--accent, #2c3d56);
-    color: #fff;
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 
   &--ghost {
@@ -280,9 +280,9 @@ watch(() => route.query.tab, () => {
   }
 
   &--on {
-    border: 1px solid var(--accent, #2c3d56);
-    background: var(--accent, #2c3d56);
-    color: #fff;
+    border: 1px solid var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 }
 
@@ -324,8 +324,8 @@ watch(() => route.query.tab, () => {
   padding: 6px 12px;
   border: none;
   border-radius: 6px;
-  background: var(--accent, #2c3d56);
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;

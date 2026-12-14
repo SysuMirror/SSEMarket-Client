@@ -223,7 +223,7 @@ onMounted(loadVideos)
   padding: 7px 18px;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   font-size: 13px;
   font-family: inherit;

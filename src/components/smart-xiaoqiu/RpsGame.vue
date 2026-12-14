@@ -759,7 +759,7 @@ function fmtCountdown() {
 
 /* 主按钮：主色底白字 */
 .rps-btn.primary {
-  background: var(--accent);
+  background: var(--color-primary);
   border-color: var(--accent);
   color: var(--color-button);
 }

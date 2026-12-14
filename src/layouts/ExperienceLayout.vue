@@ -26,7 +26,7 @@ import NovaLayout from '@/layouts/NovaLayout.vue'
   object-fit: contain;
 }
 
-:global(body.dark-mode) .experience-loading {
+body.dark-mode .experience-loading {
   background: #0e1116;
   color: #9aa5b5;
 }

@@ -314,7 +314,7 @@ function onBarUp() {
   width: 26px;
   height: 26px;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   box-shadow: inset 0 0 0 8px rgba(0, 0, 0, 0.92);
 
   &::after {
@@ -449,7 +449,7 @@ function onBarUp() {
   .progress-fill {
     height: 100%;
     border-radius: var(--radius-full);
-    background: var(--accent);
+    background: var(--color-primary);
   }
 
   .progress-thumb {
@@ -522,7 +522,7 @@ function onBarUp() {
   &.play {
     width: 62px;
     height: 62px;
-    background: var(--accent);
+    background: var(--color-primary);
     color: var(--color-button);
     font-size: 40px;
 

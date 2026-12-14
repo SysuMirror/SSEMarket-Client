@@ -842,7 +842,7 @@ onMounted(() => {
   text-decoration: none;
   white-space: nowrap;
   color: var(--color-button);
-  background: var(--accent);
+  background: var(--color-primary);
   border-radius: var(--radius-full);
   box-sizing: border-box;
   transition:

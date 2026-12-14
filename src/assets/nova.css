@@ -32,15 +32,11 @@
   --nova-radius-xl: 28px;
   --nova-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  /* Keep reused legacy feature pages visually inside the new shell. */
-  --color-bg: var(--nova-bg);
-  --color-card-bg: var(--nova-surface);
-  --color-text: var(--nova-ink);
-  --color-text-secondary: var(--nova-ink-soft);
-  --color-text-muted: var(--nova-muted);
-  --color-text-tips: var(--nova-muted);
-  --color-border: var(--nova-line);
-  --color-primary: var(--nova-accent);
+  /* 旧页面沿用全站 token，这里只补一个别名。
+     不要在这里把 --color-* 指回 --nova-*：下方 --nova-* 又取自 --color-*，
+     互相引用会形成循环，这些变量在 .nova-shell 内会整体失效
+     （边框退化成 currentColor、带 fallback 的颜色回落到写死的浅色值）。 */
+  --color-card-bg: var(--color-card);
 
   position: relative;
   z-index: 1;
@@ -250,7 +246,7 @@ body.dark-mode .nova-shell {
 .nova-nav__badge--count {
   min-width: 18px;
   padding: 1px 5px;
-  background: var(--nova-danger, #dc2846);
+  background: var(--color-unread-bg, #e11d48);
   color: #fff;
   text-align: center;
 }
@@ -262,9 +258,9 @@ body.dark-mode .nova-shell {
   min-width: 16px;
   padding: 1px 4px;
   border-radius: 999px;
-  background: var(--nova-danger, #dc2846);
+  background: var(--color-unread-bg, #e11d48);
   color: #fff;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   line-height: 1.3;
   text-align: center;
@@ -354,9 +350,15 @@ body.dark-mode .nova-shell {
   display: none;
 }
 
+.nova-topbar__mode :deep(svg) {
+  width: 19px;
+  height: 19px;
+}
+
 .nova-topbar__mobile-quick {
   display: none;
 }
+
 
 .nova-search {
   display: flex;
@@ -402,6 +404,7 @@ body.dark-mode .nova-shell {
 
 .nova-topbar__actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   margin-left: auto;
@@ -446,6 +449,7 @@ body.dark-mode .nova-shell {
 
 .nova-user {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   padding: 4px 6px 4px 4px;
@@ -1454,14 +1458,14 @@ body.dark-mode .nova-shell {
     place-items: center;
     border: 2px solid var(--nova-surface);
     border-radius: 50%;
-    background: #1a7cf8;
-    box-shadow: 0 10px 22px rgba(26, 124, 248, 0.32);
-    color: #ffffff;
+    background: var(--color-primary);
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--color-primary) 32%, transparent);
+    color: var(--color-on-primary);
     transform: translateX(-50%);
   }
 
   .nova-mobile-publish:active {
-    background: #1060d8;
+    background: var(--color-primary-hover);
   }
 }
 
@@ -1493,7 +1497,7 @@ body.dark-mode .nova-shell {
   --nova-bg: var(--color-bg, #f5f6f7);
   --nova-surface: var(--color-card, #ffffff);
   --nova-surface-2: var(--color-button-bg-secondary, #f1f5f9);
-  --nova-surface-3: #e2e8f0;
+  --nova-surface-3: var(--color-surface-3, #e3e6ec);
   --nova-ink: var(--color-text, #1e293b);
   --nova-ink-soft: var(--color-text-secondary, #475569);
   --nova-muted: var(--color-text-muted, #94a3b8);
@@ -1504,7 +1508,7 @@ body.dark-mode .nova-shell {
   --nova-accent-ink: var(--color-button, #ffffff);
   --nova-accent-tint: var(--accent-soft, rgba(44, 61, 86, 0.08));
   --nova-shadow: none;
-  --nova-shadow-lg: 0 12px 34px rgba(15, 23, 42, 0.08);
+  --nova-shadow-lg: var(--shadow-float, 0 12px 34px rgba(15, 23, 42, 0.08));
   --nova-radius-sm: 8px;
   --nova-radius: 10px;
   --nova-radius-lg: 12px;
@@ -1515,7 +1519,7 @@ body.dark-mode .nova-shell {
   --nova-bg: var(--color-bg, #0f172a);
   --nova-surface: var(--color-card, #1e293b);
   --nova-surface-2: var(--color-button-bg-secondary, #1e293b);
-  --nova-surface-3: #334155;
+  --nova-surface-3: var(--color-surface-3, #272c37);
   --nova-ink: var(--color-text, #e2e8f0);
   --nova-ink-soft: var(--color-text-secondary, #cbd5e1);
   --nova-muted: var(--color-text-muted, #64748b);
@@ -1662,6 +1666,9 @@ body.dark-mode .nova-shell {
 }
 
 .nova-search {
+  /* 空间不够时先压缩搜索框，操作按钮不换行 */
+  flex: 0 1 auto;
+  min-width: 120px;
   height: 40px;
   border: 1px solid var(--nova-line);
   border-radius: 10px;
@@ -1696,11 +1703,13 @@ body.dark-mode .nova-shell {
 
 .nova-icon-btn,
 .nova-btn {
+  flex-shrink: 0;
   border-color: var(--nova-line);
   border-radius: 8px;
   background: transparent;
   box-shadow: none;
   color: var(--nova-ink);
+  white-space: nowrap;
 }
 
 .nova-icon-btn:hover,
@@ -1711,14 +1720,14 @@ body.dark-mode .nova-shell {
 }
 
 .nova-btn--primary {
-  border-color: var(--nova-accent);
-  background: var(--nova-accent);
-  color: var(--nova-accent-ink);
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .nova-btn--primary:hover {
-  background: var(--nova-accent-hover);
-  color: var(--nova-accent-ink);
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
 }
 
 .nova-btn--publish {

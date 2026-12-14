@@ -237,7 +237,7 @@ watch(() => route.path, (path) => {
   margin-right: 2px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button, #fff);
   font-size: 13px;
   font-weight: 600;
@@ -260,7 +260,7 @@ watch(() => route.path, (path) => {
   padding: 0 18px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button, #fff);
   font-size: 14px;
   font-weight: 600;

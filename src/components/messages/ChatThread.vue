@@ -529,7 +529,7 @@ function timeSeparator(index: number) {
 
 .thread-bubble--self {
   border-radius: 16px 4px 16px 16px;
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
 }
 
@@ -685,7 +685,7 @@ function timeSeparator(index: number) {
 
 .thread-composer__send {
   border: 0;
-  background: var(--accent);
+  background: var(--color-primary);
   color: var(--color-button);
   transition: background 150ms ease, opacity 150ms ease, transform 120ms ease;
 

@@ -653,6 +653,40 @@ watch(safeHTML, () => {
   display: block;
 }
 
+/* 代码块固定深色底（prism-tomorrow 是暗色主题）：显式写死，不依赖 github-markdown 与
+   prism 两份样式的加载先后（分包后顺序变了，浅色底配浅色 token 会看不清）。 */
+.markdown-body :deep(.md-code-block pre),
+.markdown-body :deep(.md-code-block pre code) {
+  background: #2d2d2d;
+  color: #ccc;
+}
+
+/* github-markdown-css 只按系统 prefers-color-scheme 切深浅，和站点的「浅色 / 深色 / 跟随系统」
+   三态不一致（手动深色时正文是浅色字压深色底）。这里把它的语义变量统一映射到站点 token，
+   带 scoped 属性后特异性高于它自己的 .markdown-body，深浅都跟随站点。 */
+.markdown-body {
+  --fgColor-default: var(--color-text);
+  --fgColor-muted: var(--color-text-secondary);
+  --fgColor-accent: var(--accent);
+  --fgColor-success: var(--color-success);
+  --fgColor-attention: var(--color-warning);
+  --fgColor-danger: var(--color-error);
+  --fgColor-done: #ab7df8;
+  --bgColor-default: transparent;
+  --bgColor-muted: var(--color-surface-2);
+  --bgColor-neutral-muted: var(--color-surface-2);
+  --bgColor-attention-muted: var(--color-warning-soft);
+  --borderColor-default: var(--color-border-strong);
+  --borderColor-muted: var(--color-border);
+  --borderColor-neutral-muted: var(--color-border);
+  --borderColor-accent-emphasis: var(--color-primary);
+  --borderColor-success-emphasis: var(--color-success);
+  --borderColor-attention-emphasis: var(--color-warning);
+  --borderColor-danger-emphasis: var(--color-error);
+  --borderColor-done-emphasis: #8957e5;
+  --focus-outlineColor: var(--accent);
+}
+
 /* 移动端：正文标题整体压一档。详情页主标题 18px，而 github-markdown 的
    h2 1.5em/h3 1.25em（正文 16px 时为 24/20px）比页题还大，层级倒挂；
    收敛后靠字重与间距分节，长文多级标题仍可辨 */

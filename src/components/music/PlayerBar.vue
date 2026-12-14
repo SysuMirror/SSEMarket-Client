@@ -534,7 +534,7 @@ $bar-height: 72px;
   &.play {
     width: 48px;
     height: 48px;
-    background: var(--accent);
+    background: var(--color-primary);
     color: var(--color-button);
     font-size: 28px;
     box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
@@ -583,7 +583,7 @@ $bar-height: 72px;
   .progress-fill {
     height: 100%;
     border-radius: var(--radius-full);
-    background: var(--accent);
+    background: var(--color-primary);
   }
 
   .progress-thumb {
@@ -592,7 +592,7 @@ $bar-height: 72px;
     width: 12px;
     height: 12px;
     border-radius: var(--radius-full);
-    background: var(--accent);
+    background: var(--color-primary);
     transform: translate(-50%, -50%);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
     opacity: 0;

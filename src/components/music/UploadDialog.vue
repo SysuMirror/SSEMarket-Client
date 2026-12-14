@@ -452,7 +452,7 @@ function onClose() {
 
     .up-fill {
       height: 100%;
-      background: var(--accent);
+      background: var(--color-primary);
       border-radius: var(--radius-full);
       transition: width 0.2s ease;
     }
@@ -593,7 +593,7 @@ function onClose() {
     }
 
     &.primary {
-      background: var(--accent);
+      background: var(--color-primary);
       color: var(--color-button);
 
       &:hover:not(:disabled) {
