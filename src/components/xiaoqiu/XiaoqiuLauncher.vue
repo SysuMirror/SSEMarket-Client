@@ -38,8 +38,9 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function defaultRect() {
-  const w = Math.min(390, window.innerWidth - 32)
-  const h = Math.min(560, window.innerHeight - 120)
+  const maxW = Math.max(320, Math.min(520, window.innerWidth - 32, (window.innerHeight - 32) / 1.5))
+  const w = Math.min(390, maxW)
+  const h = Math.round(w * 1.5)
   return { x: window.innerWidth - w - 24, y: Math.max(16, window.innerHeight - h - 88), w, h }
 }
 
@@ -62,8 +63,9 @@ function loadRect() {
 }
 
 function normalizeRect() {
-  rect.value.w = clamp(rect.value.w, 320, Math.max(320, window.innerWidth - 24))
-  rect.value.h = clamp(rect.value.h, 420, Math.max(420, window.innerHeight - 24))
+  const maxW = Math.max(320, Math.min(520, window.innerWidth - 24, (window.innerHeight - 24) / 1.5))
+  rect.value.w = clamp(rect.value.w, 320, maxW)
+  rect.value.h = Math.round(rect.value.w * 1.5)
   rect.value.x = clamp(rect.value.x, 12, Math.max(12, window.innerWidth - rect.value.w - 12))
   rect.value.y = clamp(rect.value.y, 12, Math.max(12, window.innerHeight - rect.value.h - 12))
 }
@@ -138,8 +140,9 @@ function onPointerMove(event: PointerEvent) {
     rect.value.y = clamp(dragState.rect.y + dy, 12, Math.max(12, window.innerHeight - rect.value.h - 12))
   }
   else {
-    rect.value.w = clamp(dragState.rect.w + dx, 320, Math.max(320, window.innerWidth - dragState.rect.x - 12))
-    rect.value.h = clamp(dragState.rect.h + dy, 420, Math.max(420, window.innerHeight - dragState.rect.y - 12))
+    const maxW = Math.max(320, Math.min(520, window.innerWidth - dragState.rect.x - 12, (window.innerHeight - dragState.rect.y - 12) / 1.5))
+    rect.value.w = clamp(dragState.rect.w + dx, 320, maxW)
+    rect.value.h = Math.round(rect.value.w * 1.5)
   }
 }
 
@@ -210,7 +213,8 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 2600;
   min-width: 320px;
-  min-height: 420px;
+  min-height: 480px;
+  aspect-ratio: 2 / 3;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, #ff8fd8 32%, #78b7ff 45%, #b49cff);
   border-radius: 18px;

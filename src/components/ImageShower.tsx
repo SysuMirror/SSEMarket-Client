@@ -29,6 +29,7 @@ const ImageShower = defineComponent({
   },
   setup(props: ImageShowerProps) {
     const imageLoaded = ref(false)
+    const imageError = ref(false)
     const currentIndex = ref(Math.max(0, Math.min(props.index, props.imgs.length - 1)))
     const zoomPercent = ref(100)
     const viewportRef = ref<HTMLElement | null>(null)
@@ -87,6 +88,7 @@ const ImageShower = defineComponent({
     function resetView() {
       zoomPercent.value = 100
       imageLoaded.value = false
+      imageError.value = false
       baseWidth.value = 0
       baseHeight.value = 0
       resetPan()
@@ -154,9 +156,44 @@ const ImageShower = defineComponent({
     function go(delta: number) {
       if (!hasMultiple.value)
         return
-      const next = (currentIndex.value + delta + props.imgs.length) % props.imgs.length
-      currentIndex.value = next
+      goTo((currentIndex.value + delta + props.imgs.length) % props.imgs.length)
+    }
+
+    function goTo(index: number) {
+      if (index < 0 || index >= props.imgs.length || index === currentIndex.value)
+        return
+      currentIndex.value = index
       resetView()
+    }
+
+    function preloadNeighbors() {
+      if (!hasMultiple.value)
+        return
+      for (const offset of [-1, 1]) {
+        const url = props.imgs[(currentIndex.value + offset + props.imgs.length) % props.imgs.length]
+        const image = new Image()
+        image.src = url
+      }
+    }
+
+    function retry() {
+      resetView()
+    }
+
+    let swipeStart: { x: number, y: number, id: number } | null = null
+    function onSwipeStart(event: PointerEvent) {
+      if (event.pointerType !== 'touch' || !hasMultiple.value)
+        return
+      swipeStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
+    }
+    function onSwipeEnd(event: PointerEvent) {
+      if (!swipeStart || swipeStart.id !== event.pointerId)
+        return
+      const dx = event.clientX - swipeStart.x
+      const dy = event.clientY - swipeStart.y
+      swipeStart = null
+      if (zoomPercent.value === 100 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4)
+        go(dx < 0 ? 1 : -1)
     }
 
     const handleKeydown = (event: KeyboardEvent) => {
@@ -181,11 +218,15 @@ const ImageShower = defineComponent({
         props.close()
     }
 
-    watch(currentUrl, () => resetView())
+    watch(currentUrl, () => {
+      resetView()
+      preloadNeighbors()
+    })
 
     onMounted(() => {
       disableScroll()
       document.addEventListener('keydown', handleKeydown)
+      preloadNeighbors()
     })
 
     onUnmounted(() => {
@@ -234,6 +275,27 @@ const ImageShower = defineComponent({
             >
               适应
             </button>
+            <a
+              class="h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100"
+              href={currentUrl.value}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="打开原图"
+              title="打开原图"
+            >
+              <Icon icon="tabler:external-link" width="17" height="17" />
+            </a>
+            <a
+              class="h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-white op-80 hover:bg-white/15 hover:op-100"
+              href={currentUrl.value}
+              download
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="下载原图"
+              title="下载原图"
+            >
+              <Icon icon="tabler:download" width="17" height="17" />
+            </a>
             <button
               class="ml-1 h-32px w-32px flex cursor-pointer items-center justify-center rounded-full border-none hover:bg-white"
               style={{ backgroundColor: '#ffffff', color: '#111827' }}
@@ -252,10 +314,19 @@ const ImageShower = defineComponent({
           } ${isDragging.value ? 'cursor-grabbing' : ''}`}
           onWheel={handleWheel}
           onDblclick={handleDoubleClick}
-          onPointerdown={onPointerDown}
+          onPointerdown={(event) => {
+            onSwipeStart(event)
+            onPointerDown(event)
+          }}
           onPointermove={onPointerMove}
-          onPointerup={onPointerUp}
-          onPointercancel={onPointerUp}
+          onPointerup={(event) => {
+            onSwipeEnd(event)
+            onPointerUp(event)
+          }}
+          onPointercancel={(event) => {
+            onSwipeEnd(event)
+            onPointerUp(event)
+          }}
         >
           {hasMultiple.value && (
             <button
@@ -282,26 +353,79 @@ const ImageShower = defineComponent({
             </button>
           )}
 
-          {!imageLoaded.value && (
+          {!imageLoaded.value && !imageError.value && (
             <div class="absolute h-40px w-40px animate-spin border-3 border-white/30 border-t-white rounded-full" />
           )}
 
-          <img
-            key={currentUrl.value}
-            src={currentUrl.value}
-            alt="preview"
-            draggable={false}
-            decoding="async"
-            class={`max-h-full max-w-full select-none object-contain rounded-lg shadow-2xl transition-opacity duration-200 ${
-              imageLoaded.value ? 'opacity-100' : 'opacity-0'
-            }`}
-            style={imageStyle.value}
-            onLoad={handleImageLoad}
-            onError={() => {
-              imageLoaded.value = true
-            }}
-          />
+          {imageError.value
+            ? (
+                <div class="flex max-w-sm flex-col items-center gap-3 px-6 text-center text-white/80">
+                  <Icon icon="tabler:photo-off" width="36" height="36" />
+                  <p class="text-sm">图片加载失败，可能是链接已失效。</p>
+                  <div class="flex gap-2">
+                    <button
+                      type="button"
+                      class="rounded-full bg-white/15 px-4 py-2 text-xs text-white hover:bg-white/25"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        retry()
+                      }}
+                    >
+                      重试
+                    </button>
+                    <a
+                      class="rounded-full bg-white/15 px-4 py-2 text-xs text-white hover:bg-white/25"
+                      href={currentUrl.value}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={event => event.stopPropagation()}
+                    >
+                      打开原图
+                    </a>
+                  </div>
+                </div>
+              )
+            : (
+                <img
+                  key={currentUrl.value}
+                  src={currentUrl.value}
+                  alt="preview"
+                  draggable={false}
+                  decoding="async"
+                  class={`max-h-full max-w-full select-none object-contain rounded-lg shadow-2xl transition-opacity duration-200 ${
+                    imageLoaded.value ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  style={imageStyle.value}
+                  onLoad={handleImageLoad}
+                  onError={() => {
+                    imageError.value = true
+                    imageLoaded.value = true
+                  }}
+                />
+              )}
         </div>
+
+        {hasMultiple.value && (
+          <div class="z-10000 flex max-w-full gap-2 overflow-x-auto px-4 pb-4 pt-1">
+            {props.imgs.map((url, index) => (
+              <button
+                key={`${url}-${index}`}
+                type="button"
+                class={`h-56px w-56px flex-none overflow-hidden rounded-lg border-2 bg-black/30 p-0 transition-all ${
+                  index === currentIndex.value ? 'border-white opacity-100' : 'border-transparent opacity-55 hover:opacity-90'
+                }`}
+                aria-label={`查看第 ${index + 1} 张图片`}
+                aria-current={index === currentIndex.value ? 'true' : undefined}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  goTo(index)
+                }}
+              >
+                <img src={url} alt="" class="h-full w-full object-cover" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     )
   },

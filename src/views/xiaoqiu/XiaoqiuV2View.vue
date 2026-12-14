@@ -451,6 +451,18 @@ onBeforeUnmount(() => {
   z-index: 30;
 }
 
+.xq-app .xq-topbar__identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.xq-app--floating .xq-topbar__identity {
+  flex: 1;
+  justify-content: center;
+}
+
 .xq-app .xq-topbar__home {
   display: inline-flex;
   align-items: center;

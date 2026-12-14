@@ -347,6 +347,10 @@ body.dark-mode .nova-shell {
   display: none;
 }
 
+.nova-topbar__mobile-quick {
+  display: none;
+}
+
 .nova-search {
   display: flex;
   width: min(460px, 48vw);
@@ -1329,8 +1333,12 @@ body.dark-mode .nova-shell {
     display: none;
   }
 
+  .nova-topbar__mobile-quick {
+    display: inline-grid;
+  }
+
   .nova-content {
-    padding: 20px 16px 92px;
+    padding: 8px 16px 92px;
   }
 
   .nova-hero {

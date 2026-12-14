@@ -146,7 +146,6 @@ const router = createRouter({
         {
           path: 'postdetail/:id',
           name: 'Postdetail',
-          meta: { immersive: true },
           component: () => import('@/views/PostDetailView.vue'),
           props: true,
         },

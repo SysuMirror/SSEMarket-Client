@@ -127,10 +127,10 @@ const moreNavItems = computed(() => {
 })
 
 const mobileItems = computed(() => [
-  { label: '首页', icon: 'tabler:home', to: '/', exact: true },
-  { label: '分区', icon: 'tabler:layout-grid', to: '/partitions' },
-  { label: '发布', icon: 'tabler:plus', to: '/post', center: true },
+  { label: '主页', icon: 'tabler:home', to: '/', exact: true },
   { label: '消息', icon: 'tabler:message', to: '/messages' },
+  { label: '发布', icon: 'tabler:plus', to: '/post', center: true },
+  { label: '工作台', icon: 'tabler:apps', to: '/workbench' },
   { label: '我的', icon: 'tabler:user', to: '/options' },
 ])
 
@@ -304,6 +304,24 @@ onBeforeUnmount(() => {
         </button>
 
         <div class="nova-topbar__actions">
+          <RouterLink
+            v-if="features.isEnabled('xiaoqiu.enabled')"
+            class="nova-icon-btn nova-topbar__mobile-quick"
+            to="/smart-xiaoqiu"
+            aria-label="小秋"
+            title="小秋"
+          >
+            <Icon icon="tabler:sparkles" width="19" height="19" />
+          </RouterLink>
+          <RouterLink
+            v-if="features.isEnabled('music.enabled')"
+            class="nova-icon-btn nova-topbar__mobile-quick"
+            to="/music"
+            aria-label="音乐"
+            title="音乐"
+          >
+            <Icon icon="tabler:music" width="19" height="19" />
+          </RouterLink>
           <RouterLink v-if="canAccessAdmin" class="nova-btn nova-btn--ghost" to="/admin">
             <Icon icon="tabler:shield" width="16" height="16" />
             <span>管理后台</span>

@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
   }
 
   .nova-hero {
-    display: none;
+    display: none !important;
   }
 
   .nova-hero__heading {
