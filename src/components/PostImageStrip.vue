@@ -11,12 +11,15 @@ const images = computed(() => extractPostImages(props.post.Content || '', props.
 
 function onImageError(event: Event) {
   const image = event.target as HTMLImageElement
-  image.style.visibility = 'hidden'
+  image.style.display = 'none'
+  const strip = image.parentElement
+  if (strip && Array.from(strip.children).every(item => (item as HTMLElement).style.display === 'none'))
+    strip.style.display = 'none'
 }
 </script>
 
 <template>
-  <div v-if="images.length" class="post-image-strip">
+  <div v-if="images.length" class="post-image-strip" :class="{ 'post-image-strip--single': images.length === 1 }">
     <img
       v-for="(url, index) in images"
       :key="url"
@@ -49,6 +52,15 @@ function onImageError(event: Event) {
   object-fit: cover;
   border-radius: 8px;
   background: var(--nova-surface-2, #f1f5f9);
+}
+
+.post-image-strip--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.post-image-strip--single img {
+  max-height: 240px;
+  aspect-ratio: 16 / 9;
 }
 
 .post-image-strip--loading span {

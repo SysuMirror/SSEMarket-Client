@@ -192,7 +192,7 @@ onBeforeUnmount(() => {
             <p class="nova-hero__greeting">
               {{ greeting }}，{{ userInfo.name || '同学' }}。
             </p>
-            <h1>软件工程<em>集市</em></h1>
+            <h1>软工<em>集市</em></h1>
           </div>
           <span class="nova-eyebrow">
             <Icon icon="tabler:calendar" width="14" height="14" />
@@ -437,8 +437,7 @@ onBeforeUnmount(() => {
   }
 
   .nova-hero {
-    display: block;
-    padding: 2px 0 14px;
+    display: none;
   }
 
   .nova-hero__heading {

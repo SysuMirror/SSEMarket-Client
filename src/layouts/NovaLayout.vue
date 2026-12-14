@@ -58,8 +58,11 @@ watch(() => route.fullPath, () => {
   navOpen.value = false
 })
 
-watch([isPC, collapsed, () => route.meta.immersive === true], () => {
-  document.body.classList.toggle('nova-sidebar-open', isPC.value && route.meta.immersive !== true)
+// 沉浸式只用于手机；桌面端始终保留常驻侧栏和顶栏，详情页也是正常页面。
+const isImmersive = computed(() => !isPC.value && route.meta.immersive === true)
+
+watch([isPC, collapsed, isImmersive], () => {
+  document.body.classList.toggle('nova-sidebar-open', isPC.value && !isImmersive.value)
   document.body.style.setProperty('--nova-sidebar-width', collapsed.value ? '76px' : '248px')
 }, { immediate: true })
 
@@ -127,7 +130,6 @@ const mobileItems = computed(() => [
 
 const isHome = computed(() => route.name === 'Home')
 const isLayoutFill = computed(() => route.meta.layoutFill === true)
-const isImmersive = computed(() => route.meta.immersive === true)
 const showMobileNav = computed(() => !isLayoutFill.value && (!isImmersive.value || route.name === 'Postdetail'))
 
 /** 详情弹层的来源页衬底：与旧布局一致，避免返回时首页重新拉取。 */

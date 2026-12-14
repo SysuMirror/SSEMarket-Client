@@ -131,30 +131,32 @@ function openPost() {
         <Icon icon="tabler:tag" width="11" height="11" />
         {{ tag }}
       </span>
-      <button
-        type="button"
-        class="nova-metric nova-metric--button"
-        :class="{ 'nova-metric--liked': post.IsLiked }"
-        :aria-pressed="!!post.IsLiked"
-        aria-label="点赞"
-        @click="like"
-      >
-        <Icon :icon="post.IsLiked ? 'tabler:heart-filled' : 'tabler:heart'" width="13" height="13" />
-        {{ compactNumber(post.Like) }}
-      </button>
-      <span class="nova-metric">
-        <Icon icon="tabler:eye" width="13" height="13" />
-        {{ compactNumber(post.Browse) }}
-      </span>
-      <CoinThrowButton
-        target-type="post"
-        :target-i-d="post.PostID"
-        :my-coins="post.MyCoins"
-        :coin-num="post.Coin"
-        :self="isSelf"
-        variant="muted"
-        @thrown="onThrown"
-      />
+      <div class="nova-post-card__metrics">
+        <button
+          type="button"
+          class="nova-metric nova-metric--button"
+          :class="{ 'nova-metric--liked': post.IsLiked }"
+          :aria-pressed="!!post.IsLiked"
+          aria-label="点赞"
+          @click="like"
+        >
+          <Icon :icon="post.IsLiked ? 'tabler:heart-filled' : 'tabler:heart'" width="14" height="14" />
+          {{ compactNumber(post.Like) }}
+        </button>
+        <span class="nova-metric">
+          <Icon icon="tabler:eye" width="14" height="14" />
+          {{ compactNumber(post.Browse) }}
+        </span>
+        <CoinThrowButton
+          target-type="post"
+          :target-i-d="post.PostID"
+          :my-coins="post.MyCoins"
+          :coin-num="post.Coin"
+          :self="isSelf"
+          variant="muted"
+          @thrown="onThrown"
+        />
+      </div>
     </div>
   </article>
 </template>
@@ -180,7 +182,86 @@ function openPost() {
 }
 
 .nova-post-card__bottom {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 10px;
+}
+
+.nova-post-card__metrics {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.nova-metric,
+.nova-post-card__metrics :deep(.coin-throw) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0;
+  color: var(--nova-muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.nova-post-card__metrics :deep(.coin-throw__coin) {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 768px) {
+  .nova-post-card {
+    padding: 14px 0;
+  }
+
+  .nova-post-card__top {
+    gap: 6px;
+  }
+
+  .nova-post-card h3 {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 8px;
+    font-size: 16px;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .nova-post-card__excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 5px;
+    font-size: 13px;
+    line-height: 1.6;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .nova-post-card__comment {
+    margin-top: 8px;
+    padding: 0;
+    border-left: 0;
+    background: transparent;
+    font-size: 12px;
+  }
+
+  .nova-post-card__bottom {
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .nova-post-card__metrics {
+    gap: 14px;
+  }
+
+  .nova-metric,
+  .nova-post-card__metrics :deep(.coin-throw) {
+    font-size: 12px;
+  }
 }
 
 .nova-pin--new {
