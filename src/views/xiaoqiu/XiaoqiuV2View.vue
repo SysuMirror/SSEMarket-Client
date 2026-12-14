@@ -459,8 +459,11 @@ onBeforeUnmount(() => {
 }
 
 .xq-app--floating .xq-topbar__identity {
-  flex: 1;
+  position: absolute;
+  left: 50%;
+  flex: 0 0 auto;
   justify-content: center;
+  transform: translateX(-50%);
 }
 
 .xq-app .xq-topbar__home {
