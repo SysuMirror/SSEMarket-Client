@@ -71,7 +71,10 @@ async function loginHandler() {
     const info = await getInfo()
     setUserInfo(info)
     void reportDailyVisit()
-    router.replace(redirectTarget())
+    // 整页回到集市，让 nginx 按新种下的 SSO Cookie 重新判定前端包；
+    // 仅做 SPA 路由切换会停留在匿名时期加载的旧包，管理员无法进入 Nova。
+    window.location.replace(router.resolve(redirectTarget()).href)
+    return
   }
   catch (error) {
     console.error('登录失败', error)
@@ -150,7 +153,7 @@ onMounted(async () => {
       if (info && info.userID && info.userID !== 0) {
         setUserInfo(info)
         void reportDailyVisit()
-        router.replace(redirectTarget())
+        window.location.replace(router.resolve(redirectTarget()).href)
       }
     }
     catch {
@@ -160,7 +163,7 @@ onMounted(async () => {
   onUnmounted(() => stopSsoLate())
 
   if (await tryAutoLogin()) {
-    router.replace(redirectTarget())
+    window.location.replace(router.resolve(redirectTarget()).href)
     return
   }
   const info = await ssoMode()

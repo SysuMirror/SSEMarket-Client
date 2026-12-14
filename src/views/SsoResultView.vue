@@ -46,7 +46,8 @@ async function enterMarket(token: string, refreshToken: string, bound: boolean) 
   void reportDailyVisit()
   if (bound)
     showMsg('SSO 绑定成功')
-  router.replace(redirectTarget())
+  // SSO 兑换会种下共享 Cookie，必须整页回跳才能让 nginx 重新选择前端包。
+  window.location.replace(router.resolve(redirectTarget()).href)
 }
 
 onMounted(async () => {
