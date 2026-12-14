@@ -1048,14 +1048,15 @@ watch(isPreview, (preview) => {
 
   .md-editor__body {
     flex: 1 1 auto;
-    min-height: clamp(220px, 42vh, 520px);
+    min-height: 0;
+    height: 100%;
     flex-direction: column;
     overflow: hidden;
 
     textarea {
       flex: 1 1 auto;
-      min-height: clamp(200px, 38vh, 480px);
-      height: auto;
+      min-height: 0;
+      height: 100%;
       max-height: none;
       resize: none;
       overflow: auto;
@@ -1079,8 +1080,8 @@ watch(isPreview, (preview) => {
 
   .md-editor__body--preview .md-editor__preview-pane {
     flex: 1 1 auto;
-    min-height: clamp(200px, 38vh, 480px);
-    height: auto;
+    min-height: 0;
+    height: 100%;
     max-height: none;
     overflow: auto;
     font-size: 15px;

@@ -475,6 +475,7 @@ onUnmounted(() => {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  height: 100%;
   flex: 1 1 auto;
   background: var(--color-card);
   border: 1px solid var(--color-border);
@@ -968,6 +969,7 @@ onUnmounted(() => {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  height: 100%;
   min-height: 0;
   padding: 12px 16px 16px;
 }
