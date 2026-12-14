@@ -204,7 +204,10 @@ function onProfileKeydown(event: KeyboardEvent) {
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
-    /* 行高留足：中文字形比 normal 行框高，line-height: normal 时 overflow: hidden 会切掉上下缘 */
+    /* 行高留足：中文字形比 normal 行框高，line-height: normal 时 overflow: hidden 会切掉上下缘。
+       还要禁止收缩：.user-meta 是列向 flex，overflow: hidden 的 flex 项最小尺寸按 0 算，
+       行高调大后名字会被压回 17px、上下被切。 */
+    flex-shrink: 0;
     line-height: 1.4;
 
     color: var(--color-user-text);
