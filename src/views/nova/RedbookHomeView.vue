@@ -9,6 +9,9 @@ import { showImg } from '@/components/ImageShower'
 import PostActionMenu from '@/components/nova/PostActionMenu.vue'
 import PostCoinButton from '@/components/nova/PostCoinButton.vue'
 import PostLikeButton from '@/components/nova/PostLikeButton.vue'
+import PostManageMenu from '@/components/nova/PostManageMenu.vue'
+import { useBlockedUsers } from '@/composables/useBlockedUsers'
+import { coverSummaryFor, requestCoverSummary, resetCoverSummaryBudget } from '@/composables/useCoverSummary'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -18,6 +21,7 @@ type FeedTab = 'latest' | 'hot' | 'featured'
 
 const router = useRouter()
 const { userInfo } = useUserStore()
+const { isBlocked } = useBlockedUsers()
 const { setRecommendationFeedActive, seedHomePosts } = useNewPostsStore()
 const isPC = inject<Ref<boolean>>('isPC', ref(false))
 const PAGE_SIZE = 15
@@ -39,6 +43,8 @@ let observer: IntersectionObserver | null = null
 let loadMoreObserver: IntersectionObserver | null = null
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
+/** 展示用列表：屏蔽掉的用户不再出现 */
+const visiblePosts = computed(() => allPosts.value.filter(post => !isBlocked(post.UserID)))
 const tabs: { key: FeedTab, label: string }[] = [
   { key: 'latest', label: '最新' },
   { key: 'hot', label: '热门' },
@@ -68,6 +74,7 @@ async function loadFeed(reset = true) {
       return
     feedMode.value = result.feedMode === 'recommend' ? 'recommend' : 'time'
     if (reset) {
+      resetCoverSummaryBudget()
       pinned.value = activeTab.value === 'featured' ? [] : result.pinned
       posts.value = result.posts
       offset.value = 0
@@ -113,7 +120,10 @@ interface CardMeta {
   images: string[]
   cover: string
   excerpt: string
+  /** 纯文字封面的本地兜底短句（接口概括没回来时用） */
   coverText: string
+  /** 清洗后的正文，用于申请 AI 概括 */
+  plain: string
   avatar: string
   author: string
 }
@@ -140,13 +150,26 @@ const cardMeta = computed(() => {
       images,
       cover: images[0] || '',
       excerpt,
-      coverText: text.length > 42 ? `${text.slice(0, 42)}…` : text,
+      coverText: shortPhrase(text),
+      plain: text,
       avatar: post.IsAnonymous ? defaultAvatarFor(0) : (post.UserAvatar || defaultAvatarFor(post.UserID || 0)),
       author: post.IsAnonymous ? '匿名同学' : post.UserName,
     })
   }
   return map
 })
+
+/** 纯文字封面的本地兜底短句：取正文第一句里第一个够长的分句，最多 14 个字 */
+function shortPhrase(text: string): string {
+  const first = text.split(/[。！？!?\n；;]/).map(part => part.trim()).find(Boolean) || text
+  const clause = first.split(/[，,、：:]/).map(part => part.trim()).find(part => part.length >= 4) || first
+  return clause.length > 14 ? `${clause.slice(0, 14)}…` : clause
+}
+
+/** 封面文字：优先小秋概括的 10 字短句，没有就用本地短句 */
+function coverPhrase(post: Post): string {
+  return coverSummaryFor(post.PostID) || metaOf(post).coverText
+}
 
 function metaOf(post: Post): CardMeta {
   return cardMeta.value.get(post.PostID)!
@@ -241,6 +264,15 @@ function setupLoadMore() {
 
 // 只在列表本身变化（重置/追加）时重新挂观察器；不深度监听，
 // 否则点赞等改动任意帖子的字段都会触发一次全列表 querySelectorAll。
+// 纯文字帖申请 AI 概括（每次进入信息流有额度上限，命中缓存直接回填）
+watch(allPosts, () => {
+  for (const post of allPosts.value) {
+    const meta = metaOf(post)
+    if (!meta.images.length && meta.plain.length >= 12)
+      requestCoverSummary(post.PostID, meta.plain)
+  }
+})
+
 watch(allPosts, async () => {
   await nextTick()
   setupReveal()
@@ -307,12 +339,12 @@ onBeforeUnmount(() => {
         <span class="redbook-skeleton redbook-skeleton--short" />
       </div>
     </div>
-    <div v-else-if="!allPosts.length" class="redbook-state">
+    <div v-else-if="!visiblePosts.length" class="redbook-state">
       还没有内容，去发布第一条吧。
     </div>
     <div v-else ref="gridEl" class="redbook-grid">
       <article
-        v-for="(post, index) in allPosts"
+        v-for="(post, index) in visiblePosts"
         :key="post.PostID"
         class="redbook-card"
         :style="{ '--reveal-delay': `${Math.min(index, 8) * 40}ms` }"
@@ -333,7 +365,7 @@ onBeforeUnmount(() => {
           <img v-if="metaOf(post).cover && !failedCovers.has(post.PostID)" :src="metaOf(post).cover" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
           <span v-else class="redbook-card__cover-text">
             <Icon icon="tabler:quote-filled" width="24" height="24" />
-            <span>{{ metaOf(post).coverText }}</span>
+            <span>{{ coverPhrase(post) }}</span>
           </span>
           <span v-if="metaOf(post).images.length > 1" class="redbook-card__count">
             <Icon icon="tabler:stack-2" width="11" height="11" />{{ metaOf(post).images.length }}
@@ -350,20 +382,29 @@ onBeforeUnmount(() => {
             <span class="redbook-card__author-name">{{ metaOf(post).author }}</span>
           </div>
           <div class="redbook-card__meta">
-            <span class="redbook-card__like redbook-card__browse">
-              <Icon icon="tabler:eye" width="13" height="13" />{{ compact(post.Browse) }}
-            </span>
-            <PostLikeButton :post="post" class="redbook-card__like" />
-            <PostCoinButton :post="post" class="redbook-card__coin" />
+            <div class="redbook-card__stats">
+              <span class="redbook-card__like redbook-card__browse">
+                <Icon icon="tabler:eye" width="13" height="13" />{{ compact(post.Browse) }}
+              </span>
+              <PostLikeButton :post="post" class="redbook-card__like" />
+              <PostCoinButton :post="post" class="redbook-card__coin" />
+            </div>
+            <div class="redbook-card__save">
+              <PostActionMenu
+                :post="post"
+                save-only
+                @pin-change="onPinChange"
+                @deleted="onDeleted"
+              />
+            </div>
           </div>
         </div>
-        <div class="redbook-card__actions">
-          <PostActionMenu
-            :post="post"
-            @pin-change="onPinChange"
-            @deleted="onDeleted"
-          />
-        </div>
+        <PostManageMenu
+          class="redbook-card__actions"
+          :post="post"
+          @pin-change="onPinChange"
+          @deleted="onDeleted"
+        />
       </article>
     </div>
 
@@ -673,26 +714,17 @@ body.dark-mode .redbook-card__cover > span {
   height: 13px;
 }
 
+/* 自己的帖子：封面右上角一个「⋯」，点开是置顶 / 私密 / 删除 */
 .redbook-card__actions {
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 2;
-  padding: 2px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-card) 90%, transparent);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
-  opacity: 0;
-  transition: opacity 150ms ease;
+  z-index: 3;
 }
 
 .redbook-card:hover .redbook-card__actions,
 .redbook-card:focus-within .redbook-card__actions {
   opacity: 1;
-}
-
-.redbook-card__actions :deep(.user-buttons__label) {
-  display: none;
 }
 
 .redbook-card--skeleton {
@@ -803,10 +835,6 @@ body.dark-mode .redbook-card__cover > span {
     font-size: 13px;
   }
 
-  .redbook-card__actions {
-    opacity: 1;
-  }
-
   /* 触屏上卡片底部指标的可点区域加高，避免误触相邻按钮 */
   .redbook-card__like,
   .redbook-card__browse,
@@ -841,6 +869,91 @@ body.dark-mode .redbook-card__cover > span {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+}
+
+/* —— 卡片重排：封面 / 正文 / 页脚三段，页脚贴卡片底部；收藏移到页脚，不再是压在封面上的白圆 —— */
+.redbook-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.redbook-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: 10px 12px 8px;
+}
+
+.redbook-card__author {
+  margin-top: auto;
+  margin-bottom: 6px;
+}
+
+.redbook-card__meta {
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.redbook-card__stats {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.redbook-card__save {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.redbook-card__save :deep(.user-buttons__label) {
+  display: none;
+}
+
+.redbook-card__save :deep(.user-buttons__btn) {
+  width: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+/* 纯文字封面：固定 4:3，短句大字居中，最多三行 */
+.redbook-card__cover:has(.redbook-card__cover-text) {
+  aspect-ratio: 4 / 3;
+}
+
+.redbook-card__cover-text {
+  display: -webkit-box;
+  max-width: 86%;
+  overflow: hidden;
+  gap: 0;
+  font-size: clamp(18px, 2vw, 23px);
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.redbook-card__cover-text svg {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .redbook-card__save :deep(.user-buttons__btn) {
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* 两列窄卡片：浏览数先让位给点赞、投币和收藏，避免页脚被挤出卡片 */
+@media (max-width: 520px) {
+  .redbook-card__browse {
+    display: none;
+  }
+
+  .redbook-card__stats {
+    gap: 8px;
   }
 }
 </style>
