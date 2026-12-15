@@ -4,6 +4,8 @@ import App from './App.vue'
 import router from './router'
 import { clearStaleNewSSEServiceWorker } from './utils/clearStaleServiceWorker'
 import { initSkin } from './composables/useSkin'
+// 全局提示条样式放入口加载：utils/snackbar.ts 会被 node:test 直接 import，不应带 CSS
+import './assets/snackbar.css'
 import './assets/main.css'
 import './assets/xq-overlay.css'
 import './assets/mode.css'
