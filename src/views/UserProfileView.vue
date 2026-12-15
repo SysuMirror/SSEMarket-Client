@@ -9,9 +9,11 @@ import { fetchUserBadges } from '@/api/badge/badge'
 import { getUserProfilePostNum, getUserProfilePosts } from '@/api/browse/getUserProfilePosts'
 import { getInfoById, normalizeAllInfo } from '@/api/info/getInfo'
 import { showMsg } from '@/components/MessageBox'
+import BlockButton from '@/components/nova/BlockButton.vue'
 import NovaApplicationCard from '@/components/nova/NovaApplicationCard.vue'
 import PostList from '@/components/PostList.vue'
 import UserIdentityIcon from '@/components/UserIdentityIcon.vue'
+import { useBlockedUsers } from '@/composables/useBlockedUsers'
 import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -32,10 +34,13 @@ const profileHasMore = ref(true)
 const profileLoading = ref(false)
 const profileTotal = ref(0)
 
+const { isBlocked } = useBlockedUsers()
+
 const defaultAvatar = computed(() => defaultAvatarFor(user.value?.userID))
+const blockedProfile = computed(() => isBlocked(user.value?.userID))
 
 const showPostHistory = computed(() => {
-  if (!user.value?.userID)
+  if (!user.value?.userID || blockedProfile.value)
     return false
   if (userInfo.userID === user.value.userID)
     return true
@@ -256,6 +261,11 @@ function onAvatarError(e: Event) {
             <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
             <span>发私信</span>
           </button>
+          <BlockButton
+            v-if="!isSelf && user.userID"
+            :user-id="user.userID"
+            :user-name="user.name"
+          />
           <button v-else type="button" class="profile-hero__chat" @click="handleDownloadApp">
             <Icon icon="tabler:download" width="16" height="16" aria-hidden="true" />
             <span>下载 App</span>
@@ -332,6 +342,16 @@ function onAvatarError(e: Event) {
           @bottom="loadMoreProfilePosts"
         />
       </div>
+    </section>
+
+    <section v-else-if="blockedProfile" class="profile-hidden">
+      <Icon icon="tabler:user-off" width="32" height="32" aria-hidden="true" />
+      <p class="profile-hidden__title">
+        已屏蔽该用户
+      </p>
+      <p class="profile-hidden__hint">
+        解除屏蔽后可以再次查看对方的动态
+      </p>
     </section>
 
     <section v-else class="profile-hidden">

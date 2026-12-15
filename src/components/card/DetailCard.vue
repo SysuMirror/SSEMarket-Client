@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { Post } from '@/types/post'
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef } from 'vue'
 import { sendComment } from '@/api/editPostAndComment/editComment'
 import { delPost, updatePostPrivacy } from '@/api/editPostAndComment/editPost'
 
 import { likePost, savePost } from '@/api/SaveAndLike/SaveAndLike'
 import { showMsg } from '@/components/MessageBox'
+import BlockButton from '@/components/nova/BlockButton.vue'
 
 import { useUserStore } from '@/store/userStore'
 import { debounceAsync } from '@/utils/debounced'
@@ -205,6 +206,12 @@ function useCustomEvent(type: 'delete' | 'save' | 'like' | 'privacy', payload?: 
             :user-score="post.UserScore"
           />
         </div>
+        <BlockButton
+          v-if="!isSelf && post.UserID"
+          compact
+          :user-id="post.UserID"
+          :user-name="post.UserName"
+        />
         <UserButton
           class="detail-card__toolbar"
           compact

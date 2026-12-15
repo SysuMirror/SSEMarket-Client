@@ -17,6 +17,7 @@ import { showMsg } from '@/components/MessageBox'
 import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsRow, SettingsToggle } from '@/components/settings'
 import FrontendStylePicker from '@/components/settings/FrontendStylePicker.vue'
 import SkinSettings from '@/components/skin/SkinSettings.vue'
+import { useBlockedUsers } from '@/composables/useBlockedUsers'
 import { colorMode, setColorMode } from '@/composables/useColorMode'
 import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
 import { useNewPostsStore } from '@/store/newPostsStore'
@@ -33,6 +34,7 @@ const colorModeOptions: Array<{ value: ColorMode, label: string }> = [
   { value: 'auto', label: '跟随系统' },
 ]
 const { setRecommendationModeEnabled } = useNewPostsStore()
+const { blocked, unblockUser } = useBlockedUsers()
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
 const {
   desktopEnabled: desktopLauncherEnabled,
@@ -803,6 +805,25 @@ onMounted(() => {
         hint="开启后将不再接收系统邮件"
         @update:model-value="togglePush"
       />
+    </SettingsGroup>
+
+    <SettingsGroup title="屏蔽列表">
+      <p class="options-hint">
+        被屏蔽的用户不会出现在你的信息流里。名单只保存在当前浏览器，换设备或清除站点数据后会丢失，对方也不会收到通知。
+      </p>
+      <SettingsRow
+        v-for="item in blocked"
+        :key="item.id"
+        :label="item.name || `UID ${item.id}`"
+        :hint="`UID ${item.id}`"
+      >
+        <button type="button" class="options-form-btn options-form-btn--secondary" @click="unblockUser(item.id)">
+          取消屏蔽
+        </button>
+      </SettingsRow>
+      <p v-if="!blocked.length" class="options-hint">
+        还没有屏蔽任何人。
+      </p>
     </SettingsGroup>
 
     <SettingsGroup title="悬浮助手">

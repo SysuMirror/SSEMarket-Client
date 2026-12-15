@@ -38,6 +38,7 @@ defineEmits<{
     </div>
     <div class="settings-row__right">
       <span v-if="value" class="settings-row__value">{{ value }}</span>
+      <slot />
       <Icon
         v-if="clickable"
         class="settings-row__arrow"
