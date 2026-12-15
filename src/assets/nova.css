@@ -1894,7 +1894,7 @@ body.dark-mode .nova-shell {
 }
 
 .nova-post-card h3 {
-  margin: 0;
+  margin: 10px 0 0;
   color: var(--nova-ink);
   font-size: 17px;
   font-weight: 680;

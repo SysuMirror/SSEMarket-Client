@@ -63,18 +63,19 @@ const hotCommentText = computed(() => stripPostImageMarkup(props.post.HotComment
   .replace(/\s+/g, ' ')
   .trim())
 const hotCommentImage = computed(() => extractPostImages(props.post.HotComment?.content || '')[0] || '')
-// 热评头像：地址失效时回退；小秋的热评固定用站内自带的头像
+// 热评头像：小秋的热评固定用悬浮窗同款头像（不用后台账号头像），其他用户地址失效时回退默认头像
 const xiaoqiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
+const isXiaoqiuComment = computed(() => (props.post.HotComment?.userName || '').startsWith('小秋'))
 const hotCommentAvatarFallback = computed(() =>
-  (props.post.HotComment?.userName || '').startsWith('小秋')
+  isXiaoqiuComment.value
     ? xiaoqiuAvatarUrl
     : defaultAvatarFor(props.post.HotComment?.userID || 0),
 )
 const hotCommentAvatar = ref('')
 watch(
-  () => props.post.HotComment?.userAvatar,
-  (url) => {
-    hotCommentAvatar.value = url || hotCommentAvatarFallback.value
+  () => [props.post.HotComment?.userAvatar, isXiaoqiuComment.value] as const,
+  ([url, isXiaoqiu]) => {
+    hotCommentAvatar.value = isXiaoqiu ? xiaoqiuAvatarUrl : (url || hotCommentAvatarFallback.value)
   },
   { immediate: true },
 )
@@ -134,7 +135,20 @@ function openPost() {
     :class="{ 'nova-post-card--pinned': post.IsPinned, 'nova-post-card--new': isNew }"
     @click="openPost"
   >
-    <div v-if="post.IsPinned || post.IsPrivate || isNew" class="nova-post-card__flags">
+    <div class="nova-post-card__head">
+      <div class="nova-post-card__byline">
+        <span class="nova-avatar nova-post-card__avatar">
+          <img :src="avatar" :alt="author">
+        </span>
+        <span class="nova-post-card__author">{{ author }}</span>
+        <span
+          v-if="authorLevel"
+          class="nova-post-card__level"
+          :class="authorLevelTone"
+        >{{ authorLevel }}</span>
+        <span class="nova-post-card__dot">·</span>
+        <span class="nova-post-card__time">{{ timeText }}</span>
+      </div>
       <span v-if="post.IsPinned" class="nova-pin">
         <Icon icon="tabler:pin-filled" width="12" height="12" />
         置顶
@@ -144,10 +158,6 @@ function openPost() {
         仅自己可见
       </span>
       <span v-if="isNew" class="nova-pin nova-pin--new">NEW</span>
-    </div>
-
-    <div class="nova-post-card__title-row">
-      <h3>{{ post.Title }}</h3>
       <PostManageMenu
         v-if="isSelf"
         class="nova-post-card__manage"
@@ -156,6 +166,8 @@ function openPost() {
         @deleted="deleted => emit('deleted', deleted)"
       />
     </div>
+
+    <h3>{{ post.Title }}</h3>
     <p class="nova-post-card__excerpt">
       {{ excerpt || '点击查看这条讨论。' }}
     </p>
@@ -189,19 +201,6 @@ function openPost() {
 
     <div class="nova-post-card__bottom" @click.stop>
       <div class="nova-post-card__meta-left">
-        <div class="nova-post-card__byline">
-          <span class="nova-avatar nova-post-card__avatar">
-            <img :src="avatar" :alt="author">
-          </span>
-          <span class="nova-post-card__author">{{ author }}</span>
-          <span
-            v-if="authorLevel"
-            class="nova-post-card__level"
-            :class="authorLevelTone"
-          >{{ authorLevel }}</span>
-          <span class="nova-post-card__dot">·</span>
-          <span class="nova-post-card__time">{{ timeText }}</span>
-        </div>
         <span v-for="tag in tags" :key="tag" class="nova-tag">
           <Icon icon="tabler:tag" width="11" height="11" />
           {{ tag }}
@@ -248,32 +247,21 @@ function openPost() {
 </template>
 
 <style scoped>
-.nova-post-card__flags {
+.nova-post-card__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-
-.nova-post-card__flags .nova-pin {
-  margin-left: 0;
-}
-
-.nova-post-card__title-row {
-  display: flex;
-  align-items: flex-start;
   gap: 8px;
+  min-width: 0;
 }
 
-.nova-post-card__title-row h3 {
-  min-width: 0;
-  flex: 1;
+.nova-post-card__head .nova-pin {
+  flex: 0 0 auto;
+  margin-left: 0;
 }
 
 .nova-post-card__manage {
   flex: 0 0 auto;
-  margin: -4px -6px 0 0;
+  margin: -4px -8px -4px 0;
 }
 
 .nova-post-card__manage :deep(.post-manage__trigger) {
@@ -289,11 +277,11 @@ function openPost() {
 }
 
 .nova-post-card__byline {
-  display: inline-flex;
+  display: flex;
   min-width: 0;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 4px 6px;
+  gap: 6px;
   color: var(--nova-muted);
   font-size: 12px;
 }
@@ -312,9 +300,9 @@ function openPost() {
 }
 
 .nova-post-card__avatar {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
   border: 0;
 }
 
@@ -325,11 +313,13 @@ function openPost() {
   object-fit: cover;
 }
 
-.nova-post-card__byline .nova-post-card__author {
+.nova-post-card__author {
+  min-width: 0;
+  flex: 0 1 auto;
   overflow: hidden;
-  max-width: 260px;
-  color: var(--nova-ink-soft);
-  font-weight: 600;
+  color: var(--nova-ink);
+  font-size: 13px;
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -350,8 +340,8 @@ function openPost() {
   margin-left: auto;
 }
 
-.nova-post-card__byline .nova-post-card__dot,
-.nova-post-card__byline .nova-post-card__time {
+.nova-post-card__dot,
+.nova-post-card__time {
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -527,10 +517,6 @@ function openPost() {
     margin-top: 10px;
     padding: 2px 0 2px 10px;
     font-size: 13px;
-  }
-
-  .nova-post-card__byline .nova-post-card__author {
-    max-width: 200px;
   }
 
   .nova-post-card__bottom {
