@@ -12,6 +12,7 @@ import PostLikeButton from '@/components/nova/PostLikeButton.vue'
 import PostManageMenu from '@/components/nova/PostManageMenu.vue'
 import { useBlockedUsers } from '@/composables/useBlockedUsers'
 import { coverSummaryFor, requestCoverSummary, resetCoverSummaryBudget } from '@/composables/useCoverSummary'
+import { distributeIntoColumns, useWaterfallColumns } from '@/composables/useWaterfall'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -43,6 +44,8 @@ const failedCovers = ref<Set<number>>(new Set())
 let observer: IntersectionObserver | null = null
 let loadMoreObserver: IntersectionObserver | null = null
 
+const REDBOOK_COLUMN_THRESHOLDS: ReadonlyArray<readonly [number, number]> = [[1120, 4], [800, 3], [0, 2]]
+const columnCount = useWaterfallColumns(gridEl, REDBOOK_COLUMN_THRESHOLDS)
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 /** 展示用列表：屏蔽掉的用户不再出现 */
 const visiblePosts = computed(() => allPosts.value.filter(post => !isBlocked(post.UserID)))
@@ -189,6 +192,18 @@ function coverPhrase(post: Post): string {
 function metaOf(post: Post): CardMeta {
   return cardMeta.value.get(post.PostID)!
 }
+
+/** 估算卡片高度权重，用于把帖子分到最矮的一列 */
+function redbookWeight(post: Post): number {
+  const meta = metaOf(post)
+  let weight = meta.images.length && meta.cover && !failedCovers.value.has(post.PostID) ? 4.4 : 3.4
+  weight += Math.min(60, (post.Title || '').length) / 60
+  weight += meta.excerpt ? Math.min(60, meta.excerpt.length) / 60 * 0.5 : 0
+  return weight
+}
+
+const columns = computed(() => distributeIntoColumns(visiblePosts.value, columnCount.value, redbookWeight))
+const skeletonColumns = computed(() => Array.from({ length: Math.max(2, columnCount.value) }, (_, index) => index))
 
 function onCoverError(post: Post) {
   failedCovers.value = new Set([...failedCovers.value, post.PostID])
@@ -348,84 +363,88 @@ onBeforeUnmount(() => {
       {{ error }}
     </div>
     <div v-else-if="!loaded && !error" ref="gridEl" class="redbook-grid" aria-busy="true">
-      <div v-for="n in 6" :key="n" class="redbook-card redbook-card--skeleton">
-        <span class="redbook-skeleton redbook-skeleton--cover" />
-        <span class="redbook-skeleton" />
-        <span class="redbook-skeleton redbook-skeleton--short" />
+      <div v-for="ci in skeletonColumns" :key="ci" class="redbook-column">
+        <div v-for="n in 2" :key="n" class="redbook-card redbook-card--skeleton">
+          <span class="redbook-skeleton redbook-skeleton--cover" />
+          <span class="redbook-skeleton" />
+          <span class="redbook-skeleton redbook-skeleton--short" />
+        </div>
       </div>
     </div>
     <div v-else-if="!visiblePosts.length" class="redbook-state">
       还没有内容，去发布第一条吧。
     </div>
     <div v-else ref="gridEl" class="redbook-grid">
-      <article
-        v-for="(post, index) in visiblePosts"
-        :key="post.PostID"
-        class="redbook-card"
-        :style="{ '--reveal-delay': `${Math.min(index, 8) * 40}ms` }"
-        @click="openPost(post)"
-      >
-        <div
-          class="redbook-card__cover"
-          role="button"
-          tabindex="0"
-          :aria-label="metaOf(post).images.length ? '预览图片' : '打开帖子'"
-          :style="{
-            '--cover-aspect': coverAspect(post),
-            'background': metaOf(post).cover && !failedCovers.has(post.PostID) ? undefined : coverColor(post),
-          }"
-          @click.stop="openCover(post)"
-          @keydown.enter.stop="openCover(post)"
+      <div v-for="(column, ci) in columns" :key="ci" class="redbook-column">
+        <article
+          v-for="(post, rowIndex) in column"
+          :key="post.PostID"
+          class="redbook-card"
+          :style="{ '--reveal-delay': `${Math.min(ci + rowIndex * columnCount, 8) * 40}ms` }"
+          @click="openPost(post)"
         >
-          <img v-if="metaOf(post).cover && !failedCovers.has(post.PostID)" :src="metaOf(post).cover" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
-          <span v-else class="redbook-card__cover-text">
-            <Icon icon="tabler:quote-filled" width="24" height="24" />
-            <span>{{ coverPhrase(post) }}</span>
-          </span>
-          <span v-if="metaOf(post).images.length > 1" class="redbook-card__count">
-            <Icon icon="tabler:stack-2" width="11" height="11" />{{ metaOf(post).images.length }}
-          </span>
-          <span v-if="post.IsPinned" class="redbook-card__pin"><Icon icon="tabler:pin-filled" width="11" height="11" />置顶</span>
-        </div>
-        <div class="redbook-card__body">
-          <h2>{{ post.Title }}</h2>
-          <p>{{ metaOf(post).excerpt || '点击查看这条讨论。' }}</p>
-          <div class="redbook-card__author">
-            <span class="redbook-card__avatar">
-              <img :src="metaOf(post).avatar" :alt="metaOf(post).author" loading="lazy">
+          <div
+            class="redbook-card__cover"
+            role="button"
+            tabindex="0"
+            :aria-label="metaOf(post).images.length ? '预览图片' : '打开帖子'"
+            :style="{
+              '--cover-aspect': coverAspect(post),
+              'background': metaOf(post).cover && !failedCovers.has(post.PostID) ? undefined : coverColor(post),
+            }"
+            @click.stop="openCover(post)"
+            @keydown.enter.stop="openCover(post)"
+          >
+            <img v-if="metaOf(post).cover && !failedCovers.has(post.PostID)" :src="metaOf(post).cover" :alt="post.Title" loading="lazy" @error="onCoverError(post)">
+            <span v-else class="redbook-card__cover-text">
+              <Icon icon="tabler:quote-filled" width="24" height="24" />
+              <span>{{ coverPhrase(post) }}</span>
             </span>
-            <span class="redbook-card__author-name">{{ metaOf(post).author }}</span>
-            <span
-              v-if="metaOf(post).level"
-              class="redbook-card__level"
-              :class="metaOf(post).levelTone"
-            >{{ metaOf(post).level }}</span>
+            <span v-if="metaOf(post).images.length > 1" class="redbook-card__count">
+              <Icon icon="tabler:stack-2" width="11" height="11" />{{ metaOf(post).images.length }}
+            </span>
+            <span v-if="post.IsPinned" class="redbook-card__pin"><Icon icon="tabler:pin-filled" width="11" height="11" />置顶</span>
           </div>
-          <div class="redbook-card__meta">
-            <div class="redbook-card__stats">
-              <span class="redbook-card__like redbook-card__browse">
-                <Icon icon="tabler:eye" width="13" height="13" />{{ compact(post.Browse) }}
+          <div class="redbook-card__body">
+            <h2>{{ post.Title }}</h2>
+            <p>{{ metaOf(post).excerpt || '点击查看这条讨论。' }}</p>
+            <div class="redbook-card__author">
+              <span class="redbook-card__avatar">
+                <img :src="metaOf(post).avatar" :alt="metaOf(post).author" loading="lazy">
               </span>
-              <PostLikeButton :post="post" class="redbook-card__like" />
-              <PostCoinButton :post="post" class="redbook-card__coin" />
+              <span class="redbook-card__author-name">{{ metaOf(post).author }}</span>
+              <span
+                v-if="metaOf(post).level"
+                class="redbook-card__level"
+                :class="metaOf(post).levelTone"
+              >{{ metaOf(post).level }}</span>
             </div>
-            <div class="redbook-card__save">
-              <PostActionMenu
-                :post="post"
-                save-only
-                @pin-change="onPinChange"
-                @deleted="onDeleted"
-              />
+            <div class="redbook-card__meta">
+              <div class="redbook-card__stats">
+                <span class="redbook-card__like redbook-card__browse">
+                  <Icon icon="tabler:eye" width="13" height="13" />{{ compact(post.Browse) }}
+                </span>
+                <PostLikeButton :post="post" class="redbook-card__like" />
+                <PostCoinButton :post="post" class="redbook-card__coin" />
+              </div>
+              <div class="redbook-card__save">
+                <PostActionMenu
+                  :post="post"
+                  save-only
+                  @pin-change="onPinChange"
+                  @deleted="onDeleted"
+                />
+              </div>
             </div>
           </div>
-        </div>
-        <PostManageMenu
-          class="redbook-card__actions"
-          :post="post"
-          @pin-change="onPinChange"
-          @deleted="onDeleted"
-        />
-      </article>
+          <PostManageMenu
+            class="redbook-card__actions"
+            :post="post"
+            @pin-change="onPinChange"
+            @deleted="onDeleted"
+          />
+        </article>
+      </div>
     </div>
 
     <div ref="loadMoreEl" class="redbook-load-sentinel">
@@ -513,10 +532,18 @@ onBeforeUnmount(() => {
   color: var(--color-text);
 }
 
+/* 瀑布流：按估算高度把帖子分进若干列，各列独立堆叠，不再按行对齐 */
 .redbook-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.redbook-column {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
   gap: 16px;
 }
 
@@ -524,6 +551,7 @@ onBeforeUnmount(() => {
   position: relative;
   display: block;
   width: 100%;
+  min-width: 0;
   overflow: hidden;
   margin-bottom: 0;
   border: 1px solid var(--color-border-strong);
@@ -829,12 +857,6 @@ body.dark-mode .redbook-card__cover > span {
   font-size: 11px;
 }
 
-@media (max-width: 980px) {
-  .redbook-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 680px) {
   .redbook-header {
     align-items: flex-start;
@@ -847,8 +869,8 @@ body.dark-mode .redbook-card__cover > span {
     display: none;
   }
 
-  .redbook-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .redbook-grid,
+  .redbook-column {
     gap: 9px;
   }
 
@@ -909,6 +931,7 @@ body.dark-mode .redbook-card__cover > span {
 .redbook-card {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
 }
 
 .redbook-card__body {
