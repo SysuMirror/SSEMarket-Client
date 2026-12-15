@@ -2,8 +2,11 @@
 import type { Ref } from 'vue'
 import type { AllInfo } from '@/api/info/getInfo'
 import type { RecommendationMode, RecommendationSettings } from '@/api/recommendation'
+import type { AppPlatform } from '@/utils/appPlatform'
+import type { AppRelease } from '@/utils/appRelease'
 import { computed, inject, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { fetchLatestAppRelease } from '@/api/appReleases'
 import { getSelfAllInfo, isEmailNotificationBlocked, normalizeAllInfo } from '@/api/info/getInfo'
 import { setCustomTitle, updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
 import { changeEmail } from '@/api/LoginAndRegister/changeEmail'
@@ -18,9 +21,11 @@ import NovaApplyButton from '@/components/nova/NovaApplyButton.vue'
 import { SettingsExpander, SettingsGroup, SettingsHero, SettingsInput, SettingsRow, SettingsToggle } from '@/components/settings'
 import SkinSettings from '@/components/skin/SkinSettings.vue'
 import { usePWA } from '@/composables/usePWA'
-import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
+import { resolveAppDownloadOnline, triggerAppDownload } from '@/config/appDownload'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
+import { detectAppPlatform } from '@/utils/appPlatform'
+import { APP_PLATFORM_LABELS, APP_RELEASE_PLATFORM_ORDER, formatBytes } from '@/utils/appRelease'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, titleNameHandler } from '@/utils/level'
 
@@ -229,9 +234,50 @@ function openMyBadges() {
     void router.push({ name: 'UserProfile', params: { id: String(allInfo.value.userID) } })
 }
 
+// 下载 App：展示后端最新发布信息（版本 / 大小 / 各平台安装包）。
+const appRelease = ref<AppRelease | null>(null)
+const currentAppPlatform = detectAppPlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0).platform
+const appReleaseNotes = computed(() => appRelease.value?.notes.join('；') ?? '')
+const appDownloadRows = computed(() => {
+  const release = appRelease.value
+  if (!release)
+    return []
+  return APP_RELEASE_PLATFORM_ORDER
+    .filter(platform => !!release.platforms[platform]?.url)
+    .map((platform) => {
+      const p = release.platforms[platform]!
+      const hint = [formatBytes(p.size), p.publishedAt || release.publishedAt].filter(Boolean).join(' · ')
+      return {
+        platform,
+        label: `${APP_PLATFORM_LABELS[platform] ?? platform}${platform === currentAppPlatform ? '（当前设备）' : ''}`,
+        value: `v${p.version || release.version}`,
+        hint,
+      }
+    })
+})
+
+async function loadAppRelease() {
+  appRelease.value = await fetchLatestAppRelease()
+}
+
+/** 下载指定平台的安装包；接口没给地址时，仅当前设备回退到构建期地址。 */
+async function downloadAppPlatform(platform: AppPlatform) {
+  const url = appRelease.value?.platforms[platform]?.url
+  if (url) {
+    triggerAppDownload(url)
+    return
+  }
+  const target = await resolveAppDownloadOnline()
+  if (target.platform === platform && target.url) {
+    triggerAppDownload(target.url)
+    return
+  }
+  showMsg(`暂未提供 ${APP_PLATFORM_LABELS[platform] ?? platform} 版安装包`, 'warning')
+}
+
 /** 设置页下载入口：与个人主页按钮同口径，按当前设备给安装包。 */
-function handleDownloadApp() {
-  const target = resolveAppDownload()
+async function handleDownloadApp() {
+  const target = await resolveAppDownloadOnline()
   if (!target.supported) {
     showMsg(`暂未提供 ${target.label} 版 App，请继续使用网页版`, 'warning')
     return
@@ -545,6 +591,7 @@ onMounted(() => {
   void reloadSettingsFromServer()
   void loadSsoStatus()
   void loadRecommendationSettings()
+  void loadAppRelease()
 })
 </script>
 
@@ -573,7 +620,24 @@ onMounted(() => {
     </SettingsGroup>
 
     <SettingsGroup title="下载 App">
+      <template v-if="appRelease">
+        <SettingsRow
+          label="最新版本"
+          :value="`v${appRelease.version}`"
+          :hint="appReleaseNotes || `发布于 ${appRelease.publishedAt}`"
+        />
+        <SettingsRow
+          v-for="row in appDownloadRows"
+          :key="row.platform"
+          :label="row.label"
+          :value="row.value"
+          :hint="row.hint"
+          clickable
+          @click="downloadAppPlatform(row.platform)"
+        />
+      </template>
       <SettingsRow
+        v-else
         label="软工集市 App 预览版"
         hint="Android / Windows / Linux，自动匹配当前设备"
         clickable

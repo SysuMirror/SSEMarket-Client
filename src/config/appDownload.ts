@@ -1,4 +1,5 @@
 import type { AppPlatform, AppPlatformInfo } from '@/utils/appPlatform'
+import { fetchLatestAppRelease } from '@/api/appReleases'
 import { detectAppPlatform } from '@/utils/appPlatform'
 
 /**
@@ -36,6 +37,16 @@ export function resolveAppDownload(
     ...info,
     url: info.supported ? (DOWNLOAD_URLS[info.platform] ?? '') : '',
   }
+}
+
+/** 在线解析下载目标：优先用后端最新发布信息，未发布或接口不可用时回退到构建期地址。 */
+export async function resolveAppDownloadOnline(): Promise<AppDownloadTarget> {
+  const target = resolveAppDownload()
+  if (!target.supported)
+    return target
+  const release = await fetchLatestAppRelease()
+  const latest = release?.platforms[target.platform]
+  return latest?.url ? { ...target, url: latest.url } : target
 }
 
 /** 触发浏览器下载（APK / EXE 直链）。 */

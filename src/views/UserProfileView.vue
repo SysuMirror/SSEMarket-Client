@@ -16,7 +16,7 @@ import NovaApplicationCard from '@/components/nova/NovaApplicationCard.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import PostList from '@/components/PostList.vue'
 import { primeWornBadge } from '@/composables/useWornBadge'
-import { resolveAppDownload, triggerAppDownload } from '@/config/appDownload'
+import { resolveAppDownloadOnline, triggerAppDownload } from '@/config/appDownload'
 import { useUserStore } from '@/store/userStore'
 import { compressImageFile, isRasterImageType } from '@/utils/compressImage'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -468,8 +468,8 @@ function navigateChat() {
 }
 
 /** 手机端下 Android / 鸿蒙包，桌面端下 Windows 包；其余系统提示暂未提供。 */
-function handleDownloadApp() {
-  const target = resolveAppDownload()
+async function handleDownloadApp() {
+  const target = await resolveAppDownloadOnline()
   if (!target.supported) {
     showMsg(`暂未提供 ${target.label} 版 App，请继续使用网页版`, 'warning')
     return
