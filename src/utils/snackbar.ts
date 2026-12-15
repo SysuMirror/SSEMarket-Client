@@ -1,5 +1,3 @@
-import '@/assets/snackbar.css'
-
 export interface SnackbarOptions {
   message: string
   actionText?: string
