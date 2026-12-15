@@ -5,11 +5,19 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
 import NovaPostCard from '@/components/nova/NovaPostCard.vue'
+import NovaSideDecor from '@/components/nova/NovaSideDecor.vue'
 import { useBlockedUsers } from '@/composables/useBlockedUsers'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
+const sortOptions = [
+  { value: 'time_desc', label: '时间' },
+  { value: 'like_desc', label: '点赞' },
+  { value: 'comment_desc', label: '回复' },
+  { value: 'browse_desc', label: '浏览' },
+] as const
+type SortOrder = typeof sortOptions[number]['value']
 
 const route = useRoute()
 const { userInfo } = useUserStore()
@@ -18,7 +26,10 @@ const { isBlocked } = useBlockedUsers()
 
 const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
-const sortOrder = ref<'time_desc' | 'like_desc' | 'comment_desc' | 'browse_desc'>('time_desc')
+const sortOrder = ref<SortOrder>('time_desc')
+const sortOpen = ref(false)
+const sortRoot = ref<HTMLElement | null>(null)
+const currentSortLabel = computed(() => sortOptions.find(item => item.value === sortOrder.value)?.label || '时间')
 const posts = ref<Post[]>([])
 const pinned = ref<Post[]>([])
 const offset = ref(0)
@@ -101,7 +112,28 @@ function retryLoadMore() {
 function selectTab(tab: FeedTab) {
   if (activeTab.value === tab)
     return
+  sortOpen.value = false
   activeTab.value = tab
+  void loadFeed(true)
+}
+
+function onSortPointerDown(event: PointerEvent) {
+  if (!sortRoot.value?.contains(event.target as Node))
+    sortOpen.value = false
+}
+
+watch(sortOpen, (open) => {
+  if (open)
+    document.addEventListener('pointerdown', onSortPointerDown, true)
+  else
+    document.removeEventListener('pointerdown', onSortPointerDown, true)
+})
+
+function chooseSort(value: SortOrder) {
+  sortOpen.value = false
+  if (sortOrder.value === value)
+    return
+  sortOrder.value = value
   void loadFeed(true)
 }
 
@@ -169,6 +201,7 @@ watch(() => route.query.refresh, (refresh) => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onSortPointerDown, true)
   revealObserver?.disconnect()
   loadMoreObserver?.disconnect()
 })
@@ -177,6 +210,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="nova-home">
     <div class="nova-home-grid">
+      <NovaSideDecor />
       <section ref="feedEl" class="nova-feed" aria-label="集市帖子">
         <div class="nova-section-head">
           <div>
@@ -203,15 +237,34 @@ onBeforeUnmount(() => {
                 {{ tab.label }}
               </button>
             </div>
-            <label v-if="activeTab !== 'hot'" class="nova-sort-select">
-              <span>排序</span>
-              <select v-model="sortOrder" aria-label="帖子排序方式" @change="loadFeed(true)">
-                <option value="time_desc">时间</option>
-                <option value="like_desc">点赞</option>
-                <option value="comment_desc">回复</option>
-                <option value="browse_desc">浏览</option>
-              </select>
-            </label>
+            <div v-if="activeTab !== 'hot'" ref="sortRoot" class="nova-sort-select" @keydown.esc="sortOpen = false">
+              <span class="nova-sort-select__label">排序</span>
+              <button
+                type="button"
+                class="nova-sort-btn"
+                aria-haspopup="listbox"
+                :aria-expanded="sortOpen"
+                aria-label="帖子排序方式"
+                @click="sortOpen = !sortOpen"
+              >
+                {{ currentSortLabel }}
+                <Icon class="nova-sort-btn__chev" icon="tabler:chevron-down" width="14" height="14" aria-hidden="true" />
+              </button>
+              <ul v-if="sortOpen" class="nova-sort-menu" role="listbox" aria-label="帖子排序方式">
+                <li v-for="option in sortOptions" :key="option.value" role="none">
+                  <button
+                    type="button"
+                    role="option"
+                    :aria-selected="sortOrder === option.value"
+                    :class="{ 'is-active': sortOrder === option.value }"
+                    @click="chooseSort(option.value)"
+                  >
+                    {{ option.label }}
+                    <Icon v-if="sortOrder === option.value" icon="tabler:check" width="14" height="14" aria-hidden="true" />
+                  </button>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 
@@ -273,7 +326,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .nova-home-grid {
+  position: relative;
   max-width: 820px;
+}
+
+.nova-feed {
+  position: relative;
+  z-index: 1;
 }
 
 .nova-section-head {
@@ -284,10 +343,29 @@ onBeforeUnmount(() => {
 }
 
 .nova-section-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  font-size: 15px;
+  color: var(--nova-ink);
+  font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  font-size: 19px;
+  font-style: italic;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  transform: skewX(-5deg);
+  transform-origin: left center;
+}
+
+.nova-section-head h2::after {
+  width: 22px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--nova-accent);
+  content: '';
+  opacity: 0.75;
+  transform: skewX(5deg);
 }
 
 .nova-feed-controls {
@@ -298,20 +376,100 @@ onBeforeUnmount(() => {
 }
 
 .nova-sort-select {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   color: var(--nova-muted);
   font-size: 12px;
 }
 
-.nova-sort-select select {
-  padding: 3px 6px;
+.nova-sort-btn {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px 0 10px;
   border: 1px solid var(--nova-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nova-ink-soft);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.nova-sort-btn:hover,
+.nova-sort-btn[aria-expanded='true'] {
+  border-color: var(--nova-line-strong);
+  background: color-mix(in srgb, var(--nova-surface) 65%, transparent);
+  color: var(--nova-ink);
+}
+
+.nova-sort-btn:focus-visible {
+  border-color: var(--nova-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--nova-accent-tint);
+}
+
+.nova-sort-btn__chev {
+  transition: transform 150ms ease;
+}
+
+.nova-sort-btn[aria-expanded='true'] .nova-sort-btn__chev {
+  transform: rotate(180deg);
+}
+
+.nova-sort-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  min-width: 112px;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--nova-line);
+  border-radius: 10px;
+  background: var(--nova-surface);
+  box-shadow: 0 10px 28px rgba(20, 30, 45, 0.14);
+  list-style: none;
+}
+
+.nova-sort-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
   border-radius: 7px;
   background: transparent;
   color: var(--nova-ink-soft);
+  cursor: pointer;
   font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.nova-sort-menu button:hover,
+.nova-sort-menu button:focus-visible {
+  background: var(--nova-surface-2);
+  color: var(--nova-ink);
+  outline: none;
+}
+
+.nova-sort-menu button.is-active {
+  color: var(--nova-accent);
+  font-weight: 700;
 }
 
 .nova-recommend-badge {
@@ -373,6 +531,15 @@ onBeforeUnmount(() => {
 
   .nova-sort-select {
     flex: 0 0 auto;
+  }
+
+  .nova-sort-btn {
+    min-height: 40px;
+  }
+
+  .nova-sort-menu button {
+    min-height: 42px;
+    font-size: 13px;
   }
 }
 
