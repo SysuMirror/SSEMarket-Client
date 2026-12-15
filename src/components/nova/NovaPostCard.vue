@@ -10,7 +10,7 @@ import PostManageMenu from '@/components/nova/PostManageMenu.vue'
 import PostImageStrip from '@/components/PostImageStrip.vue'
 import { usePostActions } from '@/composables/usePostActions'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
-import { levelClassHandler, levelNameHandler } from '@/utils/level'
+import { levelClassHandler, levelNameHandler, levelToneHandler } from '@/utils/level'
 import { extractPostImages, stripPostImageMarkup } from '@/utils/postImages'
 
 const props = defineProps<{
@@ -37,6 +37,17 @@ const avatar = computed(() => {
 })
 
 const author = computed(() => props.post.IsAnonymous ? '匿名同学' : props.post.UserName)
+// 作者等级/称号：满级优先显示自定义称号，其余显示等级名；匿名帖不显示
+const authorLevel = computed(() => {
+  if (props.post.IsAnonymous)
+    return ''
+  const score = props.post.UserScore || 0
+  const customTitle = (props.post.UserTitle || '').trim()
+  if (score >= 5000 && customTitle)
+    return customTitle
+  return levelNameHandler(score)
+})
+const authorLevelTone = computed(() => `lv-tone-${levelToneHandler(props.post.UserScore || 0)}`)
 const tags = computed(() => (props.post.Tag || '').split(/[,，]/).map(tag => tag.trim()).filter(Boolean).slice(0, 2))
 const excerpt = computed(() => stripPostImageMarkup(props.post.Content || '')
   .replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
@@ -183,6 +194,11 @@ function openPost() {
             <img :src="avatar" :alt="author">
           </span>
           <span class="nova-post-card__author">{{ author }}</span>
+          <span
+            v-if="authorLevel"
+            class="nova-post-card__level"
+            :class="authorLevelTone"
+          >{{ authorLevel }}</span>
           <span class="nova-post-card__dot">·</span>
           <span class="nova-post-card__time">{{ timeText }}</span>
         </div>
@@ -275,10 +291,24 @@ function openPost() {
 .nova-post-card__byline {
   display: inline-flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   color: var(--nova-muted);
   font-size: 12px;
+}
+
+.nova-post-card__level {
+  flex: 0 0 auto;
+  overflow: hidden;
+  max-width: 120px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.55;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nova-post-card__avatar {

@@ -15,6 +15,7 @@ import { coverSummaryFor, requestCoverSummary, resetCoverSummaryBudget } from '@
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
+import { levelNameHandler, levelToneHandler } from '@/utils/level'
 import { extractPostImages, stripPostImageMarkup } from '@/utils/postImages'
 
 type FeedTab = 'latest' | 'hot' | 'featured'
@@ -116,6 +117,16 @@ function selectTab(tab: FeedTab) {
   void loadFeed(true)
 }
 
+function authorLevelOf(post: Post): string {
+  if (post.IsAnonymous)
+    return ''
+  const score = post.UserScore || 0
+  const customTitle = (post.UserTitle || '').trim()
+  if (score >= 5000 && customTitle)
+    return customTitle
+  return levelNameHandler(score)
+}
+
 interface CardMeta {
   images: string[]
   cover: string
@@ -126,6 +137,8 @@ interface CardMeta {
   plain: string
   avatar: string
   author: string
+  level: string
+  levelTone: string
 }
 
 /**
@@ -154,6 +167,8 @@ const cardMeta = computed(() => {
       plain: text,
       avatar: post.IsAnonymous ? defaultAvatarFor(0) : (post.UserAvatar || defaultAvatarFor(post.UserID || 0)),
       author: post.IsAnonymous ? '匿名同学' : post.UserName,
+      level: authorLevelOf(post),
+      levelTone: `lv-tone-${levelToneHandler(post.UserScore || 0)}`,
     })
   }
   return map
@@ -380,6 +395,11 @@ onBeforeUnmount(() => {
               <img :src="metaOf(post).avatar" :alt="metaOf(post).author" loading="lazy">
             </span>
             <span class="redbook-card__author-name">{{ metaOf(post).author }}</span>
+            <span
+              v-if="metaOf(post).level"
+              class="redbook-card__level"
+              :class="metaOf(post).levelTone"
+            >{{ metaOf(post).level }}</span>
           </div>
           <div class="redbook-card__meta">
             <div class="redbook-card__stats">
@@ -692,6 +712,19 @@ body.dark-mode .redbook-card__cover > span {
 
 .redbook-card__author-name {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.redbook-card__level {
+  flex: 0 0 auto;
+  overflow: hidden;
+  max-width: 84px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.6;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

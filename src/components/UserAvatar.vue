@@ -12,6 +12,8 @@ const props = withDefaults(
     userIdentity?: string
     userName?: string
     userScore?: number
+    /** 自定义称号（满级用户优先显示称号而不是「祖师爷」） */
+    userTitle?: string
     /** 为 true 时不渲染内置个人主页链接（由外层 RouterLink 包裹时使用，避免 a 嵌套 a） */
     noProfileLink?: boolean
     /** @deprecated 已废弃，个人主页跳转仅依赖 userId */
@@ -19,7 +21,7 @@ const props = withDefaults(
     /** compact：评论区等窄场景，缩小头像与字号 */
     size?: 'default' | 'compact'
   }>(),
-  { userId: 0, userIdentity: '', userName: '', userScore: 0, noProfileLink: false, userPhone: undefined, size: 'default' },
+  { userId: 0, userIdentity: '', userName: '', userScore: 0, userTitle: '', noProfileLink: false, userPhone: undefined, size: 'default' },
 )
 
 const slots = useSlots()
@@ -45,6 +47,19 @@ watch(
   },
   { immediate: true },
 )
+
+const displayLevel = computed(() => {
+  const customTitle = (props.userTitle || '').trim()
+  if (scoreAtTop(props.userScore) && customTitle)
+    return customTitle
+  return props.size === 'compact'
+    ? levelShortHandler(props.userScore)
+    : levelNameHandler(props.userScore)
+})
+
+function scoreAtTop(score: number) {
+  return Number(score) >= 5000
+}
 
 function onAvatarError() {
   if (displaySrc.value !== defaultAvatar.value)
@@ -110,10 +125,7 @@ function onProfileKeydown(event: KeyboardEvent) {
           :class="props.size === 'compact'
             ? `lv-tone-${levelToneHandler(props.userScore)}`
             : levelClassHandler(props.userScore)"
-        >{{ props.size === 'compact'
-          ? levelShortHandler(props.userScore)
-          : levelNameHandler(props.userScore) }}
-        </span>
+        >{{ displayLevel }}</span>
         <span class="user-name w-fit whitespace-nowrap text-5">{{ props.userName
         }}</span>
       </div>
