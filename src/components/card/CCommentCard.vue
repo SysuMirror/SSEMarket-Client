@@ -221,6 +221,7 @@ function toggleReply() {
       size="compact"
       :src="subComment.authorAvatar"
       :user-id="subCommentAuthorProfileId"
+      :user-name="subComment.author"
       :user-identity="subComment.authorIdentity"
     />
     <div class="comment-row__main">

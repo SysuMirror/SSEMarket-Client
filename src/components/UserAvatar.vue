@@ -40,10 +40,14 @@ const profileNavigable = computed(
   () => !props.noProfileLink && resolvedUserId.value > 0,
 )
 
+// 小秋是站内固定角色：无论后台给的账号头像是什么，统一用悬浮窗同款头像
+const xiaoqiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
+const isXiaoqiu = computed(() => props.userName.trim().startsWith('小秋'))
+
 watch(
-  () => props.src,
-  (s) => {
-    displaySrc.value = (s && s.trim()) ? s : defaultAvatar.value
+  () => [props.src, props.userName] as const,
+  ([s]) => {
+    displaySrc.value = isXiaoqiu.value ? xiaoqiuAvatarUrl : ((s && s.trim()) ? s : defaultAvatar.value)
   },
   { immediate: true },
 )
@@ -62,6 +66,8 @@ function scoreAtTop(score: number) {
 }
 
 function onAvatarError() {
+  if (isXiaoqiu.value)
+    return
   if (displaySrc.value !== defaultAvatar.value)
     displaySrc.value = defaultAvatar.value
 }

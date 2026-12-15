@@ -248,6 +248,7 @@ async function like() {
       size="compact"
       :src="comment.AuthorAvatar"
       :user-id="commentAuthorProfileId"
+      :user-name="comment.Author"
       :user-identity="comment.AuthorIdentity"
     />
     <div class="comment-row__main">
