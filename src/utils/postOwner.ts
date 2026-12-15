@@ -27,7 +27,8 @@ export function normalizePost(raw: Record<string, unknown>): Post {
     IsSaved: Boolean(raw.IsSaved ?? raw.isSaved ?? p.IsSaved),
     IsLiked: Boolean(raw.IsLiked ?? raw.isLiked ?? p.IsLiked),
     IsAnonymous: Boolean(raw.IsAnonymous ?? raw.isAnonymous ?? p.IsAnonymous),
-    IsOwner: Boolean(raw.IsOwner ?? raw.isOwner ?? p.IsOwner),
+    // 后端没给 isOwner 时保持 undefined，isPostOwner 才能回退到 userID 比对（原先被压成 false）
+    IsOwner: (raw.IsOwner ?? raw.isOwner ?? p.IsOwner) as Post['IsOwner'],
     // 后端 JSON tag 用小驼峰(isPinned),前端类型用大驼峰(IsPinned),需要显式映射
     IsPinned: Boolean(raw.IsPinned ?? raw.isPinned ?? p.IsPinned),
     PinnedAt: (raw.PinnedAt ?? raw.pinnedAt ?? p.PinnedAt) as Post['PinnedAt'],

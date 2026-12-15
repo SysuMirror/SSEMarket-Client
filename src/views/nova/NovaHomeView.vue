@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getPosts } from '@/api/browse/getPost'
 import NovaPostCard from '@/components/nova/NovaPostCard.vue'
+import { useBlockedUsers } from '@/composables/useBlockedUsers'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useUserStore } from '@/store/userStore'
 
@@ -13,6 +14,7 @@ type FeedTab = 'latest' | 'hot' | 'featured'
 const route = useRoute()
 const { userInfo } = useUserStore()
 const { setRecommendationFeedActive, seedHomePosts } = useNewPostsStore()
+const { isBlocked } = useBlockedUsers()
 
 const PAGE_SIZE = 15
 const activeTab = ref<FeedTab>('latest')
@@ -29,6 +31,17 @@ const feedMode = ref<'time' | 'recommend'>('time')
 let requestSeq = 0
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
+const visiblePosts = computed(() => allPosts.value.filter(post => !isBlocked(post.UserID)))
+const displayName = computed(() => (userInfo.name || '').trim() || '同学')
+const xiaoqiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
+const quickLinks = [
+  { label: '分区广场', icon: 'tabler:grid-dots', to: '/partitions' },
+  { label: '课程评价', icon: 'tabler:school', to: '/course' },
+  { label: '排行榜', icon: 'tabler:trophy', to: '/ranking' },
+  { label: '小说', icon: 'tabler:book-2', to: '/novel' },
+  { label: '我的收藏', icon: 'tabler:bookmark', to: '/save' },
+  { label: '浏览历史', icon: 'tabler:history', to: '/history' },
+]
 const todayText = computed(() => new Intl.DateTimeFormat('zh-CN', {
   month: 'long',
   day: 'numeric',
@@ -163,7 +176,7 @@ function setupLoadMore() {
 
 // 只在列表本身变化（重置/追加）时重新挂观察器；不深度监听，
 // 否则点赞等改动任意帖子的字段都会触发一次全列表 querySelectorAll。
-watch(allPosts, async () => {
+watch(visiblePosts, async () => {
   await nextTick()
   setupReveal()
   setupLoadMore()
@@ -190,25 +203,27 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="nova-home">
-    <section class="nova-hero">
-      <div class="nova-hero__content">
-        <div class="nova-hero__heading">
-          <div>
-            <p class="nova-hero__greeting">
-              {{ greeting }}，{{ userInfo.name || '同学' }}。
-            </p>
-            <h1>软工<em>集市</em></h1>
-          </div>
-          <span class="nova-eyebrow">
-            <Icon icon="tabler:calendar" width="14" height="14" />
-            {{ todayText }}
-          </span>
-        </div>
-      </div>
-    </section>
-
     <div class="nova-home-grid">
       <section ref="feedEl" class="nova-feed" aria-label="集市帖子">
+        <header class="nova-home-head">
+          <div class="nova-home-head__text">
+            <p class="nova-home-head__date">
+              <Icon icon="tabler:calendar" width="14" height="14" />
+              {{ todayText }}
+            </p>
+            <h1 class="nova-home-head__hello">
+              {{ greeting }}，{{ displayName }}
+            </h1>
+            <p class="nova-home-head__sub">
+              来自集市的最新讨论与热门内容
+            </p>
+          </div>
+          <RouterLink class="nova-btn nova-btn--primary nova-home-head__ask" to="/smart-xiaoqiu">
+            <Icon icon="tabler:sparkles" width="16" height="16" />
+            问问小秋
+          </RouterLink>
+        </header>
+
         <div class="nova-section-head">
           <div>
             <h2>
@@ -218,7 +233,6 @@ onBeforeUnmount(() => {
                 为你推荐
               </span>
             </h2>
-            <p>来自集市的最新讨论与热门内容</p>
           </div>
           <div class="nova-feed-controls">
             <div class="nova-tabs" role="tablist" aria-label="帖子排序">
@@ -264,9 +278,12 @@ onBeforeUnmount(() => {
         <div v-else-if="!allPosts.length" class="nova-empty">
           这里还没有帖子，来发布第一条讨论吧。
         </div>
+        <div v-else-if="!visiblePosts.length" class="nova-empty">
+          刷到的帖子都来自已屏蔽的用户。可以在设置里管理屏蔽列表。
+        </div>
         <div v-else class="nova-post-list">
           <NovaPostCard
-            v-for="(post, index) in allPosts"
+            v-for="(post, index) in visiblePosts"
             :key="post.PostID"
             :post="post"
             :style="{ '--reveal-delay': `${Math.min(index, 6) * 45}ms` }"
@@ -296,71 +313,136 @@ onBeforeUnmount(() => {
           <span v-else-if="loaded && posts.length">已经到底了</span>
         </div>
       </section>
+
+      <aside class="nova-rail" aria-label="小秋与快捷入口">
+        <section class="nova-panel nova-rail__xq">
+          <img class="nova-rail__xq-avatar" :src="xiaoqiuAvatarUrl" alt="" width="44" height="44">
+          <div class="nova-rail__xq-text">
+            <h3>问问小秋</h3>
+            <p>选课、实习、校园生活，随时开聊。</p>
+          </div>
+          <RouterLink class="nova-btn nova-btn--primary nova-rail__xq-btn" to="/smart-xiaoqiu">
+            开始对话
+          </RouterLink>
+        </section>
+
+        <section class="nova-panel">
+          <div class="nova-panel__head">
+            <h3>快捷入口</h3>
+          </div>
+          <div class="nova-quick-grid">
+            <RouterLink
+              v-for="item in quickLinks"
+              :key="item.to"
+              class="nova-quick"
+              :to="item.to"
+            >
+              <span class="nova-quick__icon"><Icon :icon="item.icon" width="17" height="17" /></span>
+              <b>{{ item.label }}</b>
+            </RouterLink>
+          </div>
+        </section>
+      </aside>
     </div>
   </div>
 </template>
 
 <style scoped>
-.nova-hero {
-  padding: 6px 0 20px;
-}
-
-.nova-hero__heading {
+.nova-home-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px 18px;
-  text-align: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding: 20px 22px;
+  border: 1px solid var(--nova-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--nova-accent) 8%, var(--nova-surface)), var(--nova-surface) 60%),
+    var(--nova-surface);
 }
 
-.nova-hero__heading > div {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+.nova-home-head__text {
+  min-width: 0;
 }
 
-.nova-hero h1 {
-  margin: 0;
-  font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', serif;
-  font-size: 32px;
-  font-style: italic;
-  font-weight: 700;
+.nova-home-head__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nova-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nova-home-head__hello {
+  margin: 6px 0 4px;
+  overflow: hidden;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.15;
-  transform: none;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.nova-hero h1 em {
-  color: var(--nova-accent);
-  font-family: inherit;
-  font-size: inherit;
-  font-style: inherit;
-  font-weight: inherit;
-}
-
-.nova-hero__greeting {
-  margin-bottom: 6px;
+.nova-home-head__sub {
+  color: var(--nova-ink-soft);
   font-size: 13px;
 }
 
-.nova-hero .nova-eyebrow {
+.nova-home-head__ask {
   flex: 0 0 auto;
-  padding-bottom: 3px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
-.nova-home-grid {
-  max-width: 960px;
+.nova-rail__xq {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.nova-rail__xq-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.nova-rail__xq-text h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.nova-rail__xq-text p {
+  margin: 3px 0 0;
+  color: var(--nova-ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.nova-rail__xq-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.nova-rail .nova-quick {
+  min-height: 44px;
+}
+
+.nova-rail .nova-quick__icon {
+  margin-left: 0;
+}
+
+.nova-rail .nova-quick b {
+  margin-right: auto;
+  font-size: 13px;
 }
 
 .nova-section-head {
-  align-items: flex-end;
-  margin-bottom: 4px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--nova-line-strong);
+  align-items: center;
+  margin-bottom: 12px;
 }
 
 .nova-section-head h2 {
@@ -422,26 +504,24 @@ onBeforeUnmount(() => {
     padding-top: 2px;
   }
 
-  .nova-hero {
-    display: none !important;
+  .nova-home-head {
+    margin-bottom: 14px;
+    padding: 14px 16px;
+    border-radius: 16px;
   }
 
-  .nova-hero__heading {
-    align-items: center;
-    gap: 12px;
+  .nova-home-head__hello {
+    margin: 4px 0 0;
+    font-size: 20px;
   }
 
-  .nova-hero h1 {
-    font-size: 24px;
+  .nova-home-head__sub {
+    display: none;
   }
 
-  .nova-hero__greeting {
-    margin-bottom: 3px;
-    font-size: 12px;
-  }
-
-  .nova-hero .nova-eyebrow {
-    font-size: 11px;
+  .nova-home-head__ask {
+    min-height: 36px;
+    padding: 0 12px;
   }
 
   .nova-section-head {

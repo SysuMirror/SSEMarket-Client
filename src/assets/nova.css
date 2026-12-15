@@ -193,16 +193,16 @@ body.dark-mode .nova-shell {
 
 .nova-nav__more {
   width: 100%;
-  justify-content: center;
   border: 0;
   background: transparent;
-  text-align: center;
+  text-align: left;
 }
 
-.nova-nav__more:hover,
-.nova-nav__more[aria-expanded='true'] {
-  background: transparent;
-  color: var(--nova-accent);
+.nova-nav__more-chevron {
+  display: grid;
+  margin-left: auto;
+  place-items: center;
+  color: var(--nova-muted);
 }
 
 .nova-nav__item--more {
@@ -358,7 +358,6 @@ body.dark-mode .nova-shell {
 .nova-topbar__mobile-quick {
   display: none;
 }
-
 
 .nova-search {
   display: flex;
@@ -1805,10 +1804,16 @@ body.dark-mode .nova-shell {
 }
 
 .nova-home-grid {
-  max-width: 880px;
-  grid-template-columns: 1fr;
-  gap: 0;
+  max-width: 1180px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  align-items: start;
   margin: 0 auto;
+}
+
+/* 侧边点阵装饰把信息流从两侧切开，去掉 */
+.nova-side-decoration {
+  display: none;
 }
 
 .nova-section-head h2 {
@@ -1836,29 +1841,24 @@ body.dark-mode .nova-shell {
 }
 
 .nova-post-card {
-  padding: 20px 0;
-  border: 0;
-  border-bottom: 1px solid var(--nova-line-strong);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.nova-post-card:hover {
-  border-color: color-mix(in srgb, var(--nova-accent) 24%, var(--nova-line));
-  background: var(--nova-surface-2);
-  box-shadow: 0 8px 22px rgba(26, 124, 248, 0.09);
-  transform: translateY(-1px);
-}
-
-.nova-post-card {
+  padding: 18px 20px;
+  border: 1px solid var(--nova-line);
+  border-radius: 16px;
+  background: var(--nova-surface);
+  box-shadow: 0 1px 2px rgba(20, 30, 45, 0.03);
   opacity: 0;
   transform: translateY(14px);
   transition:
     opacity 480ms var(--nova-ease),
     transform 480ms var(--nova-ease),
-    background 160ms ease;
+    border-color 160ms ease,
+    box-shadow 160ms ease;
   transition-delay: var(--reveal-delay, 0ms);
+}
+
+.nova-post-card:hover {
+  border-color: color-mix(in srgb, var(--nova-accent) 30%, var(--nova-line));
+  box-shadow: 0 10px 28px rgba(20, 30, 45, 0.08);
 }
 
 .nova-post-card.is-visible {
@@ -1867,27 +1867,40 @@ body.dark-mode .nova-shell {
 }
 
 .nova-post-card--pinned {
-  background: transparent;
+  border-color: color-mix(in srgb, var(--nova-warning) 30%, var(--nova-line));
+  background: linear-gradient(120deg, var(--nova-warning-tint), var(--nova-surface) 46%);
 }
 
 .nova-post-card h3 {
-  font-size: 16px;
+  font-size: 17px;
+}
+
+.nova-post-card__author {
+  font-size: 13px;
+}
+
+.nova-post-card__time {
+  font-size: 12px;
+}
+
+.nova-post-card__excerpt {
+  font-size: 13px;
 }
 
 .nova-tag {
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--nova-muted);
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--nova-surface-2);
+  color: var(--nova-ink-soft);
+  font-size: 11px;
 }
 
 .nova-panel {
-  padding: 18px 0;
-  border: 0;
-  border-top: 1px solid var(--nova-line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  padding: 16px 18px;
+  border: 1px solid var(--nova-line);
+  border-radius: 16px;
+  background: var(--nova-surface);
+  box-shadow: 0 1px 2px rgba(20, 30, 45, 0.03);
 }
 
 .nova-quick-grid {
@@ -1927,10 +1940,9 @@ body.dark-mode .nova-shell {
 
 .nova-empty,
 .nova-skeleton-card {
-  border: 0;
-  border-bottom: 1px solid var(--nova-line);
-  border-radius: 0;
-  background: transparent;
+  border: 1px dashed var(--nova-line-strong);
+  border-radius: 16px;
+  background: var(--nova-surface);
 }
 
 .nova-mobile-nav {
@@ -2008,6 +2020,10 @@ body.dark-mode .nova-shell {
 .nova-shell--collapsed .nova-sidebar__foot {
   justify-content: center;
   padding: 12px 6px;
+}
+
+.nova-shell--collapsed .nova-version-label {
+  display: none;
 }
 
 @media (max-width: 768px) {
@@ -2121,5 +2137,23 @@ body.dark-mode .nova-shell {
   .nova-shell--nav-open .nova-mobile-scrim {
     background: rgba(8, 13, 22, 0.48);
     backdrop-filter: blur(3px);
+  }
+}
+
+/* 极简首页：窄屏把右栏放到信息流下方，手机端由抽屉和底部导航承担入口 */
+@media (max-width: 1240px) {
+  .nova-home-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nova-rail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .nova-rail {
+    display: none;
   }
 }

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import CoinThrowButton from '@/components/CoinThrowButton.vue'
 import { showImg } from '@/components/ImageShower'
+import PostActionMenu from '@/components/nova/PostActionMenu.vue'
 import PostImageStrip from '@/components/PostImageStrip.vue'
-import UserButton from '@/components/UserButton.vue'
 import { usePostActions } from '@/composables/usePostActions'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelNameHandler } from '@/utils/level'
@@ -23,7 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
-const { isSelf, canPinPost, like, handleUserActionDebounce } = usePostActions({
+const { isSelf, like } = usePostActions({
   post: () => props.post,
   onPinChange: pinned => emit('pinChange', pinned),
   onDelete: post => emit('deleted', post),
@@ -51,7 +51,25 @@ const hotCommentText = computed(() => stripPostImageMarkup(props.post.HotComment
   .replace(/\s+/g, ' ')
   .trim())
 const hotCommentImage = computed(() => extractPostImages(props.post.HotComment?.content || '')[0] || '')
-const hotCommentAvatar = computed(() => props.post.HotComment?.userAvatar || defaultAvatarFor(props.post.HotComment?.userID || 0))
+// 热评头像：地址失效时回退；小秋的热评固定用站内自带的头像
+const xiaoqiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
+const hotCommentAvatarFallback = computed(() =>
+  (props.post.HotComment?.userName || '').startsWith('小秋')
+    ? xiaoqiuAvatarUrl
+    : defaultAvatarFor(props.post.HotComment?.userID || 0),
+)
+const hotCommentAvatar = ref('')
+watch(
+  () => props.post.HotComment?.userAvatar,
+  (url) => {
+    hotCommentAvatar.value = url || hotCommentAvatarFallback.value
+  },
+  { immediate: true },
+)
+
+function onHotCommentAvatarError() {
+  hotCommentAvatar.value = hotCommentAvatarFallback.value
+}
 const hotCommentLevel = computed(() => {
   const score = props.post.HotComment?.userScore || 0
   const customTitle = (props.post.HotComment?.userTitle || '').trim()
@@ -120,15 +138,13 @@ function openPost() {
         仅自己可见
       </span>
       <span v-if="isNew" class="nova-pin nova-pin--new">NEW</span>
-      <UserButton
+      <PostActionMenu
+        v-if="isSelf"
         class="nova-post-card__actions"
-        compact
-        :is-saved="post.IsSaved"
-        :is-self="isSelf"
-        :is-private="!!post.IsPrivate"
-        :can-pin="canPinPost"
-        :is-pinned="!!post.IsPinned"
-        @user-action="handleUserActionDebounce"
+        :post="post"
+        hide-save
+        @pin-change="pinned => emit('pinChange', pinned)"
+        @deleted="deleted => emit('deleted', deleted)"
       />
     </div>
 
@@ -139,7 +155,13 @@ function openPost() {
     <PostImageStrip :post="post" />
     <div v-if="post.HotComment" class="nova-post-card__comment">
       <div class="nova-post-card__comment-head">
-        <img :src="hotCommentAvatar" class="nova-post-card__comment-avatar" alt="" loading="lazy">
+        <img
+          :src="hotCommentAvatar"
+          class="nova-post-card__comment-avatar"
+          alt=""
+          loading="lazy"
+          @error="onHotCommentAvatarError"
+        >
         <span class="nova-post-card__comment-name">{{ post.HotComment.userName }}</span>
         <span class="nova-post-card__comment-level" :class="hotCommentLevelClass">{{ hotCommentLevel }}</span>
         <span class="nova-post-card__comment-like"><Icon icon="tabler:heart" width="12" height="12" />{{ post.HotComment.likeNum }}</span>
@@ -189,6 +211,14 @@ function openPost() {
           @thrown="onThrown"
         />
       </div>
+      <div class="nova-post-card__save">
+        <PostActionMenu
+          :post="post"
+          save-only
+          @pin-change="pinned => emit('pinChange', pinned)"
+          @deleted="deleted => emit('deleted', deleted)"
+        />
+      </div>
     </div>
   </article>
 </template>
@@ -198,8 +228,25 @@ function openPost() {
   margin-left: auto;
 }
 
-.nova-post-card__actions :deep(.user-buttons__label) {
+.nova-pin + .nova-post-card__actions {
+  margin-left: 0;
+}
+
+.nova-post-card__actions :deep(.user-buttons__label),
+.nova-post-card__save :deep(.user-buttons__label) {
   display: none;
+}
+
+.nova-post-card__save {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.nova-post-card__save :deep(.user-buttons__btn) {
+  width: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
 }
 
 .nova-metric--button {
@@ -232,8 +279,9 @@ function openPost() {
   gap: 5px;
   min-width: 0;
   margin-top: 12px;
-  padding: 9px 11px;
-  border-left: 2px solid var(--nova-line-strong);
+  padding: 10px 12px;
+  border: 1px solid var(--nova-line);
+  border-radius: 12px;
   background: var(--nova-surface-2);
   color: var(--nova-ink-soft);
   font-size: 12px;
@@ -324,7 +372,13 @@ function openPost() {
 
 @media (max-width: 768px) {
   .nova-post-card {
-    padding: 14px 0;
+    padding: 14px 16px;
+  }
+
+  .nova-post-card__save :deep(.user-buttons__btn) {
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
   }
 
   .nova-post-card__top {
@@ -352,10 +406,8 @@ function openPost() {
   }
 
   .nova-post-card__comment {
-    margin-top: 8px;
-    padding: 0;
-    border-left: 0;
-    background: transparent;
+    margin-top: 10px;
+    padding: 8px 10px;
     font-size: 12px;
   }
 

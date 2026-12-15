@@ -327,7 +327,9 @@ onBeforeUnmount(() => {
           :aria-expanded="moreOpen"
           @click="moreOpen = !moreOpen"
         >
-          <span class="nova-nav__icon"><Icon :icon="moreOpen ? 'tabler:chevron-up' : 'tabler:dots'" width="19" height="19" /></span>
+          <span class="nova-nav__icon"><Icon icon="tabler:dots" width="19" height="19" /></span>
+          <span>更多</span>
+          <span class="nova-nav__more-chevron"><Icon :icon="moreOpen ? 'tabler:chevron-up' : 'tabler:chevron-down'" width="15" height="15" /></span>
         </button>
         <template v-if="moreOpen">
           <RouterLink

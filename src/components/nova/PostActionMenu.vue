@@ -3,7 +3,13 @@ import type { Post } from '@/types/post'
 import UserButton from '@/components/UserButton.vue'
 import { usePostActions } from '@/composables/usePostActions'
 
-const props = defineProps<{ post: Post }>()
+const props = defineProps<{
+  post: Post
+  /** 只显示「收藏」（卡片页脚用） */
+  saveOnly?: boolean
+  /** 不显示「收藏」（卡片右上角只留自己的置顶 / 私密 / 删除） */
+  hideSave?: boolean
+}>()
 const emit = defineEmits<{
   pinChange: [pinned: boolean]
   deleted: [post: Post]
@@ -20,10 +26,11 @@ const { isSelf, canPinPost, handleUserActionDebounce } = usePostActions({
   <UserButton
     compact
     :is-saved="post.IsSaved"
-    :is-self="isSelf"
+    :is-self="saveOnly ? false : isSelf"
     :is-private="!!post.IsPrivate"
-    :can-pin="canPinPost"
+    :can-pin="saveOnly ? false : canPinPost"
     :is-pinned="!!post.IsPinned"
+    :no-save="hideSave"
     @user-action="handleUserActionDebounce"
   />
 </template>
