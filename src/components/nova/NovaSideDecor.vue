@@ -7,15 +7,11 @@
 
 <template>
   <div class="nova-side-decor" aria-hidden="true">
-    <svg class="nova-side-decor__spark nova-side-decor__spark--l1" :style="{ '--delay': '-0.4s' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-      <path d="M12 3 C 12 8, 12 9, 12 11 M12 13 C 12 16, 12 18, 12 21 M3 12 C 7 12, 9 12, 11 12 M13 12 C 16 12, 18 12, 21 12 M6 6 L 8.5 8.5 M15.5 15.5 L 18 18 M18 6 L 15.5 8.5 M8.5 15.5 L 6 18" />
-    </svg>
-    <svg class="nova-side-decor__spark nova-side-decor__spark--r1" :style="{ '--delay': '-1.8s' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-      <path d="M12 4 L 14 10 L 20 12 L 14 14 L 12 20 L 10 14 L 4 12 L 10 10 Z" />
-    </svg>
-
     <div class="nova-side-decor__col nova-side-decor__col--left">
       <div class="nova-side-decor__stack">
+        <svg class="nova-side-decor__spark nova-side-decor__spark--a" :style="{ '--delay': '-0.4s' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M12 3 C 12 8, 12 9, 12 11 M12 13 C 12 16, 12 18, 12 21 M3 12 C 7 12, 9 12, 11 12 M13 12 C 16 12, 18 12, 21 12 M6 6 L 8.5 8.5 M15.5 15.5 L 18 18 M18 6 L 15.5 8.5 M8.5 15.5 L 6 18" />
+        </svg>
         <!-- 集市摊位 -->
         <div class="decor-float" :style="{ '--dur': '7.5s', '--delay': '-1.2s' }">
           <svg class="nova-side-decor__art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -80,6 +76,9 @@
 
     <div class="nova-side-decor__col nova-side-decor__col--right">
       <div class="nova-side-decor__stack">
+        <svg class="nova-side-decor__spark nova-side-decor__spark--b" :style="{ '--delay': '-1.8s' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M12 4 L 14 10 L 20 12 L 14 14 L 12 20 L 10 14 L 4 12 L 10 10 Z" />
+        </svg>
         <!-- 集市印章 -->
         <div class="decor-sway" :style="{ '--delay': '-0.8s' }">
           <svg class="nova-side-decor__art nova-side-decor__art--stamp" viewBox="0 0 140 140" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -140,8 +139,13 @@
 </template>
 
 <style scoped>
+/* 固定在视口两侧、垂直居中，随屏幕宽高缩放；不随页面滚动 */
 .nova-side-decor {
-  position: absolute;
+  --nova-sidebar-w: 248px;
+  --decor-space: calc((min(100vw - var(--nova-sidebar-w), 1320px) - 888px) / 2);
+  --decor-w: clamp(56px, calc(var(--decor-space) - 20px), 112px);
+  --decor-art: min(var(--decor-w), 11vh, 104px);
+  position: fixed;
   inset: 0;
   z-index: 0;
   display: none;
@@ -150,41 +154,46 @@
   user-select: none;
 }
 
+.nova-shell--collapsed .nova-side-decor {
+  --nova-sidebar-w: 76px;
+}
+
 .nova-side-decor__col {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 50%;
   display: flex;
-  width: 118px;
+  width: var(--decor-w);
   justify-content: center;
+  transform: translateY(-50%);
 }
 
 .nova-side-decor__col--left {
-  left: -136px;
+  left: calc(50% + var(--nova-sidebar-w) / 2 - 432px - var(--decor-w));
 }
 
 .nova-side-decor__col--right {
-  right: -136px;
+  left: calc(50% + var(--nova-sidebar-w) / 2 + 432px);
 }
 
 .nova-side-decor__stack {
-  position: sticky;
-  top: 108px;
+  position: relative;
   display: flex;
+  width: 100%;
+  height: min(58vh, 540px);
   flex-direction: column;
   align-items: center;
-  gap: 34px;
+  justify-content: space-between;
 }
 
 .nova-side-decor__art {
   display: block;
-  width: 104px;
+  width: var(--decor-art);
   height: auto;
   overflow: visible;
 }
 
 .nova-side-decor__art--stamp {
-  width: 122px;
+  width: min(var(--decor-w), calc(var(--decor-art) * 1.12));
 }
 
 .accent {
@@ -193,22 +202,24 @@
 
 .nova-side-decor__spark {
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: var(--spark-size, 20px);
+  height: var(--spark-size, 20px);
   color: color-mix(in srgb, var(--nova-accent) 65%, transparent);
   animation: nova-decor-twinkle 3.4s ease-in-out infinite;
   animation-delay: var(--delay, 0s);
   transform-origin: center;
 }
 
-.nova-side-decor__spark--l1 {
-  top: 84px;
-  left: -118px;
+.nova-side-decor__spark--a {
+  --spark-size: clamp(14px, 2vh, 20px);
+  top: 4%;
+  left: -22%;
 }
 
-.nova-side-decor__spark--r1 {
-  top: 540px;
-  right: -112px;
+.nova-side-decor__spark--b {
+  --spark-size: clamp(14px, 2vh, 20px);
+  right: -18%;
+  bottom: 3%;
 }
 
 .decor-float {
@@ -288,7 +299,7 @@
   }
 }
 
-@media (min-width: 1340px) {
+@media (min-width: 1340px) and (min-height: 480px) {
   .nova-side-decor {
     display: block;
   }
