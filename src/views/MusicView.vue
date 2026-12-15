@@ -1,16 +1,33 @@
 <script setup lang="ts">
+import type { PublishedMusicResult } from '@/api/music/synthesis'
 import type { MusicSummary } from '@/api/music/uploadMusic'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
 import { deleteMusic } from '@/api/music/controlMusic'
 import { getMusicList } from '@/api/music/getMusicList'
+import { confirmDialog } from '@/components/ConfirmDialog'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { showMsg } from '@/components/MessageBox'
+import MyWorksPanel from '@/components/music-synth/MyWorksPanel.vue'
+import SynthesisPanel from '@/components/music-synth/SynthesisPanel.vue'
 import UploadDialog from '@/components/music/UploadDialog.vue'
+import { useFeatureFlagStore } from '@/store/featureFlagStore'
 import { formatDuration, musicCoverOrDefault, useMusicStore } from '@/store/musicStore'
+import { useUserStore } from '@/store/userStore'
+import { isBootstrapAdminEmail } from '@/utils/adminAccess'
+
+type MusicTab = 'library' | 'synth' | 'works'
 
 const PAGE_SIZE = 20
 
+const features = useFeatureFlagStore()
+const { isLogin, userInfo } = useUserStore()
 const { current, isPlaying, playMusic, playAll, togglePlay } = useMusicStore()
+
+const activeTab = ref<MusicTab>('library')
+const featureReady = ref(false)
+const synthesisEnabled = computed(() => features.isEnabled('xiaoqiu.voice.enabled'))
+const canConfigure = computed(() => isLogin.value && isBootstrapAdminEmail(userInfo.email))
 
 const isLoading = ref(true)
 const songs = ref<MusicSummary[]>([])
@@ -75,7 +92,7 @@ function playEverything() {
 }
 
 async function removeSong(music: MusicSummary) {
-  if (!window.confirm(`确定删除「${music.title}」吗？`))
+  if (!await confirmDialog({ message: `确定删除「${music.title}」吗？`, confirmText: '删除', danger: true }))
     return
   try {
     await deleteMusic(music.musicID)
@@ -95,7 +112,40 @@ function onPublished(music: MusicSummary) {
   playMusic(music)
 }
 
-onMounted(fetchSongs)
+async function onSynthesisPublished(result: PublishedMusicResult) {
+  showMsg('作品已发布到平台音乐库', 'success')
+  page.value = 0
+  searchKeyword.value = ''
+  searchInput.value = ''
+  fetchSongs()
+  if ('musicID' in result) {
+    playMusic(result)
+    return
+  }
+  try {
+    const list = await getMusicList({ ids: [result.music_id] })
+    if (list[0])
+      playMusic(list[0])
+  }
+  catch {
+    // 发布已成功；单曲元数据读取失败时不影响音乐库刷新
+  }
+}
+
+function playPublished(music: MusicSummary) {
+  playMusic(music)
+}
+
+function goCreate() {
+  activeTab.value = 'synth'
+}
+
+onMounted(() => {
+  fetchSongs()
+  void features.refresh().finally(() => {
+    featureReady.value = true
+  })
+})
 
 const emptyHint = computed(() =>
   searchKeyword.value ? '没有找到相关音乐' : '还没有音乐，来上传第一首吧',
@@ -103,13 +153,13 @@ const emptyHint = computed(() =>
 </script>
 
 <template>
-  <div class="music-view">
+  <div class="music-view" :class="{ 'music-view--wide': activeTab !== 'library' }">
     <header class="music-view__toolbar">
       <h1 class="music-view__title">
         <Icon icon="tabler:disc" width="20" height="20" aria-hidden="true" />
         音乐
       </h1>
-      <div class="music-view__actions">
+      <div v-show="activeTab === 'library'" class="music-view__actions">
         <form
           class="music-view__search"
           @submit.prevent="search"
@@ -147,139 +197,206 @@ const emptyHint = computed(() =>
       </div>
     </header>
 
-    <div
-      v-if="isLoading"
-      class="music-view__state"
-    >
-      加载中…
-    </div>
-
-    <template v-else>
-      <div
-        v-if="songs.length === 0"
-        class="music-view__state music-view__state--empty"
+    <nav class="music-view__tabs" role="tablist" aria-label="音乐功能">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'library'"
+        :class="{ 'is-active': activeTab === 'library' }"
+        @click="activeTab = 'library'"
       >
-        <Icon icon="tabler:music" width="36" height="36" aria-hidden="true" />
-        <p>{{ emptyHint }}</p>
+        <Icon icon="tabler:playlist" width="16" height="16" aria-hidden="true" />
+        音乐库
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'synth'"
+        :class="{ 'is-active': activeTab === 'synth' }"
+        @click="activeTab = 'synth'"
+      >
+        <Icon icon="tabler:sparkles" width="16" height="16" aria-hidden="true" />
+        AI 音乐合成
+        <Icon v-if="featureReady && !synthesisEnabled" icon="tabler:lock" width="12" height="12" class="music-view__tabs-lock" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'works'"
+        :class="{ 'is-active': activeTab === 'works' }"
+        @click="activeTab = 'works'"
+      >
+        <Icon icon="tabler:disc" width="16" height="16" aria-hidden="true" />
+        我的作品
+        <Icon v-if="featureReady && !synthesisEnabled" icon="tabler:lock" width="12" height="12" class="music-view__tabs-lock" aria-hidden="true" />
+      </button>
+    </nav>
+
+    <section v-show="activeTab === 'library'" aria-label="平台音乐库">
+      <div
+        v-if="isLoading"
+        class="music-view__state"
+      >
+        加载中…
       </div>
 
-      <div
-        v-else
-        class="song-list"
-      >
+      <template v-else>
         <div
-          v-for="(music, index) in songs"
-          :key="music.musicID"
-          class="song-row"
-          :class="{ current: isCurrent(music) }"
-          @click="playSong(music)"
+          v-if="songs.length === 0"
+          class="music-view__state music-view__state--empty"
         >
-          <div class="index">
-            <span
-              v-if="!isCurrent(music)"
-              class="num"
-            >{{ page * PAGE_SIZE + index + 1 }}</span>
-            <div
-              v-else
-              class="equalizer"
-              :class="{ paused: !isPlaying }"
-            >
-              <span /><span /><span />
-            </div>
-          </div>
-
-          <!-- 封面：行 hover 时蒙半透明黑 + 白色圆形播放钮，点击即播该曲 -->
-          <div class="cover-wrap">
-            <img
-              class="cover"
-              :src="musicCoverOrDefault(music)"
-              alt="封面"
-              loading="lazy"
-              @error="music.hasCover = false"
-            >
-            <button
-              type="button"
-              class="cover-play"
-              title="播放"
-              @click.stop="playSong(music)"
-            >
-              <span
-                class="cover-play__badge"
-                aria-hidden="true"
-              >
-                <Icon icon="tabler:player-play" width="15" height="15" />
-              </span>
-            </button>
-          </div>
-
-          <div class="info">
-            <div class="title">
-              {{ music.title }}
-            </div>
-            <div class="artist">
-              {{ music.artist || '未知歌手' }}<template v-if="music.album">
-                · {{ music.album }}
-              </template>
-            </div>
-          </div>
-
-          <div class="duration">
-            {{ formatDuration(music.durationSec) }}
-          </div>
-          <div class="plays">
-            <Icon
-              icon="tabler:player-play-filled"
-              width="12"
-              height="12"
-              aria-hidden="true"
-            />
-            {{ music.playCount }}
-          </div>
-          <div class="uploader">
-            {{ music.uploaderName || `用户${music.uploaderID}` }}
-          </div>
-
-          <button
-            v-if="music.isOwner"
-            type="button"
-            class="delete"
-            title="删除"
-            @click.stop="removeSong(music)"
-          >
-            <Icon icon="tabler:trash" />
-          </button>
-          <span
-            v-else
-            class="delete-placeholder"
-          />
+          <Icon icon="tabler:music" width="36" height="36" aria-hidden="true" />
+          <p>{{ emptyHint }}</p>
         </div>
-      </div>
 
-      <div
-        v-if="songs.length > 0"
-        class="pagination"
-      >
-        <button
-          type="button"
-          class="btn page-btn"
-          :disabled="page === 0"
-          @click="prevPage"
+        <div
+          v-else
+          class="song-list"
         >
-          <Icon icon="tabler:chevron-left" />
-          上一页
-        </button>
-        <span class="page-info">第 {{ page + 1 }} 页</span>
-        <button
-          type="button"
-          class="btn page-btn"
-          :disabled="!hasMore"
-          @click="nextPage"
+          <div
+            v-for="(music, index) in songs"
+            :key="music.musicID"
+            class="song-row"
+            :class="{ current: isCurrent(music) }"
+            @click="playSong(music)"
+          >
+            <div class="index">
+              <span
+                v-if="!isCurrent(music)"
+                class="num"
+              >{{ page * PAGE_SIZE + index + 1 }}</span>
+              <div
+                v-else
+                class="equalizer"
+                :class="{ paused: !isPlaying }"
+              >
+                <span /><span /><span />
+              </div>
+            </div>
+
+            <!-- 封面：行 hover 时蒙半透明黑 + 白色圆形播放钮，点击即播该曲 -->
+            <div class="cover-wrap">
+              <img
+                class="cover"
+                :src="musicCoverOrDefault(music)"
+                alt="封面"
+                loading="lazy"
+                @error="music.hasCover = false"
+              >
+              <button
+                type="button"
+                class="cover-play"
+                title="播放"
+                @click.stop="playSong(music)"
+              >
+                <span
+                  class="cover-play__badge"
+                  aria-hidden="true"
+                >
+                  <Icon icon="tabler:player-play" width="15" height="15" />
+                </span>
+              </button>
+            </div>
+
+            <div class="info">
+              <div class="title">
+                {{ music.title }}
+              </div>
+              <div class="artist">
+                {{ music.artist || '未知歌手' }}<template v-if="music.album">
+                  · {{ music.album }}
+                </template>
+              </div>
+            </div>
+
+            <div class="duration">
+              {{ formatDuration(music.durationSec) }}
+            </div>
+            <div class="plays">
+              <Icon
+                icon="tabler:player-play-filled"
+                width="12"
+                height="12"
+                aria-hidden="true"
+              />
+              {{ music.playCount }}
+            </div>
+            <div class="uploader">
+              {{ music.uploaderName || `用户${music.uploaderID}` }}
+            </div>
+
+            <button
+              v-if="music.isOwner"
+              type="button"
+              class="delete"
+              title="删除"
+              @click.stop="removeSong(music)"
+            >
+              <Icon icon="tabler:trash" />
+            </button>
+            <span
+              v-else
+              class="delete-placeholder"
+            />
+          </div>
+        </div>
+
+        <div
+          v-if="songs.length > 0"
+          class="pagination"
         >
-          下一页
-          <Icon icon="tabler:chevron-right" />
-        </button>
+          <button
+            type="button"
+            class="btn page-btn"
+            :disabled="page === 0"
+            @click="prevPage"
+          >
+            <Icon icon="tabler:chevron-left" />
+            上一页
+          </button>
+          <span class="page-info">第 {{ page + 1 }} 页</span>
+          <button
+            type="button"
+            class="btn page-btn"
+            :disabled="!hasMore"
+            @click="nextPage"
+          >
+            下一页
+            <Icon icon="tabler:chevron-right" />
+          </button>
+        </div>
+      </template>
+    </section>
+
+    <section v-show="activeTab === 'synth'" aria-label="AI 音乐合成">
+      <div v-if="!featureReady" class="music-view__tab-loading">
+        <LoadingSpinner :size="18" />
+        正在加载功能配置…
       </div>
-    </template>
+      <SynthesisPanel
+        v-else
+        :enabled="synthesisEnabled"
+        :can-configure="canConfigure"
+        @published="onSynthesisPublished"
+        @play="playPublished"
+      />
+    </section>
+
+    <section v-show="activeTab === 'works'" aria-label="我的音乐作品">
+      <div v-if="!featureReady" class="music-view__tab-loading">
+        <LoadingSpinner :size="18" />
+        正在加载功能配置…
+      </div>
+      <MyWorksPanel
+        v-else
+        :enabled="synthesisEnabled"
+        :active="activeTab === 'works'"
+        :can-configure="canConfigure"
+        @create="goCreate"
+        @published="onSynthesisPublished"
+        @play="playPublished"
+      />
+    </section>
 
     <UploadDialog v-model="uploadVisible" @published="onPublished" />
   </div>
@@ -287,6 +404,20 @@ const emptyHint = computed(() =>
 
 <style lang="scss" scoped>
 .music-view {
+  --music-accent: var(--accent);
+  --music-accent-hover: var(--accent-hover, var(--accent));
+  --music-accent-ink: var(--color-button, #fff);
+  --music-bg: var(--color-bg, var(--nova-bg, #f5f7fb));
+  --music-surface: var(--color-card, var(--nova-surface, #fff));
+  --music-soft: var(--color-tag-bg, var(--nova-surface-2, #f1f5fb));
+  --music-tint: var(--accent-soft, var(--nova-accent-tint, #edf4ff));
+  --music-ink: var(--color-text, var(--nova-ink, #1e293b));
+  --music-muted: var(--color-text-secondary, var(--nova-muted, #64748b));
+  --music-line: var(--color-border, var(--nova-line, rgba(71, 85, 105, 0.14)));
+  --music-success: var(--nova-success, #059669);
+  --music-warning: var(--nova-warning, #d97706);
+  --music-danger: var(--color-error, var(--nova-danger, #dc2626));
+  --music-shadow: var(--nova-shadow, 0 14px 40px rgba(15, 23, 42, 0.055));
   width: 100%;
   /* 歌单容器定宽居中：歌曲少时不再左右拉伸，留白自然 */
   max-width: 900px;
@@ -294,6 +425,60 @@ const emptyHint = computed(() =>
   padding: 0 2px 32px;
   box-sizing: border-box;
   color: var(--color-text);
+}
+
+.music-view--wide {
+  max-width: 1080px;
+}
+
+.music-view__tabs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 2px 16px;
+  border-bottom: 1px solid var(--color-hr, var(--nova-line, #e3e8f0));
+  overflow-x: auto;
+}
+
+.music-view__tabs button {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary, var(--nova-ink-soft, #424956));
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.music-view__tabs button:hover {
+  color: var(--color-text, var(--nova-ink, #171a21));
+}
+
+.music-view__tabs button.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--color-text, var(--nova-ink, #171a21));
+}
+
+.music-view__tabs-lock {
+  color: var(--color-text-muted, var(--nova-muted, #7b8494));
+}
+
+.music-view__tab-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 4px;
+  color: var(--color-text-secondary, var(--nova-ink-soft, #424956));
+  font-size: 13px;
 }
 
 /* ===== 顶部工具条：标题 + 搜索/操作 ===== */
