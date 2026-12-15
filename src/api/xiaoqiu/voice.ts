@@ -114,16 +114,24 @@ export async function synthesizePostSpeech(body: PostSpeechRequest): Promise<Pos
 }
 
 // 所有帖子按钮共享一次选项读取，避免信息流里每张卡片都请求 voices。
-let postVoiceOptionsCache: VoiceOptions | null = null
+// 只缓存「已启用且已配置」的结果并设短 TTL：管理员刚开启语音时不会一直卡在旧的不可用状态。
+const POST_VOICE_OPTIONS_TTL = 60_000
+let postVoiceOptionsCache: { options: VoiceOptions, at: number } | null = null
 let postVoiceOptionsPromise: Promise<VoiceOptions> | null = null
 
 export function getPostVoiceOptions(): Promise<VoiceOptions> {
-  if (postVoiceOptionsCache)
-    return Promise.resolve(postVoiceOptionsCache)
+  if (postVoiceOptionsCache
+    && Date.now() - postVoiceOptionsCache.at < POST_VOICE_OPTIONS_TTL
+    && postVoiceOptionsCache.options.enabled
+    && postVoiceOptionsCache.options.configured) {
+    return Promise.resolve(postVoiceOptionsCache.options)
+  }
   if (!postVoiceOptionsPromise) {
     postVoiceOptionsPromise = getVoiceOptions()
       .then((options) => {
-        postVoiceOptionsCache = options
+        postVoiceOptionsCache = options.enabled && options.configured
+          ? { options, at: Date.now() }
+          : null
         return options
       })
       .finally(() => {
