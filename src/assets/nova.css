@@ -1804,10 +1804,9 @@ body.dark-mode .nova-shell {
 }
 
 .nova-home-grid {
-  max-width: 1180px;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 28px;
-  align-items: start;
+  max-width: 820px;
+  grid-template-columns: 1fr;
+  gap: 0;
   margin: 0 auto;
 }
 
@@ -1817,10 +1816,11 @@ body.dark-mode .nova-shell {
 }
 
 .nova-section-head h2 {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .nova-tabs {
+  gap: 12px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -1829,10 +1829,11 @@ body.dark-mode .nova-shell {
 
 .nova-tab {
   min-height: 34px;
-  padding: 0 4px;
+  padding: 0 2px;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: transparent;
+  font-size: 13px;
 }
 
 .nova-tab--active {
@@ -1840,25 +1841,43 @@ body.dark-mode .nova-shell {
   background: transparent;
 }
 
+/* 极简首页信息流：透明底、无卡框阴影，帖子间只靠一条内缩细线分隔，悬停轻铺一层底色 */
+.nova-post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
 .nova-post-card {
-  padding: 18px 20px;
-  border: 1px solid var(--nova-line);
-  border-radius: 16px;
-  background: var(--nova-surface);
-  box-shadow: 0 1px 2px rgba(20, 30, 45, 0.03);
+  position: relative;
+  box-sizing: border-box;
+  padding: 20px 16px;
+  overflow: visible;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
   opacity: 0;
-  transform: translateY(14px);
+  transform: translateY(10px);
   transition:
-    opacity 480ms var(--nova-ease),
-    transform 480ms var(--nova-ease),
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    opacity 420ms var(--nova-ease),
+    transform 420ms var(--nova-ease),
+    background 160ms ease;
   transition-delay: var(--reveal-delay, 0ms);
 }
 
+.nova-post-card + .nova-post-card::before {
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: 16px;
+  height: 1px;
+  background: var(--nova-line);
+  content: '';
+}
+
 .nova-post-card:hover {
-  border-color: color-mix(in srgb, var(--nova-accent) 30%, var(--nova-line));
-  box-shadow: 0 10px 28px rgba(20, 30, 45, 0.08);
+  background: color-mix(in srgb, var(--nova-surface) 62%, transparent);
 }
 
 .nova-post-card.is-visible {
@@ -1867,40 +1886,87 @@ body.dark-mode .nova-shell {
 }
 
 .nova-post-card--pinned {
-  border-color: color-mix(in srgb, var(--nova-warning) 30%, var(--nova-line));
-  background: linear-gradient(120deg, var(--nova-warning-tint), var(--nova-surface) 46%);
+  background: color-mix(in srgb, var(--nova-warning-tint) 55%, transparent);
+}
+
+.nova-post-card--pinned:hover {
+  background: color-mix(in srgb, var(--nova-warning-tint) 85%, transparent);
 }
 
 .nova-post-card h3 {
+  margin: 0;
+  color: var(--nova-ink);
   font-size: 17px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-.nova-post-card__author {
-  font-size: 13px;
+.nova-post-card__excerpt {
+  margin-top: 6px;
+  color: var(--nova-ink-soft);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.nova-post-card__byline .nova-post-card__author {
+  color: var(--nova-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .nova-post-card__time {
   font-size: 12px;
 }
 
-.nova-post-card__excerpt {
+.nova-tag {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--nova-surface-2) 70%, transparent);
+  color: var(--nova-ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.nova-empty,
+.nova-skeleton-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.nova-empty {
+  padding: 48px 24px;
+  color: var(--nova-muted);
   font-size: 13px;
 }
 
-.nova-tag {
-  padding: 3px 8px;
-  border-radius: 7px;
-  background: var(--nova-surface-2);
-  color: var(--nova-ink-soft);
-  font-size: 11px;
+.nova-skeleton-card {
+  position: relative;
+  box-sizing: border-box;
+  padding: 20px 16px;
+  border-bottom: 0;
 }
 
+.nova-skeleton-card + .nova-skeleton-card::before {
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: 16px;
+  height: 1px;
+  background: var(--nova-line);
+  content: '';
+}
+
+/* 还原 .nova-panel / .nova-quick 的极简样式（首页不再使用） */
 .nova-panel {
-  padding: 16px 18px;
-  border: 1px solid var(--nova-line);
-  border-radius: 16px;
-  background: var(--nova-surface);
-  box-shadow: 0 1px 2px rgba(20, 30, 45, 0.03);
+  padding: 18px 0;
+  border: 0;
+  border-top: 1px solid var(--nova-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .nova-quick-grid {
@@ -1936,13 +2002,6 @@ body.dark-mode .nova-shell {
 
 .nova-quick span {
   margin-left: auto;
-}
-
-.nova-empty,
-.nova-skeleton-card {
-  border: 1px dashed var(--nova-line-strong);
-  border-radius: 16px;
-  background: var(--nova-surface);
 }
 
 .nova-mobile-nav {
@@ -2140,20 +2199,10 @@ body.dark-mode .nova-shell {
   }
 }
 
-/* 极简首页：窄屏把右栏放到信息流下方，手机端由抽屉和底部导航承担入口 */
-@media (max-width: 1240px) {
-  .nova-home-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .nova-rail {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 768px) {
-  .nova-rail {
-    display: none;
+  .nova-post-card + .nova-post-card::before,
+  .nova-skeleton-card + .nova-skeleton-card::before {
+    right: 2px;
+    left: 2px;
   }
 }

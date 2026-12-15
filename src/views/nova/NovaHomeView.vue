@@ -32,33 +32,6 @@ let requestSeq = 0
 
 const allPosts = computed(() => [...pinned.value, ...posts.value])
 const visiblePosts = computed(() => allPosts.value.filter(post => !isBlocked(post.UserID)))
-const displayName = computed(() => (userInfo.name || '').trim() || '同学')
-const xiaoqiuAvatarUrl = `${import.meta.env.BASE_URL}xiaoqiu-avatar.webp`
-const quickLinks = [
-  { label: '分区广场', icon: 'tabler:grid-dots', to: '/partitions' },
-  { label: '课程评价', icon: 'tabler:school', to: '/course' },
-  { label: '排行榜', icon: 'tabler:trophy', to: '/ranking' },
-  { label: '小说', icon: 'tabler:book-2', to: '/novel' },
-  { label: '我的收藏', icon: 'tabler:bookmark', to: '/save' },
-  { label: '浏览历史', icon: 'tabler:history', to: '/history' },
-]
-const todayText = computed(() => new Intl.DateTimeFormat('zh-CN', {
-  month: 'long',
-  day: 'numeric',
-  weekday: 'long',
-}).format(new Date()))
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 6)
-    return '夜深了'
-  if (hour < 11)
-    return '早上好'
-  if (hour < 14)
-    return '中午好'
-  if (hour < 18)
-    return '下午好'
-  return '晚上好'
-})
 
 const tabs: { key: FeedTab, label: string }[] = [
   { key: 'latest', label: '最新' },
@@ -205,25 +178,6 @@ onBeforeUnmount(() => {
   <div class="nova-home">
     <div class="nova-home-grid">
       <section ref="feedEl" class="nova-feed" aria-label="集市帖子">
-        <header class="nova-home-head">
-          <div class="nova-home-head__text">
-            <p class="nova-home-head__date">
-              <Icon icon="tabler:calendar" width="14" height="14" />
-              {{ todayText }}
-            </p>
-            <h1 class="nova-home-head__hello">
-              {{ greeting }}，{{ displayName }}
-            </h1>
-            <p class="nova-home-head__sub">
-              来自集市的最新讨论与热门内容
-            </p>
-          </div>
-          <RouterLink class="nova-btn nova-btn--primary nova-home-head__ask" to="/smart-xiaoqiu">
-            <Icon icon="tabler:sparkles" width="16" height="16" />
-            问问小秋
-          </RouterLink>
-        </header>
-
         <div class="nova-section-head">
           <div>
             <h2>
@@ -313,147 +267,34 @@ onBeforeUnmount(() => {
           <span v-else-if="loaded && posts.length">已经到底了</span>
         </div>
       </section>
-
-      <aside class="nova-rail" aria-label="小秋与快捷入口">
-        <section class="nova-panel nova-rail__xq">
-          <img class="nova-rail__xq-avatar" :src="xiaoqiuAvatarUrl" alt="" width="44" height="44">
-          <div class="nova-rail__xq-text">
-            <h3>问问小秋</h3>
-            <p>选课、实习、校园生活，随时开聊。</p>
-          </div>
-          <RouterLink class="nova-btn nova-btn--primary nova-rail__xq-btn" to="/smart-xiaoqiu">
-            开始对话
-          </RouterLink>
-        </section>
-
-        <section class="nova-panel">
-          <div class="nova-panel__head">
-            <h3>快捷入口</h3>
-          </div>
-          <div class="nova-quick-grid">
-            <RouterLink
-              v-for="item in quickLinks"
-              :key="item.to"
-              class="nova-quick"
-              :to="item.to"
-            >
-              <span class="nova-quick__icon"><Icon :icon="item.icon" width="17" height="17" /></span>
-              <b>{{ item.label }}</b>
-            </RouterLink>
-          </div>
-        </section>
-      </aside>
     </div>
   </div>
 </template>
 
 <style scoped>
-.nova-home-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
-  padding: 20px 22px;
-  border: 1px solid var(--nova-line);
-  border-radius: 18px;
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--nova-accent) 8%, var(--nova-surface)), var(--nova-surface) 60%),
-    var(--nova-surface);
-}
-
-.nova-home-head__text {
-  min-width: 0;
-}
-
-.nova-home-head__date {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--nova-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.nova-home-head__hello {
-  margin: 6px 0 4px;
-  overflow: hidden;
-  font-size: clamp(22px, 2.4vw, 28px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nova-home-head__sub {
-  color: var(--nova-ink-soft);
-  font-size: 13px;
-}
-
-.nova-home-head__ask {
-  flex: 0 0 auto;
-}
-
-.nova-rail__xq {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-}
-
-.nova-rail__xq-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.nova-rail__xq-text h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.nova-rail__xq-text p {
-  margin: 3px 0 0;
-  color: var(--nova-ink-soft);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.nova-rail__xq-btn {
-  grid-column: 1 / -1;
-  width: 100%;
-}
-
-.nova-rail .nova-quick {
-  min-height: 44px;
-}
-
-.nova-rail .nova-quick__icon {
-  margin-left: 0;
-}
-
-.nova-rail .nova-quick b {
-  margin-right: auto;
-  font-size: 13px;
+.nova-home-grid {
+  max-width: 820px;
 }
 
 .nova-section-head {
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
+  padding: 0 16px;
+  border: 0;
 }
 
 .nova-section-head h2 {
-  font-size: 17px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .nova-feed-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
 }
 
 .nova-sort-select {
@@ -461,14 +302,14 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   color: var(--nova-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .nova-sort-select select {
-  padding: 2px 4px;
+  padding: 3px 6px;
   border: 1px solid var(--nova-line);
-  border-radius: 6px;
-  background: var(--nova-surface);
+  border-radius: 7px;
+  background: transparent;
   color: var(--nova-ink-soft);
   font: inherit;
 }
@@ -496,53 +337,26 @@ onBeforeUnmount(() => {
   min-height: 84px;
   place-items: center;
   color: var(--nova-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width: 768px) {
   .nova-home {
-    padding-top: 2px;
-  }
-
-  .nova-home-head {
-    margin-bottom: 14px;
-    padding: 14px 16px;
-    border-radius: 16px;
-  }
-
-  .nova-home-head__hello {
-    margin: 4px 0 0;
-    font-size: 20px;
-  }
-
-  .nova-home-head__sub {
-    display: none;
-  }
-
-  .nova-home-head__ask {
-    min-height: 36px;
-    padding: 0 12px;
+    padding-top: 0;
   }
 
   .nova-section-head {
-    display: block;
-    margin: 0 0 10px;
+    display: flex;
+    margin: 0 0 2px;
+    padding: 0 2px;
   }
 
   .nova-section-head > div:first-child {
     display: none;
   }
 
-  .nova-section-head h2 {
-    font-size: 18px;
-  }
-
-  .nova-section-head p {
-    display: none;
-  }
-
   .nova-feed-controls {
-    margin-top: 10px;
+    width: 100%;
     justify-content: space-between;
     gap: 8px;
   }
@@ -553,21 +367,13 @@ onBeforeUnmount(() => {
   }
 
   .nova-tab {
-    min-height: 36px;
+    min-height: 40px;
     padding: 0 2px;
   }
 
   .nova-sort-select {
     flex: 0 0 auto;
   }
-}
-
-.nova-post-card__comment-like {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 3px;
-  color: var(--nova-muted);
 }
 
 @media (max-width: 680px) {

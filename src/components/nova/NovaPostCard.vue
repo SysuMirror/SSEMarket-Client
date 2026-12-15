@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import CoinThrowButton from '@/components/CoinThrowButton.vue'
 import { showImg } from '@/components/ImageShower'
 import PostActionMenu from '@/components/nova/PostActionMenu.vue'
+import PostManageMenu from '@/components/nova/PostManageMenu.vue'
 import PostImageStrip from '@/components/PostImageStrip.vue'
 import { usePostActions } from '@/composables/usePostActions'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -122,13 +123,7 @@ function openPost() {
     :class="{ 'nova-post-card--pinned': post.IsPinned, 'nova-post-card--new': isNew }"
     @click="openPost"
   >
-    <div class="nova-post-card__top">
-      <span class="nova-avatar">
-        <img :src="avatar" :alt="author">
-      </span>
-      <span class="nova-post-card__author">{{ author }}</span>
-      <span class="nova-post-card__dot">·</span>
-      <span class="nova-post-card__time">{{ timeText }}</span>
+    <div v-if="post.IsPinned || post.IsPrivate || isNew" class="nova-post-card__flags">
       <span v-if="post.IsPinned" class="nova-pin">
         <Icon icon="tabler:pin-filled" width="12" height="12" />
         置顶
@@ -138,17 +133,18 @@ function openPost() {
         仅自己可见
       </span>
       <span v-if="isNew" class="nova-pin nova-pin--new">NEW</span>
-      <PostActionMenu
+    </div>
+
+    <div class="nova-post-card__title-row">
+      <h3>{{ post.Title }}</h3>
+      <PostManageMenu
         v-if="isSelf"
-        class="nova-post-card__actions"
+        class="nova-post-card__manage"
         :post="post"
-        hide-save
         @pin-change="pinned => emit('pinChange', pinned)"
         @deleted="deleted => emit('deleted', deleted)"
       />
     </div>
-
-    <h3>{{ post.Title }}</h3>
     <p class="nova-post-card__excerpt">
       {{ excerpt || '点击查看这条讨论。' }}
     </p>
@@ -181,58 +177,155 @@ function openPost() {
     </div>
 
     <div class="nova-post-card__bottom" @click.stop>
-      <span v-for="tag in tags" :key="tag" class="nova-tag">
-        <Icon icon="tabler:tag" width="11" height="11" />
-        {{ tag }}
-      </span>
-      <div class="nova-post-card__metrics">
-        <button
-          type="button"
-          class="nova-metric nova-metric--button"
-          :class="{ 'nova-metric--liked': post.IsLiked }"
-          :aria-pressed="!!post.IsLiked"
-          aria-label="点赞"
-          @click="like"
-        >
-          <Icon :icon="post.IsLiked ? 'tabler:heart-filled' : 'tabler:heart'" width="14" height="14" />
-          {{ compactNumber(post.Like) }}
-        </button>
-        <span class="nova-metric">
-          <Icon icon="tabler:eye" width="14" height="14" />
-          {{ compactNumber(post.Browse) }}
+      <div class="nova-post-card__meta-left">
+        <div class="nova-post-card__byline">
+          <span class="nova-avatar nova-post-card__avatar">
+            <img :src="avatar" :alt="author">
+          </span>
+          <span class="nova-post-card__author">{{ author }}</span>
+          <span class="nova-post-card__dot">·</span>
+          <span class="nova-post-card__time">{{ timeText }}</span>
+        </div>
+        <span v-for="tag in tags" :key="tag" class="nova-tag">
+          <Icon icon="tabler:tag" width="11" height="11" />
+          {{ tag }}
         </span>
-        <CoinThrowButton
-          target-type="post"
-          :target-i-d="post.PostID"
-          :my-coins="post.MyCoins"
-          :coin-num="post.Coin"
-          :self="isSelf"
-          variant="muted"
-          @thrown="onThrown"
-        />
       </div>
-      <div class="nova-post-card__save">
-        <PostActionMenu
-          :post="post"
-          save-only
-          @pin-change="pinned => emit('pinChange', pinned)"
-          @deleted="deleted => emit('deleted', deleted)"
-        />
+      <div class="nova-post-card__meta-right">
+        <div class="nova-post-card__metrics">
+          <button
+            type="button"
+            class="nova-metric nova-metric--button"
+            :class="{ 'nova-metric--liked': post.IsLiked }"
+            :aria-pressed="!!post.IsLiked"
+            aria-label="点赞"
+            @click="like"
+          >
+            <Icon :icon="post.IsLiked ? 'tabler:heart-filled' : 'tabler:heart'" width="14" height="14" />
+            {{ compactNumber(post.Like) }}
+          </button>
+          <span class="nova-metric">
+            <Icon icon="tabler:eye" width="14" height="14" />
+            {{ compactNumber(post.Browse) }}
+          </span>
+          <CoinThrowButton
+            target-type="post"
+            :target-i-d="post.PostID"
+            :my-coins="post.MyCoins"
+            :coin-num="post.Coin"
+            :self="isSelf"
+            variant="muted"
+            @thrown="onThrown"
+          />
+        </div>
+        <div class="nova-post-card__save">
+          <PostActionMenu
+            :post="post"
+            save-only
+            @pin-change="pinned => emit('pinChange', pinned)"
+            @deleted="deleted => emit('deleted', deleted)"
+          />
+        </div>
       </div>
     </div>
   </article>
 </template>
 
 <style scoped>
-.nova-post-card__actions {
-  margin-left: auto;
+.nova-post-card__flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
-.nova-pin + .nova-post-card__actions {
+.nova-post-card__flags .nova-pin {
   margin-left: 0;
 }
 
-.nova-post-card__actions :deep(.user-buttons__label),
+.nova-post-card__title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.nova-post-card__title-row h3 {
+  min-width: 0;
+  flex: 1;
+}
+
+.nova-post-card__manage {
+  flex: 0 0 auto;
+  margin: -4px -6px 0 0;
+}
+
+.nova-post-card__manage :deep(.post-manage__trigger) {
+  border-radius: 8px;
+  background: transparent;
+  color: var(--nova-muted);
+}
+
+.nova-post-card__manage :deep(.post-manage__trigger:hover),
+.nova-post-card__manage :deep(.post-manage__trigger:focus-visible) {
+  background: var(--nova-surface-2);
+  color: var(--nova-ink);
+}
+
+.nova-post-card__byline {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--nova-muted);
+  font-size: 12px;
+}
+
+.nova-post-card__avatar {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 0;
+}
+
+.nova-post-card__avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.nova-post-card__byline .nova-post-card__author {
+  overflow: hidden;
+  max-width: 260px;
+  color: var(--nova-ink-soft);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nova-post-card__meta-left {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.nova-post-card__meta-right {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin-left: auto;
+}
+
+.nova-post-card__byline .nova-post-card__dot,
+.nova-post-card__byline .nova-post-card__time {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .nova-post-card__save :deep(.user-buttons__label) {
   display: none;
 }
@@ -264,14 +357,14 @@ function openPost() {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px 10px;
+  margin-top: 14px;
 }
 
 .nova-post-card__metrics {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-left: auto;
+  gap: 14px;
 }
 
 .nova-post-card__comment {
@@ -279,13 +372,12 @@ function openPost() {
   gap: 5px;
   min-width: 0;
   margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--nova-line);
-  border-radius: 12px;
-  background: var(--nova-surface-2);
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--nova-line-strong);
+  background: transparent;
   color: var(--nova-ink-soft);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .nova-post-card__comment-head {
@@ -372,17 +464,13 @@ function openPost() {
 
 @media (max-width: 768px) {
   .nova-post-card {
-    padding: 14px 16px;
+    padding: 18px 2px;
   }
 
   .nova-post-card__save :deep(.user-buttons__btn) {
     width: 40px;
     min-width: 40px;
     min-height: 40px;
-  }
-
-  .nova-post-card__top {
-    gap: 6px;
   }
 
   .nova-post-card h3 {
@@ -407,13 +495,17 @@ function openPost() {
 
   .nova-post-card__comment {
     margin-top: 10px;
-    padding: 8px 10px;
-    font-size: 12px;
+    padding: 2px 0 2px 10px;
+    font-size: 13px;
+  }
+
+  .nova-post-card__byline .nova-post-card__author {
+    max-width: 200px;
   }
 
   .nova-post-card__bottom {
-    gap: 8px;
-    margin-top: 10px;
+    gap: 8px 10px;
+    margin-top: 12px;
   }
 
   .nova-post-card__metrics {
