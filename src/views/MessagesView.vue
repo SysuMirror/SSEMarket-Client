@@ -220,7 +220,9 @@ watch(
   white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background 150ms ease, color 150ms ease;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
 
   &:hover {
     background: var(--color-hover);
@@ -297,7 +299,46 @@ watch(
   }
 
   .message-topbar {
+    display: flex;
+    min-height: 0;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--chat-border);
+    background: var(--color-card);
+  }
+
+  .message-topbar__heading,
+  .message-topbar__hint {
     display: none;
+  }
+
+  .message-tabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .message-tabs__tab {
+    min-height: 44px;
+    justify-content: center;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: var(--color-tag-bg);
+    font-size: 14px;
+
+    &:hover {
+      background: var(--color-tag-bg);
+      color: var(--chat-text-secondary);
+    }
+
+    &--active,
+    &--active:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
   }
 
   .message-center__body {
@@ -315,7 +356,7 @@ watch(
   }
 
   .notice-mobile-header {
-    display: flex;
+    display: none;
     min-height: calc(56px + env(safe-area-inset-top, 0px));
     flex-shrink: 0;
     align-items: center;

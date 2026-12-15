@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ChatMessageItem, Contact } from '@/composables/useChat'
+import type { Contact } from '@/composables/useChat'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -440,6 +440,16 @@ onUnmounted(() => {
 
   .chat-page--mobile-list .chat-content,
   .chat-page--mobile-thread .conversation-pane {
+    display: none;
+  }
+
+  .chat-page--embedded :deep(.conversation-header) {
+    min-height: 48px;
+    justify-content: flex-end;
+    padding: 0 12px;
+  }
+
+  .chat-page--embedded :deep(.conversation-header__title) {
     display: none;
   }
 

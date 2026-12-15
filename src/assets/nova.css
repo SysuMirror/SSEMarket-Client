@@ -585,13 +585,19 @@ body.dark-mode .nova-shell {
 }
 
 @media (max-width: 768px) {
-  .nova-content--fill .message-center {
-    height: 100% !important;
-    min-height: 0 !important;
+  /* 手机端满高页（消息中心）：内容区自己滚动，避免固定高度 + overflow:hidden 把列表底部裁掉 */
+  .nova-shell--layout-fill .nova-content--fill {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(var(--nova-mobile-nav-h, 72px) + env(safe-area-inset-bottom, 0px));
   }
 
-  .nova-shell--layout-fill .nova-content--fill {
-    padding-bottom: var(--nova-mobile-nav-h, 72px);
+  .nova-content--fill > .message-center {
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 1 0 auto;
+    overflow: visible !important;
   }
 
   .nova-content--fill .message-center__panel--notice {
