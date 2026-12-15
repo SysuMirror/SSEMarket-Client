@@ -166,32 +166,26 @@ export function useXiaoqiuVoice() {
   const error = ref('')
   const transcript = ref('')
   const autoSpeak = ref(false)
-  const selectedVoiceId = ref(0)
 
   try {
     autoSpeak.value = localStorage.getItem('xq-auto-speak') === '1'
-    selectedVoiceId.value = Number(localStorage.getItem('xq-voice-id') || '0')
   }
   catch {
     // ignore storage errors
   }
 
-  const enabled = computed(() => options.value?.enabled === true && options.value.configured)
-  const voiceId = computed(() => {
-    const voices = options.value?.voices ?? []
-    if (voices.some(voice => voice.id === selectedVoiceId.value))
-      return selectedVoiceId.value
-    return options.value?.default_voice_id || 0
-  })
+  // 小秋对话的朗读固定使用管理员配置的单一音色，避免来回切换音色重载模型
+  const enabled = computed(() =>
+    options.value?.enabled === true && options.value.configured && (options.value.default_voice_id || 0) > 0,
+  )
+  const voiceId = computed(() => options.value?.default_voice_id || 0)
+  const voiceName = computed(() => options.value?.default_voice_name || '默认音色')
   const textLang = computed(() => options.value?.text_lang || 'all_zh')
 
   async function loadOptions() {
     loading.value = true
     try {
       options.value = await getVoiceOptions()
-      const voices = options.value.voices ?? []
-      if (!voices.some(voice => voice.id === selectedVoiceId.value))
-        selectedVoiceId.value = options.value.default_voice_id || voices[0]?.id || 0
       error.value = ''
     }
     catch (cause) {
@@ -200,18 +194,6 @@ export function useXiaoqiuVoice() {
     }
     finally {
       loading.value = false
-    }
-  }
-
-  function setVoice(id: number) {
-    if (!(options.value?.voices ?? []).some(voice => voice.id === id))
-      return
-    selectedVoiceId.value = id
-    try {
-      localStorage.setItem('xq-voice-id', String(id))
-    }
-    catch {
-      // ignore storage errors
     }
   }
 
@@ -350,10 +332,10 @@ export function useXiaoqiuVoice() {
     transcript,
     autoSpeak,
     voiceId,
+    voiceName,
     voices: computed(() => options.value?.voices ?? []),
     textLang,
     loadOptions,
-    setVoice,
     setAutoSpeak,
     speak,
     stop,

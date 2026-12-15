@@ -31,7 +31,7 @@ function applyConfig(next: AdminVoiceConfig) {
   config.value = next
   form.enabled = next.enabled
   form.baseUrl = next.base_url || ''
-  form.voiceId = String(next.voice_id ?? '')
+  form.voiceId = next.voice_id ? String(next.voice_id) : ''
   form.textLang = next.text_lang || 'auto'
   form.allowedVoiceIds = (next.allowed_voice_ids || []).map(Number).filter(id => Number.isInteger(id) && id > 0)
   form.apiKey = ''
@@ -237,8 +237,14 @@ onMounted(load)
           <input v-model="form.baseUrl" class="admin-input" type="url" placeholder="https://tts.ssemarket.cn" required>
         </label>
         <label class="admin-field">
-          <span>Voice ID</span>
-          <input v-model="form.voiceId" class="admin-input" type="number" min="0" step="1" placeholder="默认音色 ID，0 表示默认">
+          <span>朗读 / 小秋对话音色（单选）</span>
+          <select v-model="form.voiceId" class="admin-select">
+            <option value="">未选择（暂停帖子朗读与小秋对话语音）</option>
+            <option v-for="voice in availableVoices" :key="voice.id" :value="String(voice.id)">
+              {{ voice.name || `音色 #${voice.id}` }} · ID {{ voice.id }}
+            </option>
+          </select>
+          <small class="admin-table__muted">帖子「听帖子」与小秋对话固定使用这一种音色，不再来回切换。</small>
         </label>
         <label class="admin-field">
           <span>文本语言</span>
@@ -264,9 +270,9 @@ onMounted(load)
           </select>
         </label>
         <div class="admin-field admin-field--full">
-          <span>开放音色</span>
+          <span>音乐合成开放音色（可多选）</span>
           <div class="admin-voice-toolbar">
-            <span class="admin-table__muted">已选择 {{ form.allowedVoiceIds.length }} / {{ availableVoices.length }} 个；未选择时不开放任何音色。</span>
+            <span class="admin-table__muted">已选择 {{ form.allowedVoiceIds.length }} / {{ availableVoices.length }} 个；用户在 AI 音乐合成里可切换这些音色，未选择时不开放音乐合成。建议只勾选已训练翻唱（RVC）模型的音色。</span>
             <div class="admin-table__actions">
               <button type="button" class="admin-btn admin-btn--secondary admin-btn--sm" :disabled="!availableVoices.length || allVoicesSelected" @click="selectAllVoices">
                 全选

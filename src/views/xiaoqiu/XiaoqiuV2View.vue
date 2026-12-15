@@ -239,17 +239,6 @@ onBeforeUnmount(() => {
           <button v-if="!floating" class="xq-icon-btn xq-topbar__desktop-action" type="button" aria-label="和小秋猜拳" @click="gameOpen = true">
             <Icon icon="tabler:device-game-pad" width="18" height="18" />
           </button>
-          <select
-            v-if="!floating && voice.enabled.value && voice.voices.value.length > 1"
-            class="xq-voice-select xq-topbar__desktop-action"
-            :value="voice.voiceId.value"
-            aria-label="选择小秋音色"
-            @change="voice.setVoice(Number(($event.target as HTMLSelectElement).value))"
-          >
-            <option v-for="item in voice.voices.value" :key="item.id" :value="item.id">
-              {{ item.name }}
-            </option>
-          </select>
           <button
             v-if="!floating && features.isEnabled('xiaoqiu.voice.enabled')"
             class="xq-icon-btn"
@@ -342,14 +331,6 @@ onBeforeUnmount(() => {
               <Icon icon="tabler:device-game-pad" width="18" height="18" />
               和小秋猜拳
             </button>
-            <label v-if="voice.enabled.value && voice.voices.value.length > 1" class="xq-more-menu__voice">
-              <span>小秋音色</span>
-              <select :value="voice.voiceId.value" aria-label="选择小秋音色" @change="voice.setVoice(Number(($event.target as HTMLSelectElement).value))">
-                <option v-for="item in voice.voices.value" :key="item.id" :value="item.id">
-                  {{ item.name }}
-                </option>
-              </select>
-            </label>
             <button
               v-if="features.isEnabled('xiaoqiu.voice.enabled')"
               class="xq-more-menu__item"
@@ -437,7 +418,7 @@ onBeforeUnmount(() => {
         class="xq-voice-notice"
       >
         <Icon icon="tabler:volume-off" width="15" height="15" />
-        <span>语音服务尚未配置。配置后点击顶部听筒即可自动朗读回答。</span>
+        <span>语音服务尚未配置，或管理员尚未配置朗读音色。配置后点击顶部听筒即可自动朗读回答。</span>
         <RouterLink v-if="userInfo.email.trim().toLowerCase() === 'ssemarket@163.com'" to="/admin/voice">
           去配置
         </RouterLink>

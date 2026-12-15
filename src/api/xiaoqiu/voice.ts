@@ -13,9 +13,12 @@ export interface VoiceOptionVoice {
 export interface VoiceOptions {
   enabled: boolean
   configured: boolean
+  /** 音乐合成可切换的开放音色 */
   voices: VoiceOptionVoice[]
   languages: string[]
+  /** 朗读 / 小秋对话固定使用的单一音色 */
   default_voice_id: number
+  default_voice_name?: string
   text_lang: string
 }
 

@@ -19,8 +19,6 @@ const playing = ref(false)
 const loading = ref(false)
 const error = ref('')
 const cacheHit = ref<boolean | null>(null)
-const pickerOpen = ref(false)
-const selectedVoiceId = ref(0)
 
 let audio: HTMLAudioElement | null = null
 let objectUrl = ''
@@ -31,41 +29,24 @@ let mounted = true
 let activeAudio: HTMLAudioElement | null = null
 let stopActive: (() => void) | null = null
 
-const available = computed(() => options.value?.enabled === true && options.value.configured)
-const multipleVoices = computed(() => (options.value?.voices.length || 0) > 1)
-const selectedVoice = computed(() => options.value?.voices.find(voice => voice.id === selectedVoiceId.value))
+// 朗读固定使用管理员单独配置的单一音色（来回切换音色会重载模型，很慢）
+const readingVoiceId = computed(() => options.value?.default_voice_id || 0)
+const readingVoiceName = computed(() => options.value?.default_voice_name || '默认声音')
+const available = computed(() => options.value?.enabled === true && options.value.configured && readingVoiceId.value > 0)
 const buttonLabel = computed(() => {
   if (loading.value)
     return '正在合成语音…'
   if (playing.value)
     return '停止朗读'
-  if (!available.value)
-    return options.value?.configured ? '管理员尚未开放可用音色' : '管理员尚未配置语音服务'
+  if (!available.value) {
+    if (!options.value?.configured || !options.value?.enabled)
+      return '管理员尚未配置语音服务'
+    return '管理员尚未配置朗读音色'
+  }
   if (error.value)
     return '朗读失败，点击重试'
   return '朗读这篇帖子'
 })
-
-function readSavedVoice() {
-  try {
-    const saved = Number(localStorage.getItem('post-voice-id'))
-    return Number.isInteger(saved) && saved > 0 ? saved : 0
-  }
-  catch {
-    return 0
-  }
-}
-
-function syncSelectedVoice() {
-  const voices = options.value?.voices || []
-  const saved = readSavedVoice()
-  if (voices.some(voice => voice.id === saved))
-    selectedVoiceId.value = saved
-  else if (voices.some(voice => voice.id === options.value?.default_voice_id))
-    selectedVoiceId.value = options.value!.default_voice_id
-  else
-    selectedVoiceId.value = voices[0]?.id || 0
-}
 
 async function loadOptions() {
   if (optionsLoading.value)
@@ -77,9 +58,11 @@ async function loadOptions() {
     if (!mounted)
       return
     options.value = result
-    syncSelectedVoice()
-    if (!available.value)
-      error.value = result.configured ? '管理员尚未开放可用音色' : '管理员尚未配置语音服务'
+    if (!available.value) {
+      error.value = result.configured && result.enabled
+        ? '管理员尚未配置朗读音色'
+        : '管理员尚未配置语音服务'
+    }
   }
   catch (cause) {
     if (mounted)
@@ -139,15 +122,11 @@ async function togglePlayback() {
   loading.value = true
   error.value = ''
   cacheHit.value = null
-  pickerOpen.value = false
 
   try {
-    const voiceId = options.value?.voices.some(voice => voice.id === selectedVoiceId.value)
-      ? selectedVoiceId.value
-      : undefined
     const { response, cacheHit: hit } = await synthesizePostSpeech({
       post_id: props.postId,
-      voice_id: voiceId || undefined,
+      voice_id: readingVoiceId.value || undefined,
     })
     if (!mounted || version !== requestVersion) {
       await response.body?.cancel()
@@ -191,29 +170,6 @@ async function togglePlayback() {
   }
 }
 
-function chooseVoice(event: Event) {
-  const select = event.target as HTMLSelectElement
-  const id = Number(select.value)
-  if (!options.value?.voices.some(voice => voice.id === id))
-    return
-  stopPlayback()
-  error.value = ''
-  cacheHit.value = null
-  selectedVoiceId.value = id
-  try {
-    localStorage.setItem('post-voice-id', String(id))
-  }
-  catch {
-    // ignore storage errors
-  }
-}
-
-function closePicker(event: MouseEvent) {
-  const root = (event.currentTarget as HTMLElement).closest('.post-audio')
-  if (root && !root.contains(event.target as Node))
-    pickerOpen.value = false
-}
-
 watch(() => props.postId, () => {
   stopPlayback()
   error.value = ''
@@ -223,13 +179,11 @@ watch(() => props.postId, () => {
 onMounted(() => {
   if (features.isEnabled('xiaoqiu.voice.enabled'))
     void loadOptions()
-  document.addEventListener('click', closePicker)
 })
 
 onBeforeUnmount(() => {
   mounted = false
   stopPlayback()
-  document.removeEventListener('click', closePicker)
 })
 </script>
 
@@ -262,30 +216,6 @@ onBeforeUnmount(() => {
           {{ loading ? '准备中' : playing ? '停止朗读' : error && available ? '重试' : '听帖子' }}
         </span>
       </button>
-      <button
-        v-if="multipleVoices"
-        type="button"
-        class="post-audio__voice-toggle"
-        :aria-label="`选择朗读声音，当前${selectedVoice?.name || '默认声音'}`"
-        :aria-expanded="pickerOpen"
-        title="选择朗读声音"
-        @click="pickerOpen = !pickerOpen"
-      >
-        <Icon icon="tabler:chevron-down" width="13" height="13" />
-      </button>
-
-      <span v-if="pickerOpen" class="post-audio__picker">
-        <label :for="`post-voice-${postId}`">朗读声音</label>
-        <select
-          :id="`post-voice-${postId}`"
-          :value="selectedVoiceId"
-          @change="chooseVoice"
-        >
-          <option v-for="voice in options?.voices || []" :key="voice.id" :value="voice.id">
-            {{ voice.name }}{{ voice.description ? ` · ${voice.description}` : '' }}
-          </option>
-        </select>
-      </span>
     </span>
 
     <span v-if="!compact" class="post-audio__meta" role="status" aria-live="polite">
@@ -294,7 +224,7 @@ onBeforeUnmount(() => {
         <Icon icon="tabler:bolt" width="12" height="12" />
         已使用缓存语音
       </span>
-      <span v-else-if="playing && selectedVoice">{{ selectedVoice.name }} · 正在朗读</span>
+      <span v-else-if="playing">{{ readingVoiceName }} · 正在朗读</span>
       <span v-else-if="optionsLoading">正在读取可用声音…</span>
     </span>
   </span>
