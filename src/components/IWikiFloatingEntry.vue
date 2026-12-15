@@ -203,11 +203,18 @@ function dismiss() {
     left: max(12px, env(safe-area-inset-left, 0px));
   }
 
+  .iwiki-floating-entry {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  /* 视觉上收小，实际点按范围仍由 ::after 向外扩到 40px 以上 */
   .iwiki-floating-entry__close {
-    top: -10px;
-    right: -10px;
-    width: 32px;
-    height: 32px;
+    top: -8px;
+    right: -8px;
+    width: 22px;
+    height: 22px;
   }
 
   .iwiki-floating-entry__logo {
