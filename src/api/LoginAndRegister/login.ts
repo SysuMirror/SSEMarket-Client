@@ -17,7 +17,7 @@ async function userLogin(userEmail: string, userPassword: string): Promise<{ tok
       },
       body: {
         email: userEmail,
-        password: setPassword(userPassword, '16bit secret key'),
+        password: setPassword(userPassword),
       },
     }, false)
     if (!res)
