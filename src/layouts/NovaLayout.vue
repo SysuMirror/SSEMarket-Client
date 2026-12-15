@@ -98,6 +98,8 @@ watch(() => route.fullPath, () => {
 
 // 沉浸式只用于手机；桌面端始终保留常驻侧栏和顶栏，详情页也是正常页面。
 const isImmersive = computed(() => !isPC.value && route.meta.immersive === true)
+// 帖子详情页自带返回/作者顶栏，不再叠加全局顶栏
+const hideTopbar = computed(() => isImmersive.value || route.name === 'Postdetail')
 
 watch([isPC, collapsed, isImmersive], () => {
   document.body.classList.toggle('nova-sidebar-open', isPC.value && !isImmersive.value)
@@ -359,7 +361,7 @@ onBeforeUnmount(() => {
       <div class="nova-side-decoration nova-side-decoration--right" aria-hidden="true">
         <span>SSE MARKET</span>
       </div>
-      <header v-show="!isImmersive" class="nova-topbar">
+      <header v-show="!hideTopbar" class="nova-topbar">
         <button class="nova-icon-btn nova-menu-btn" aria-label="打开导航" @click="navOpen = true">
           <Icon icon="tabler:menu-2" width="20" height="20" />
         </button>
