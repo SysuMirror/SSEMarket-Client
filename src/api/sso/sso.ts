@@ -1,4 +1,4 @@
-import { setPassword } from '@/api/LoginAndRegister/utils'
+import { encodePassword } from '@/api/LoginAndRegister/password'
 import { requestFunc } from '@/api/req'
 
 const apiUrl = import.meta.env.VITE_API_BASE_URL
@@ -201,7 +201,7 @@ export async function ssoBind(ticket: string, email: string, password: string): 
   const res = await requestFunc('/sso/bind', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: { ticket, email, password: setPassword(password, '16bit secret key') },
+    body: { ticket, email, password: encodePassword(password) },
   }, false)
   if (!res)
     return null
@@ -243,7 +243,7 @@ export async function ssoUnbind(password: string): Promise<boolean> {
   const res = await requestFunc('/sso/unbind', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: { password: setPassword(password, '16bit secret key') },
+    body: { password: encodePassword(password) },
   }, true)
   return !!res && res.ok
 }

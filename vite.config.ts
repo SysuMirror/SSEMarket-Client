@@ -70,10 +70,6 @@ export default defineConfig({
             return 'prismjs'
           }
 
-          if (id.includes('crypto-js')) {
-            return 'cryptoJs'
-          }
-
           if (id.includes('pdfjs-dist')) {
             return 'pdfjs'
           }

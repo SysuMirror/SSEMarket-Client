@@ -1,5 +1,5 @@
 import { requestFunc } from '../req'
-import { setPassword } from './utils'
+import { encodePassword } from './password'
 
 async function userRegister(
   CDKey: string,
@@ -21,8 +21,8 @@ async function userRegister(
           CDKey,
           email,
           name,
-          password: setPassword(password1, '16bit secret key'),
-          password2: setPassword(password2, '16bit secret key'),
+          password: encodePassword(password1),
+          password2: encodePassword(password2),
           phone: '',
           valiCode,
         },

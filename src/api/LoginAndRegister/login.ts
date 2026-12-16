@@ -1,5 +1,5 @@
 import { requestFunc } from '../req'
-import { setPassword } from './utils'
+import { encodePassword } from './password'
 
 /**
  *
@@ -17,7 +17,7 @@ async function userLogin(userEmail: string, userPassword: string): Promise<{ tok
       },
       body: {
         email: userEmail,
-        password: setPassword(userPassword, '16bit secret key'),
+        password: encodePassword(userPassword),
       },
     }, false)
     if (!res)

@@ -1,6 +1,6 @@
 import { showMsg } from '@/components/MessageBox'
 import { requestFunc } from '../req'
-import { setPassword } from './utils'
+import { encodePassword } from './password'
 
 /**
  * @description
@@ -18,8 +18,8 @@ async function updatePassword(email: string, password1: string, password2: strin
       },
       body: {
         email,
-        password: setPassword(password1, '16bit secret key'),
-        password2: setPassword(password2, '16bit secret key'),
+        password: encodePassword(password1),
+        password2: encodePassword(password2),
         valiCode,
       },
     }, false)
