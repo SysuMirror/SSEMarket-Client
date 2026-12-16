@@ -52,6 +52,30 @@ const avatarSrc = computed(() => {
   return u || defaultAvatar.value
 })
 
+// —— 内容标签页：动态 / 勋章 ——
+const activeTab = ref<'posts' | 'badges'>('posts')
+type ProfileTab = 'posts' | 'badges'
+const postsTabRef = ref<HTMLButtonElement | null>(null)
+const badgesTabRef = ref<HTMLButtonElement | null>(null)
+
+function focusTab(tab: ProfileTab) {
+  activeTab.value = tab
+  const el = tab === 'posts' ? postsTabRef.value : badgesTabRef.value
+  el?.focus()
+}
+
+/** 标签栏键盘导航：左右方向键在两项间切换，Home / End 直达首尾。 */
+function onTabKeydown(event: KeyboardEvent, current: ProfileTab) {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault()
+    focusTab(current === 'posts' ? 'badges' : 'posts')
+  }
+  else if (event.key === 'Home' || event.key === 'End') {
+    event.preventDefault()
+    focusTab(event.key === 'Home' ? 'posts' : 'badges')
+  }
+}
+
 const levelLabel = computed(() => {
   if (!user.value)
     return ''
@@ -250,8 +274,6 @@ const displayedBadges = computed<Badge[]>(() => {
   return state.badges.filter(badge => keep.has(badge.badgeID))
 })
 
-const showBadgeWall = computed(() => isSelf.value || displayedBadges.value.length > 0)
-
 function badgeToWorn(state: MyBadges, userID: number) {
   const badge = state.badges.find(b => b.badgeID === state.wornBadgeId)
   return badge
@@ -381,12 +403,6 @@ const postsEmpty = computed(() => {
   )
 })
 
-const postsSectionTitle = computed(() => {
-  if (isSelf.value)
-    return '我的动态'
-  return 'TA 的动态'
-})
-
 async function fetchProfilePostTotal() {
   if (!user.value?.userID)
     return
@@ -486,102 +502,115 @@ function onAvatarError(e: Event) {
   if (el.src !== defaultAvatar.value)
     el.src = defaultAvatar.value
 }
+
+/** 点击 UID 复制到剪贴板（不安全上下文下给出手动复制提示）。 */
+async function copyUid() {
+  const uid = user.value?.userID
+  if (!uid)
+    return
+  try {
+    await navigator.clipboard.writeText(String(uid))
+    showMsg('已复制 UID')
+  }
+  catch {
+    showMsg('复制失败，请手动选择 UID')
+  }
+}
 </script>
 
 <template>
   <div v-if="user" class="profile-page">
-    <!-- 企业微信风格：顶部藏青色色块（主人可换成图床图片并调透明度） -->
-    <div class="profile-banner-wrap">
-      <div
-        class="profile-banner"
-        :class="{ 'profile-banner--image': bannerDisplayUrl }"
-        :style="profileBannerPageStyle"
-      >
-        <!-- 有图时：模糊底衬填满余量 + 主图 contain 完整显示 + 底部渐变接入页面底色 -->
-        <template v-if="bannerDisplayUrl">
-          <img
-            class="profile-banner__backdrop"
-            :src="bannerDisplayUrl"
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-          >
-          <img
-            class="profile-banner__photo"
-            :src="bannerDisplayUrl"
-            alt="主页背景"
-            decoding="async"
-          >
-          <div class="profile-banner__fade" />
-        </template>
+    <!-- 主页头部卡片：banner + 身份信息 + 操作 -->
+    <section class="profile-hero">
+      <div class="profile-banner-wrap">
+        <div
+          class="profile-banner"
+          :class="{ 'profile-banner--image': bannerDisplayUrl }"
+          :style="profileBannerPageStyle"
+        >
+          <!-- 有图时：模糊底衬填满余量 + 主图 contain 完整显示 + 底部渐变接入卡片底色 -->
+          <template v-if="bannerDisplayUrl">
+            <img
+              class="profile-banner__backdrop"
+              :src="bannerDisplayUrl"
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+            >
+            <img
+              class="profile-banner__photo"
+              :src="bannerDisplayUrl"
+              alt="主页背景"
+              decoding="async"
+            >
+            <div class="profile-banner__fade" />
+          </template>
+        </div>
+        <button
+          v-if="isSelf"
+          type="button"
+          class="profile-banner__edit"
+          @click="openBannerSettings"
+        >
+          <Icon icon="tabler:photo-edit" width="14" height="14" aria-hidden="true" />
+          <span>设置背景</span>
+        </button>
       </div>
-      <button
-        v-if="isSelf"
-        type="button"
-        class="profile-banner__edit"
-        @click="openBannerSettings"
-      >
-        设置背景
-      </button>
-    </div>
 
-    <!-- 头像 + 名称区域：半悬浮在 banner 上 -->
-    <div class="profile-avatar-zone">
-      <img
-        class="profile-avatar-zone__img"
-        :src="avatarSrc"
-        :alt="user.name || '头像'"
-        loading="lazy"
-        decoding="async"
-        @error="onAvatarError"
-      >
-      <h1 class="profile-avatar-zone__name">
-        {{ user.name || '未命名用户' }}
-      </h1>
-      <div class="profile-avatar-zone__badges">
-        <span class="profile-badge" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
-      </div>
-    </div>
+      <div class="profile-hero__body">
+        <div class="profile-hero__identity">
+          <img
+            class="profile-avatar"
+            :src="avatarSrc"
+            :alt="user.name || '头像'"
+            loading="lazy"
+            decoding="async"
+            @error="onAvatarError"
+          >
+          <div class="profile-hero__text">
+            <div class="profile-hero__name-row">
+              <h1 class="profile-hero__name">
+                {{ user.name || '未命名用户' }}
+              </h1>
+              <span class="profile-level" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
+            </div>
+            <p v-if="user.intro" class="profile-hero__intro">
+              {{ user.intro }}
+            </p>
+          </div>
+        </div>
 
-    <!-- 操作栏 -->
-    <div class="profile-actions">
-      <button v-if="!isSelf" type="button" class="profile-actions__btn" @click="navigateChat">
-        <Icon icon="tabler:message-circle" width="20" height="20" aria-hidden="true" />
-        <span>发私信</span>
-      </button>
-      <button v-if="isSelf" type="button" class="profile-actions__btn" @click="handleDownloadApp">
-        <Icon icon="tabler:download" width="20" height="20" aria-hidden="true" />
-        <span>下载 App</span>
-      </button>
-    </div>
-
-    <NovaApplicationCard v-if="isSelf" />
-
-    <!-- 信息卡片：iOS 设置式分组列表 -->
-    <div class="profile-group">
-      <div v-if="user.intro" class="profile-row">
-        <Icon icon="tabler:quote" class="profile-row__icon" width="20" height="20" aria-hidden="true" />
-        <div class="profile-row__body">
-          <p class="profile-row__label">
-            简介
-          </p>
-          <p class="profile-row__value">
-            {{ user.intro }}
-          </p>
+        <div class="profile-hero__actions">
+          <button v-if="!isSelf" type="button" class="profile-action-btn" @click="navigateChat">
+            <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
+            <span>发私信</span>
+          </button>
+          <button v-if="isSelf" type="button" class="profile-action-btn" @click="handleDownloadApp">
+            <Icon icon="tabler:download" width="16" height="16" aria-hidden="true" />
+            <span>下载 App</span>
+          </button>
         </div>
       </div>
+    </section>
 
-      <div class="profile-row">
-        <Icon icon="tabler:trophy" class="profile-row__icon" width="20" height="20" aria-hidden="true" />
-        <div class="profile-row__body">
-          <p class="profile-row__label">
-            经验值
-          </p>
-          <div class="profile-row__exp">
-            <span class="profile-row__value">{{ user.score ?? 0 }} / {{ expTarget }}</span>
-            <div class="profile-exp-bar">
-              <div class="profile-exp-bar__fill" :style="{ width: `${expPercent}%` }" />
-            </div>
+    <!-- 精简信息条：经验值 / 币 / UID -->
+    <div class="profile-stats">
+      <div class="profile-stat profile-stat--exp">
+        <span class="profile-stat__label">
+          <Icon icon="tabler:trophy" width="14" height="14" aria-hidden="true" />
+          经验值
+        </span>
+        <div class="profile-stat__exp-line">
+          <span class="profile-stat__value">{{ user.score ?? 0 }} / {{ expTarget }}</span>
+          <div
+            class="profile-exp-bar"
+            role="progressbar"
+            :aria-valuenow="expPercent"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="经验值进度"
+          >
+            <div class="profile-exp-bar__fill" :style="{ width: `${expPercent}%` }" />
           </div>
         </div>
       </div>
@@ -589,44 +618,129 @@ function onAvatarError(e: Event) {
       <button
         v-if="showCoins"
         type="button"
-        class="profile-row profile-row--clickable"
+        class="profile-stat profile-stat--action"
+        title="查看币发放规则"
         @click="coinRulesOpen = true"
       >
-        <Icon icon="tabler:coin" class="profile-row__icon" width="20" height="20" aria-hidden="true" />
-        <div class="profile-row__body">
-          <p class="profile-row__label">
-            币
-          </p>
-          <p class="profile-row__value profile-row__value--coin">
-            {{ user.coins }} 币 · 点击查看发放规则
-          </p>
-        </div>
-        <Icon icon="tabler:chevron-right" class="profile-row__chevron" width="18" height="18" aria-hidden="true" />
+        <span class="profile-stat__label">
+          <Icon icon="tabler:coin" width="14" height="14" aria-hidden="true" />
+          币
+        </span>
+        <span class="profile-stat__value-line">
+          <span class="profile-stat__value profile-stat__value--coin">{{ user.coins }} 币</span>
+          <Icon icon="tabler:chevron-right" class="profile-stat__icon" width="15" height="15" aria-hidden="true" />
+        </span>
       </button>
 
-      <div class="profile-row">
-        <Icon icon="tabler:id-badge-2" class="profile-row__icon" width="20" height="20" aria-hidden="true" />
-        <div class="profile-row__body">
-          <p class="profile-row__label">
-            UID
-          </p>
-          <p class="profile-row__value">
-            {{ user.userID }}
-          </p>
-        </div>
-      </div>
+      <button
+        type="button"
+        class="profile-stat profile-stat--action"
+        :title="`复制 UID ${user.userID}`"
+        @click="copyUid"
+      >
+        <span class="profile-stat__label">
+          <Icon icon="tabler:id-badge-2" width="14" height="14" aria-hidden="true" />
+          UID
+        </span>
+        <span class="profile-stat__value-line">
+          <span class="profile-stat__value">{{ user.userID }}</span>
+          <Icon icon="tabler:copy" class="profile-stat__icon" width="14" height="14" aria-hidden="true" />
+        </span>
+      </button>
     </div>
 
-    <!-- 勋章墙 -->
-    <section v-if="showBadgeWall" class="profile-badges">
-      <div class="profile-badges__head">
-        <h2 class="profile-badges__title">
-          <Icon icon="tabler:award" width="18" height="18" aria-hidden="true" />
-          勋章墙
-          <span v-if="ownedBadges.length" class="profile-badges__count">{{ ownedBadges.length }}</span>
-        </h2>
+    <!-- Nova 新版申请（仅本人） -->
+    <div v-if="isSelf" class="profile-nova">
+      <NovaApplicationCard />
+    </div>
+
+    <!-- 内容标签页 -->
+    <div class="profile-tabs" role="tablist" aria-label="个人主页内容">
+      <button
+        id="profile-tab-posts"
+        ref="postsTabRef"
+        type="button"
+        role="tab"
+        class="profile-tabs__tab"
+        :class="{ 'profile-tabs__tab--active': activeTab === 'posts' }"
+        :aria-selected="activeTab === 'posts'"
+        aria-controls="profile-panel-posts"
+        :tabindex="activeTab === 'posts' ? 0 : -1"
+        @click="activeTab = 'posts'"
+        @keydown="onTabKeydown($event, 'posts')"
+      >
+        <Icon icon="tabler:notes" width="16" height="16" aria-hidden="true" />
+        <span>动态</span>
+        <span v-if="showPostHistory && profileTotal > 0" class="profile-tabs__count">{{ profileTotal }}</span>
+      </button>
+      <button
+        id="profile-tab-badges"
+        ref="badgesTabRef"
+        type="button"
+        role="tab"
+        class="profile-tabs__tab"
+        :class="{ 'profile-tabs__tab--active': activeTab === 'badges' }"
+        :aria-selected="activeTab === 'badges'"
+        aria-controls="profile-panel-badges"
+        :tabindex="activeTab === 'badges' ? 0 : -1"
+        @click="activeTab = 'badges'"
+        @keydown="onTabKeydown($event, 'badges')"
+      >
+        <Icon icon="tabler:award" width="16" height="16" aria-hidden="true" />
+        <span>勋章</span>
+        <span v-if="displayedBadges.length" class="profile-tabs__count">{{ displayedBadges.length }}</span>
+      </button>
+    </div>
+
+    <!-- 动态面板 -->
+    <section
+      v-if="activeTab === 'posts'"
+      id="profile-panel-posts"
+      class="profile-panel"
+      role="tabpanel"
+      aria-labelledby="profile-tab-posts"
+      tabindex="0"
+    >
+      <template v-if="showPostHistory">
+        <div v-if="postsEmpty" class="profile-empty">
+          <Icon icon="tabler:notes-off" width="36" height="36" aria-hidden="true" />
+          <p>还没有帖子</p>
+        </div>
+        <div v-else class="profile-feed">
+          <PostList
+            :posts="profilePosts"
+            post-type="post"
+            :is-dense="true"
+            :is-loading="profileLoading"
+            :has-more="profileHasMore"
+            @bottom="loadMoreProfilePosts"
+          />
+        </div>
+      </template>
+
+      <div v-else class="profile-hidden">
+        <Icon icon="tabler:eye-off" width="32" height="32" aria-hidden="true" />
+        <p class="profile-hidden__title">
+          发帖记录已隐藏
+        </p>
+        <p class="profile-hidden__hint">
+          该用户关闭了动态展示
+        </p>
+      </div>
+    </section>
+
+    <!-- 勋章面板 -->
+    <section
+      v-else
+      id="profile-panel-badges"
+      class="profile-panel profile-badges"
+      role="tabpanel"
+      aria-labelledby="profile-tab-badges"
+      tabindex="0"
+    >
+      <div v-if="isSelf" class="profile-badges__toolbar">
+        <span class="profile-badges__hint">主页勋章墙展示的勋章</span>
         <button
-          v-if="isSelf"
           type="button"
           class="profile-badges__manage"
           @click="openBadgeManager"
@@ -652,60 +766,25 @@ function onAvatarError(e: Event) {
       </p>
     </section>
 
-    <!-- 动态列表 -->
-    <div v-if="showPostHistory" class="profile-posts">
-      <div class="profile-posts__head">
-        <h2 class="profile-posts__title">
-          {{ postsSectionTitle }}
-        </h2>
-        <span v-if="profileTotal > 0" class="profile-posts__count">{{ profileTotal }} 条</span>
-      </div>
-
-      <div v-if="postsEmpty" class="profile-empty">
-        <Icon icon="tabler:notes-off" width="36" height="36" aria-hidden="true" />
-        <p>还没有帖子</p>
-      </div>
-      <div v-else class="profile-feed">
-        <PostList
-          :posts="profilePosts"
-          post-type="post"
-          :is-dense="true"
-          :is-loading="profileLoading"
-          :has-more="profileHasMore"
-          @bottom="loadMoreProfilePosts"
-        />
-      </div>
-    </div>
-
-    <div v-else class="profile-hidden">
-      <Icon icon="tabler:eye-off" width="32" height="32" aria-hidden="true" />
-      <p class="profile-hidden__title">
-        发帖记录已隐藏
-      </p>
-      <p class="profile-hidden__hint">
-        该用户关闭了动态展示
-      </p>
-    </div>
-
     <!-- 主页背景设置弹窗（Teleport 到 body：否则会被 .app-main 的 stacking context 压在底栏下面） -->
     <Teleport to="body">
-      <div v-if="bannerSettingsOpen" class="banner-modal-mask" @click.self="closeBannerSettings">
-        <section class="banner-modal" role="dialog" aria-modal="true" aria-label="设置主页背景">
-          <header class="banner-modal__head">
+      <div v-if="bannerSettingsOpen" class="profile-modal-mask" @click.self="closeBannerSettings">
+        <section class="profile-modal profile-modal--banner" role="dialog" aria-modal="true" aria-label="设置主页背景">
+          <header class="profile-modal__head">
             <div>
-              <h2 class="banner-modal__title">
+              <h2 class="profile-modal__title">
                 主页背景
               </h2>
-              <p class="banner-modal__hint">
+              <p class="profile-modal__hint">
                 上传图床上图片；拖动不透明度时上方栏板实时预览，访客看到的是同一效果。
               </p>
             </div>
-            <button type="button" class="banner-modal__close" aria-label="关闭" @click="closeBannerSettings">
+            <button type="button" class="profile-modal__close" aria-label="关闭" @click="closeBannerSettings">
               ×
             </button>
           </header>
 
-          <div class="banner-modal__body">
+          <div class="profile-modal__body">
             <div class="banner-modal__preview" :style="profileBannerStyle">
               <span v-if="!bannerDraftUrl">默认渐变背景</span>
             </div>
@@ -766,10 +845,10 @@ function onAvatarError(e: Event) {
             </p>
           </div>
 
-          <footer class="banner-modal__foot">
+          <footer class="profile-modal__foot">
             <button
               type="button"
-              class="banner-modal__btn"
+              class="profile-modal__btn"
               :disabled="bannerUploading || bannerSaving"
               @click="closeBannerSettings"
             >
@@ -777,7 +856,7 @@ function onAvatarError(e: Event) {
             </button>
             <button
               type="button"
-              class="banner-modal__btn banner-modal__btn--primary"
+              class="profile-modal__btn profile-modal__btn--primary"
               :disabled="bannerUploading || bannerSaving"
               @click="saveBannerSettings"
             >
@@ -790,23 +869,23 @@ function onAvatarError(e: Event) {
 
     <!-- 勋章管理弹窗 -->
     <Teleport to="body">
-      <div v-if="badgeManageOpen" class="badge-modal-mask" @click.self="closeBadgeManager">
-        <section class="badge-modal" role="dialog" aria-modal="true" aria-label="管理我的勋章">
-          <header class="badge-modal__head">
+      <div v-if="badgeManageOpen" class="profile-modal-mask" @click.self="closeBadgeManager">
+        <section class="profile-modal profile-modal--badge" role="dialog" aria-modal="true" aria-label="管理我的勋章">
+          <header class="profile-modal__head">
             <div>
-              <h2 class="badge-modal__title">
+              <h2 class="profile-modal__title">
                 我的勋章
               </h2>
-              <p class="badge-modal__hint">
+              <p class="profile-modal__hint">
                 对外只挂 1 枚；主页可多选，默认全部展示。
               </p>
             </div>
-            <button type="button" class="badge-modal__close" aria-label="关闭" @click="closeBadgeManager">
+            <button type="button" class="profile-modal__close" aria-label="关闭" @click="closeBadgeManager">
               ×
             </button>
           </header>
 
-          <div v-if="ownedBadges.length" class="badge-modal__body">
+          <div v-if="ownedBadges.length" class="profile-modal__body">
             <section class="badge-modal__section">
               <div class="badge-modal__section-head">
                 <h3>对外展示</h3>
@@ -877,13 +956,13 @@ function onAvatarError(e: Event) {
             还没有获得勋章
           </p>
 
-          <footer class="badge-modal__foot">
-            <button type="button" class="badge-modal__btn" :disabled="badgeSaving" @click="closeBadgeManager">
+          <footer class="profile-modal__foot">
+            <button type="button" class="profile-modal__btn" :disabled="badgeSaving" @click="closeBadgeManager">
               取消
             </button>
             <button
               type="button"
-              class="badge-modal__btn badge-modal__btn--primary"
+              class="profile-modal__btn profile-modal__btn--primary"
               :disabled="badgeSaving"
               @click="saveBadgeSelection"
             >
@@ -896,7 +975,7 @@ function onAvatarError(e: Event) {
 
     <!-- 币发放规则弹窗 -->
     <Teleport to="body">
-      <div v-if="coinRulesOpen" class="coin-rules-mask" @click.self="coinRulesOpen = false">
+      <div v-if="coinRulesOpen" class="profile-modal-mask" @click.self="coinRulesOpen = false">
         <div class="coin-rules" role="dialog" aria-modal="true" aria-label="币发放规则">
           <h2 class="coin-rules__title">
             <Icon icon="tabler:coin" width="18" height="18" aria-hidden="true" />
@@ -931,26 +1010,34 @@ function onAvatarError(e: Event) {
 <style scoped lang="scss">
 .profile-page {
   width: 100%;
-  max-width: 720px;
+  max-width: 920px;
   margin: 0 auto;
-  padding: 0 0 2rem;
+  padding: 0 12px 2rem;
   box-sizing: border-box;
   min-height: 100%;
   color: var(--color-text);
   background: var(--color-bg);
 }
 
-/* —— 顶部 banner：默认藏青渐变，主人可换成图床图片并调透明度 —— */
+/* —— 头部卡片：banner + 身份 + 操作 —— */
+.profile-hero {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl, 12px);
+  background: var(--color-card, #fff);
+  box-shadow: var(--color-card-shadow);
+  overflow: hidden;
+}
+
 .profile-banner-wrap {
   position: relative;
-  flex-shrink: 0;
 }
 
 .profile-banner {
   position: relative;
   width: 100%;
   /* 没设图时的兜底：维持原来的藏青渐变横条 */
-  height: 120px;
+  height: clamp(112px, 18vw, 176px);
   background: linear-gradient(135deg, var(--accent) 0%, #1e293b 100%);
   overflow: hidden;
   transition:
@@ -958,8 +1045,7 @@ function onAvatarError(e: Event) {
     aspect-ratio 0.3s ease;
 }
 
-/* 有图时高度交给内联 aspect-ratio（按图片自身比例算），这里必须解除固定高度。
-   写成两段选择器是为了压过文件末尾 @media 里的 .profile-banner { height: 100px }。 */
+/* 有图时高度交给内联 aspect-ratio（按图片自身比例算），这里必须解除固定高度。 */
 .profile-banner.profile-banner--image {
   height: auto;
 }
@@ -987,14 +1073,14 @@ function onAvatarError(e: Event) {
   pointer-events: none;
 }
 
-/* 底部渐变：把图片和页面底色缝合（--color-bg），消除硬切边 */
+/* 底部渐变：把图片和卡片底色缝合（--color-card），消除硬切边 */
 .profile-banner__fade {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 64px;
-  background: linear-gradient(to bottom, transparent, var(--color-bg));
+  height: 56px;
+  background: linear-gradient(to bottom, transparent, var(--color-card, #fff));
   pointer-events: none;
 }
 
@@ -1003,50 +1089,531 @@ function onAvatarError(e: Event) {
   top: 10px;
   right: 12px;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 5px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: var(--radius-full, 999px);
+  background: rgba(15, 23, 42, 0.45);
   color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    background: rgba(15, 23, 42, 0.65);
+    border-color: rgba(255, 255, 255, 0.6);
+    color: #fff;
+  }
+
+  &:active {
+    transform: none;
+  }
+}
+
+.profile-hero__body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 0 20px 18px;
+}
+
+.profile-hero__identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-avatar {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: 88px;
+  height: 88px;
+  margin-top: -44px;
+  border: 4px solid var(--color-card, #fff);
+  border-radius: 50%;
+  background: var(--color-bg);
+  object-fit: cover;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+
+.profile-hero__text {
+  min-width: 0;
+  padding-top: 12px;
+}
+
+.profile-hero__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.profile-hero__name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+  word-break: break-word;
+}
+
+.profile-level {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-full, 999px);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.profile-hero__intro {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary, #475569);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.profile-hero__actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.profile-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: var(--radius-full, 999px);
+  background: var(--accent);
+  color: var(--color-button, #fff);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--accent-hover);
+    color: var(--color-button, #fff);
+  }
+}
+
+/* —— 精简信息条：经验值 / 币 / UID —— */
+.profile-stats {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl, 12px);
+  background: var(--color-card, #fff);
+  box-shadow: var(--color-card-shadow);
+}
+
+.profile-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-weight: 500;
+  text-align: left;
+  line-height: 1.4;
+  transition: background 0.15s ease;
+
+  &--exp {
+    flex: 1 1 220px;
+  }
+
+  &--action {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-hover);
+      color: var(--color-text);
+    }
+  }
+}
+
+.profile-stat__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.profile-stat__exp-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.profile-stat__value-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-stat__value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &--coin {
+    color: var(--color-level, #b45309);
+  }
+}
+
+.profile-stat__icon {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.profile-exp-bar {
+  flex: 1 1 80px;
+  min-width: 60px;
+  height: 5px;
+  border-radius: var(--radius-full, 999px);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.profile-exp-bar__fill {
+  height: 100%;
+  border-radius: var(--radius-full, 999px);
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+/* —— Nova 申请卡片：贴合页面宽度，压缩留白 —— */
+.profile-nova {
+  margin-top: 12px;
+
+  :deep(.nova-application-card) {
+    max-width: 100%;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: var(--radius-xl, 12px);
+  }
+}
+
+/* —— 内容标签页 —— */
+.profile-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.profile-tabs__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: var(--radius-md, 8px) var(--radius-md, 8px) 0 0;
+  background: transparent;
+  color: var(--color-text-secondary, #475569);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    transform: scaleX(0);
+    transition: transform 0.18s ease;
+  }
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  &:active {
+    transform: none;
+    opacity: 1;
+  }
+
+  &--active,
+  &--active:hover {
+    color: var(--accent);
+
+    &::after {
+      transform: scaleX(1);
+    }
+  }
+}
+
+.profile-tabs__count {
+  padding: 1px 7px;
+  border-radius: var(--radius-full, 999px);
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-tabs__tab--active .profile-tabs__count {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.profile-panel {
+  margin-top: 12px;
+}
+
+.profile-panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xl, 12px);
+}
+
+/* —— 动态列表 —— */
+.profile-feed {
+  :deep(.mx-a) {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  :deep(.my-2) {
+    margin-top: 6px !important;
+    margin-bottom: 6px !important;
+  }
+
+  :deep(.my-2:first-child) {
+    margin-top: 0 !important;
+  }
+
+  :deep(.bottomDiv) {
+    padding: 12px 0 6px;
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+}
+
+.profile-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 2.5rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl, 12px);
+  background: var(--color-card, #fff);
+  box-shadow: var(--color-card-shadow);
+  color: var(--color-text-muted);
+
+  p {
+    margin: 0;
+    font-size: 14px;
+  }
+}
+
+/* —— 隐藏动态 —— */
+.profile-hidden {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl, 12px);
+  background: var(--color-card, #fff);
+  box-shadow: var(--color-card-shadow);
+  color: var(--color-text-muted);
+
+  .profile-hidden__title {
+    margin: 8px 0 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .profile-hidden__hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+}
+
+/* —— 勋章墙 —— */
+.profile-badges {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl, 12px);
+  background: var(--color-card, #fff);
+  box-shadow: var(--color-card-shadow);
+}
+
+.profile-badges__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.profile-badges__hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.profile-badges__manage {
+  padding: 4px 12px;
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
+  border-radius: var(--radius-full, 999px);
+  background: transparent;
+  color: var(--color-text-secondary, #475569);
   font-size: 12px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
   transition:
     background 0.15s ease,
+    color 0.15s ease,
     border-color 0.15s ease;
 
   &:hover {
-    background: rgba(15, 23, 42, 0.55);
-    border-color: #fff;
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 }
 
-/* —— 主页背景设置弹窗 —— */
-.banner-modal-mask {
+.profile-badges__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 10px 8px;
+}
+
+.profile-badges__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 4px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  text-align: center;
+}
+
+.profile-badges__img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(30, 51, 92, 0.16));
+}
+
+.profile-badges__name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--color-text-secondary, #475569);
+  word-break: break-word;
+}
+
+.profile-badges__empty {
+  margin: 0;
+  padding: 18px 0 6px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* —— 弹窗通用外壳（主页背景 / 勋章管理共用） —— */
+.profile-modal-mask {
   position: fixed;
   inset: 0;
+  /* 移动端底部导航 z-index 2000；弹窗必须盖在它上面，否则保存按钮点不到。 */
   z-index: 7000;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   padding: 16px;
   background: rgba(15, 23, 42, 0.5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.banner-modal {
+.profile-modal {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 480px;
-  max-height: 88vh;
+  max-width: 540px;
+  max-height: min(88vh, 720px);
+  max-height: min(88dvh, 720px);
   border-radius: 16px;
   background: var(--color-card, #fff);
   box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
   overflow: hidden;
+
+  &--banner {
+    max-width: 480px;
+  }
 }
 
-.banner-modal__head {
+.profile-modal__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1055,21 +1622,21 @@ function onAvatarError(e: Event) {
   border-bottom: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
 }
 
-.banner-modal__title {
+.profile-modal__title {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
   color: var(--color-text);
 }
 
-.banner-modal__hint {
+.profile-modal__hint {
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 1.5;
   color: var(--color-text-muted);
 }
 
-.banner-modal__close {
+.profile-modal__close {
   flex-shrink: 0;
   width: 30px;
   height: 30px;
@@ -1088,13 +1655,60 @@ function onAvatarError(e: Event) {
   }
 }
 
-.banner-modal__body {
-  flex: 1;
+.profile-modal__body {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 14px 18px;
 }
 
+.profile-modal__foot {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
+}
+
+.profile-modal__btn {
+  padding: 8px 18px;
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-secondary, #475569);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-border-strong, rgba(71, 85, 105, 0.2));
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  &--primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--color-button, #fff);
+
+    &:not(:disabled):hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--color-button, #fff);
+    }
+  }
+}
+
+/* —— 主页背景设置弹窗内容 —— */
 .banner-modal__preview {
   display: flex;
   align-items: center;
@@ -1135,6 +1749,7 @@ function onAvatarError(e: Event) {
 
   &:hover {
     background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
   }
 
   &--busy {
@@ -1165,6 +1780,7 @@ function onAvatarError(e: Event) {
 
   &:hover {
     border-color: var(--color-error, #ef4444);
+    background: transparent;
     color: var(--color-error, #ef4444);
   }
 }
@@ -1213,275 +1829,7 @@ function onAvatarError(e: Event) {
   color: var(--color-text-secondary, #475569);
 }
 
-.banner-modal__foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 18px 16px;
-  border-top: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
-}
-
-.banner-modal__btn {
-  padding: 8px 18px;
-  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
-  border-radius: 9px;
-  background: transparent;
-  color: var(--color-text-secondary, #475569);
-  font-size: 13px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-
-  &--primary {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: #fff;
-
-    &:not(:disabled):hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-    }
-  }
-}
-
-/* —— 头像区域 —— */
-.profile-avatar-zone {
-  /* banner 现在自带 position:relative，头像区必须抬到它上面，
-     否则负 margin 上移的头像上半部分会被栏板盖住。 */
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: -48px;
-  padding: 0 16px;
-}
-
-.profile-avatar-zone__img {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 4px solid var(--color-card, #fff);
-  background: var(--color-bg);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.profile-avatar-zone__name {
-  margin: 12px 0 6px;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--color-text);
-  text-align: center;
-  word-break: break-word;
-}
-
-.profile-avatar-zone__badges {
-  display: flex;
-  gap: 6px;
-}
-
-.profile-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: var(--radius-full, 999px);
-  font-size: 12px;
-  font-weight: 500;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-/* —— 勋章墙 —— */
-.profile-badges {
-  margin: 0 12px 12px;
-  padding: 14px 16px 16px;
-  border-radius: var(--radius-lg, 8px);
-  background: var(--color-card, #fff);
-  box-shadow: var(--color-card-shadow);
-}
-
-.profile-badges__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.profile-badges__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.profile-badges__count {
-  padding: 1px 7px;
-  border-radius: var(--radius-full, 999px);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.profile-badges__manage {
-  padding: 4px 12px;
-  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
-  border-radius: var(--radius-full, 999px);
-  background: transparent;
-  color: var(--color-text-secondary, #475569);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease;
-
-  &:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-}
-
-.profile-badges__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 10px 8px;
-  margin-top: 12px;
-}
-
-.profile-badges__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 4px 6px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
-  text-align: center;
-}
-
-.profile-badges__img {
-  width: 64px;
-  height: 64px;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 5px rgba(30, 51, 92, 0.16));
-}
-
-.profile-badges__name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--color-text-secondary, #475569);
-  word-break: break-word;
-}
-
-.profile-badges__empty,
-.profile-badges__loading {
-  margin: 12px 0 0;
-  padding: 10px 0 2px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-/* —— 勋章管理弹窗 —— */
-.badge-modal-mask {
-  position: fixed;
-  inset: 0;
-  /* 移动端底部导航 z-index 2000；弹窗必须盖在它上面，否则保存按钮点不到。 */
-  z-index: 7000;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  max-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(15, 23, 42, 0.5);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.badge-modal {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 540px;
-  max-height: min(84vh, 720px);
-  max-height: min(84dvh, 720px);
-  border-radius: 16px;
-  background: var(--color-card, #fff);
-  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
-  overflow: hidden;
-}
-
-.badge-modal__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
-}
-
-.badge-modal__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.badge-modal__hint {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-
-.badge-modal__close {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: 22px;
-  line-height: 1;
-  font-family: inherit;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--color-border, rgba(71, 85, 105, 0.12));
-    color: var(--color-text);
-  }
-}
-
-.badge-modal__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  padding: 14px 18px;
-}
-
+/* —— 勋章管理弹窗内容 —— */
 .badge-modal__section + .badge-modal__section {
   margin-top: 16px;
   padding-top: 14px;
@@ -1521,6 +1869,7 @@ function onAvatarError(e: Event) {
 
   &:hover {
     border-color: var(--accent);
+    background: transparent;
     color: var(--accent);
   }
 
@@ -1599,7 +1948,7 @@ function onAvatarError(e: Event) {
   height: 16px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--color-button, #fff);
   font-size: 10px;
   font-weight: 700;
   opacity: 0;
@@ -1622,189 +1971,7 @@ function onAvatarError(e: Event) {
   text-align: center;
 }
 
-.badge-modal__foot {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
-}
-
-.badge-modal__btn {
-  padding: 8px 18px;
-  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
-  border-radius: 9px;
-  background: transparent;
-  color: var(--color-text-secondary, #475569);
-  font-size: 13px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-
-  &--primary {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: #fff;
-
-    &:not(:disabled):hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-    }
-  }
-}
-
-/* —— 操作栏 —— */
-.profile-actions {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  padding: 16px;
-}
-
-.profile-actions__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 24px;
-  border-radius: var(--radius-md, 8px);
-  border: none;
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-
-  &:hover {
-    background: var(--accent-hover);
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
-}
-
-/* —— iOS 设置式分组列表 —— */
-.profile-group {
-  background: var(--color-card, #fff);
-  border-radius: var(--radius-lg, 8px);
-  box-shadow: var(--color-card-shadow);
-  margin: 0 12px 12px;
-  overflow: hidden;
-}
-
-.profile-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border);
-
-  &:last-child {
-    border-bottom: none;
-  }
-}
-
-.profile-row__icon {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-  margin-top: 2px;
-}
-
-.profile-row__body {
-  min-width: 0;
-  flex: 1;
-}
-
-.profile-row__label {
-  margin: 0 0 2px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-  line-height: 1.4;
-}
-
-.profile-row__value {
-  margin: 0;
-  font-size: 14px;
-  color: var(--color-text);
-  line-height: 1.5;
-  word-break: break-word;
-  white-space: pre-wrap;
-}
-
-.profile-row__exp {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.profile-exp-bar {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--color-border);
-  overflow: hidden;
-}
-
-.profile-exp-bar__fill {
-  height: 100%;
-  border-radius: 3px;
-  background: var(--accent);
-  transition: width 0.3s ease;
-}
-
-/* —— 币行（可点击弹规则） —— */
-.profile-row--clickable {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  width: 100%;
-  padding: 14px 16px;
-  border: none;
-  border-bottom: 1px solid var(--color-border);
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  font-family: inherit;
-  -webkit-tap-highlight-color: transparent;
-
-  &:hover {
-    background: var(--accent-soft, rgba(44, 61, 86, 0.05));
-  }
-}
-
-.profile-row__value--coin {
-  color: #b45309;
-  font-weight: 600;
-}
-
-.profile-row__chevron {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-  margin-top: 2px;
-}
-
 /* —— 币规则弹窗 —— */
-.coin-rules-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 7000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(15, 23, 42, 0.45);
-}
-
 .coin-rules {
   width: 100%;
   max-width: 420px;
@@ -1832,7 +1999,7 @@ function onAvatarError(e: Event) {
   color: var(--color-text, #1e293b);
 
   strong {
-    color: #b45309;
+    color: var(--color-level, #b45309);
   }
 }
 
@@ -1870,127 +2037,119 @@ function onAvatarError(e: Event) {
   border: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
   border-radius: var(--radius-md, 8px);
   background: var(--color-card, #fff);
+  color: var(--color-text-secondary, #475569);
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-text-secondary, #475569);
   cursor: pointer;
   font-family: inherit;
 
   &:hover {
     background: var(--accent-soft, rgba(44, 61, 86, 0.05));
-  }
-}
-
-/* —— 动态列表 —— */
-.profile-posts {
-  padding: 0 12px;
-}
-
-.profile-posts__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 4px 8px;
-}
-
-.profile-posts__title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.profile-posts__count {
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.profile-feed {
-  :deep(.mx-a) {
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-
-  :deep(.my-2) {
-    margin-top: 6px !important;
-    margin-bottom: 6px !important;
-  }
-
-  :deep(.my-2:first-child) {
-    margin-top: 0 !important;
-  }
-
-  :deep(.bottomDiv) {
-    padding: 12px 0 6px;
-    font-size: 13px;
-    color: var(--color-text-muted);
-  }
-}
-
-.profile-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 2.5rem 1rem;
-  color: var(--color-text-muted);
-
-  p {
-    margin: 0;
-    font-size: 14px;
-  }
-}
-
-/* —— 隐藏动态 —— */
-.profile-hidden {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 2.5rem 1.5rem;
-  margin: 0 12px;
-  background: var(--color-card, #fff);
-  border-radius: var(--radius-lg, 8px);
-  box-shadow: var(--color-card-shadow);
-  color: var(--color-text-muted);
-
-  .profile-hidden__title {
-    margin: 8px 0 4px;
-    font-size: 15px;
-    font-weight: 600;
     color: var(--color-text);
   }
+}
 
-  .profile-hidden__hint {
-    margin: 0;
+/* 暗色模式：徽章投影加深一点，避免亮底阴影发灰 */
+body.dark-mode .profile-badges__img {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+}
+
+@media screen and (max-width: 768px) {
+  .profile-page {
+    padding: 0 10px 1.5rem;
+  }
+
+  .profile-hero__body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 0 14px 14px;
+  }
+
+  .profile-hero__identity {
+    gap: 12px;
+  }
+
+  .profile-avatar {
+    width: 72px;
+    height: 72px;
+    margin-top: -32px;
+    border-width: 3px;
+  }
+
+  .profile-hero__text {
+    padding-top: 8px;
+  }
+
+  .profile-hero__name {
+    font-size: 1.125rem;
+  }
+
+  .profile-hero__intro {
+    margin-top: 4px;
+  }
+
+  .profile-hero__actions {
+    align-self: flex-start;
+    padding-top: 0;
+  }
+
+  .profile-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 10px 12px;
+  }
+
+  .profile-stat {
+    padding: 4px 0;
+  }
+
+  .profile-stat--exp {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+  }
+
+  .profile-tabs {
+    margin-top: 12px;
+  }
+
+  .profile-tabs__tab {
+    padding: 9px 12px;
     font-size: 13px;
-    color: var(--color-text-muted);
+  }
+
+  .profile-badges {
+    padding: 12px;
+  }
+
+  .profile-modal-mask {
+    align-items: flex-end;
+    padding: 10px;
+  }
+
+  .profile-modal {
+    max-height: calc(100dvh - 20px);
+    border-radius: 16px 16px 12px 12px;
+  }
+
+  .badge-picker {
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
   }
 }
 
 @media screen and (max-width: 480px) {
-  .profile-banner {
-    height: 100px;
-  }
-
   .profile-banner__fade {
-    height: 48px;
+    height: 44px;
   }
 
-  .profile-avatar-zone__img {
-    width: 80px;
-    height: 80px;
-  }
-
-  .profile-avatar-zone__name {
-    font-size: 1.125rem;
-  }
-
-  .profile-badges {
-    padding: 12px 12px 14px;
+  .profile-banner__edit {
+    top: 8px;
+    right: 10px;
+    padding: 4px 10px;
+    font-size: 11px;
   }
 
   .profile-badges__grid {
@@ -2001,29 +2160,6 @@ function onAvatarError(e: Event) {
   .profile-badges__img {
     width: 56px;
     height: 56px;
-  }
-
-  .profile-banner__edit {
-    top: 8px;
-    right: 10px;
-    padding: 4px 10px;
-    font-size: 11px;
-  }
-
-  .badge-modal-mask,
-  .banner-modal-mask {
-    align-items: flex-end;
-    padding: 10px;
-  }
-
-  .badge-modal,
-  .banner-modal {
-    max-height: calc(100dvh - 20px);
-    border-radius: 16px 16px 12px 12px;
-  }
-
-  .badge-picker {
-    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
   }
 }
 </style>
