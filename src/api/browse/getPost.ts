@@ -165,10 +165,6 @@ export interface getPostsNumObject {
   timeTo?: string
 }
 
-export interface getPostsNumResponse {
-  Postcount: number
-}
-
 /***
  * @description 获取当前分区和搜索条件下的帖子数量，课程专区无论是否有tag都只返回所有数量
  * @param {string} partition 分区

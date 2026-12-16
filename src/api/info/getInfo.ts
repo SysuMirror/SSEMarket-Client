@@ -1,12 +1,5 @@
 import { requestFunc } from '../req'
 
-export interface getInfoResponse {
-  code: number
-  data: {
-    user: UserInfo
-  } | null
-}
-
 export interface UserInfo {
   userID: number
   name: string

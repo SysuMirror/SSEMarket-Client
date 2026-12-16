@@ -9,7 +9,6 @@ import CommentSortSwitch from '@/components/CommentSortSwitch.vue'
 import { showImg } from '@/components/ImageShower'
 import { showMsg } from '@/components/MessageBox'
 import RatingDetailCard from '@/components/rating/RatingDetailCard.vue'
-import { useUserStore } from '@/store/userStore'
 import { strHandler } from '@/utils/strHandler'
 import { setTitle } from '@/utils/title'
 
@@ -19,7 +18,6 @@ const RatingCommentCard = defineAsyncComponent(() => import('@/components/rating
 
 const route = useRoute()
 const router = useRouter()
-const { userInfo } = useUserStore()
 
 const post = ref<RatingPostDetail | null>(null)
 const comments = ref<RatingComment[]>([])

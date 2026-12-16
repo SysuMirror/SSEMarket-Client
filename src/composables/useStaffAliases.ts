@@ -1,6 +1,5 @@
-import type { Ref } from 'vue'
 import type { StaffAlias } from '@/api/staff/staff'
-import { computed, ref, unref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { listStaffAliases, threadStaffAliases } from '@/api/staff/staff'
 import { primeMentionCache } from './useMentionResolve'
 
@@ -72,19 +71,4 @@ export async function fetchThreadStaffAliases(postID: number): Promise<StaffAlia
   threadCache.set(postID, list)
   primeAliases(list)
   return list
-}
-
-/** 响应式版本：postID 变化自动重新取（用于常驻展示的场合） */
-export function useThreadStaffAliases(postID: number | Ref<number>) {
-  const out = ref<StaffAlias[]>([])
-  watch(
-    () => unref(postID),
-    async (id) => {
-      const list = await fetchThreadStaffAliases(id)
-      if (unref(postID) === id)
-        out.value = list
-    },
-    { immediate: true },
-  )
-  return out
 }

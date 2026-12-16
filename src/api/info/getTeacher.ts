@@ -1,13 +1,5 @@
 import { requestFunc } from '../req'
 
-export interface getTeachersResponse {
-  code: number
-  data: {
-    tags: Tag[]
-  } | null
-  msg: string
-}
-
 export interface Tag {
   TagID: number
   Name: string

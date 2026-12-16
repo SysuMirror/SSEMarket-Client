@@ -42,27 +42,3 @@ export async function sendPresenceHeartbeat(
     return null
   }
 }
-
-/** 只读取在线人数，不写入活跃记录（用于页面首次渲染前的占位刷新）。 */
-export async function fetchPresenceStats(
-  scene: PresenceScene,
-  targetID = 0,
-): Promise<PresenceSnapshot | null> {
-  try {
-    const res = await requestFunc('/auth/presence/stats', {
-      method: 'GET',
-      headers: {},
-      query: scene === 'home' ? { scene } : { scene, targetID: String(targetID) },
-    }, true)
-    if (!res?.ok)
-      return null
-    const json = await res.json()
-    if (json.code !== 200 || !json.data)
-      return null
-    return json.data as PresenceSnapshot
-  }
-  catch (e) {
-    console.error('presence stats failed', e)
-    return null
-  }
-}

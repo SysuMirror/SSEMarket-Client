@@ -16,12 +16,6 @@ export interface ResumeItem {
   createdAt: string
 }
 
-export interface ResumePreviewResult {
-  code: number
-  data: { fileURL: string, fileName: string, canPreview: boolean }
-  msg: string
-}
-
 export interface ResumeUploadResult {
   code: number
   data: { resumeID: number }

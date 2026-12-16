@@ -38,13 +38,6 @@ export interface LotteryPrizeInput {
   wishKeyword?: string
 }
 
-async function parseResponse<T>(res: Response): Promise<T | null> {
-  const json = await res.json()
-  if (!res.ok || json.code !== 200)
-    return null
-  return json.data as T
-}
-
 export async function createLotteryPost(params: {
   title: string
   content: string
@@ -95,16 +88,4 @@ export async function participateLottery(postID: number, userTelephone: string):
     return { ok: false, msg: '请求失败' }
   const json = await res.json()
   return { ok: json.code === 200, msg: json.msg || (json.code === 200 ? '参与成功' : '参与失败') }
-}
-
-export async function checkLotteryParticipated(postID: number, userTelephone: string): Promise<boolean> {
-  const res = await requestFunc('/auth/lottery/checkParticipated', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: { postID, userTelephone },
-  }, true)
-  if (!res)
-    return false
-  const data = await parseResponse<{ participated: boolean }>(res)
-  return data?.participated ?? false
 }

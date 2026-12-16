@@ -17,15 +17,13 @@ const revision = ref(0)
 
 let scheduled = false
 let flushing = false
-let flushTimer: ReturnType<typeof setTimeout> | null = null
 
 function scheduleFlush() {
   if (scheduled)
     return
   scheduled = true
-  flushTimer = setTimeout(() => {
+  setTimeout(() => {
     scheduled = false
-    flushTimer = null
     void flush()
   }, 24)
 }
@@ -94,16 +92,4 @@ export function useWornBadge(userID: Ref<number> | ComputedRef<number> | number)
       return null
     return cache.get(id.value) ?? null
   })
-}
-
-/** 仅供测试/退出登录时清理缓存。 */
-export function clearWornBadgeCache() {
-  if (flushTimer) {
-    clearTimeout(flushTimer)
-    flushTimer = null
-    scheduled = false
-  }
-  cache.clear()
-  pending.clear()
-  revision.value++
 }

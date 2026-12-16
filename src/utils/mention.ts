@@ -11,11 +11,6 @@
  * 解析期(parseMentionTokens)按空格分词生成多词候选喂后端,兼容含空格昵称。
  */
 
-/** 贪婪捕获:@ 后连续的任何非空白、非 @、非 < 字符(用于兼容导出与未知高亮) */
-const MENTION_CAPTURE = String.raw`@([^\s@<]+)`
-
-export const MENTION_PATTERN = new RegExp(MENTION_CAPTURE, 'g')
-
 /** 边界标点集合(中英文):名称后紧跟这些字符即视为名称结束 */
 const PUNCT_RE = /[，。！？、；：“”‘’（）【】《》…～·,.!?;:\])}:]/
 
@@ -39,23 +34,6 @@ function isBoundaryChar(ch: string | undefined): boolean {
 function knownNamesSorted(nameToUserId: Record<string, number>): string[] {
   return Object.keys(nameToUserId)
     .filter(n => n && nameToUserId[n] > 0)
-    .sort((a, b) => b.length - a.length)
-}
-
-/** 解析阶段候选昵称:全量 + 每个标点前/后各切一刀(去重,长名优先) */
-export function mentionCandidates(captured: string): string[] {
-  const cur = captured.trim()
-  if (!cur)
-    return []
-  const set = new Set<string>([cur])
-  for (let i = 0; i < cur.length; i++) {
-    if (PUNCT_RE.test(cur[i])) {
-      set.add(cur.slice(0, i))
-      set.add(cur.slice(0, i + 1))
-    }
-  }
-  return [...set]
-    .filter(Boolean)
     .sort((a, b) => b.length - a.length)
 }
 
