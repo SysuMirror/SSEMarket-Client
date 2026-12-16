@@ -5,6 +5,7 @@ import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchLatestAppRelease } from '@/api/appReleases'
+import { getFrontendNovaEligibility } from '@/api/frontendApplication'
 import { getSelfAllInfo, normalizeAllInfo } from '@/api/info/getInfo'
 import { updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
 import { ssoLogout } from '@/api/sso/sso'
@@ -14,6 +15,7 @@ import { SettingsHero } from '@/components/settings'
 import { useUserStore } from '@/store/userStore'
 import { APP_PLATFORM_LABELS, APP_RELEASE_PLATFORM_ORDER } from '@/utils/appRelease'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
+import { switchFrontendPackage } from '@/utils/frontendPackage'
 import { levelClassHandler, levelExpHandler, titleNameHandler } from '@/utils/level'
 
 const router = useRouter()
@@ -38,6 +40,7 @@ const defaultAvatar = defaultAvatarFor(userInfo.userID)
 const avatarSrc = ref(defaultAvatar)
 const avatarUploading = ref(false)
 const appRelease = ref<AppRelease | null>(null)
+const novaEligible = ref(false)
 
 const score = computed(() => allInfo.value.score ?? 0)
 const expTarget = computed(() => {
@@ -151,37 +154,50 @@ interface MenuItem {
   action: () => void
 }
 
-const serviceItems = computed<MenuItem[]>(() => [
-  {
-    key: 'appearance',
-    label: '外观与皮肤',
-    hint: '网站皮肤、全站背景、节日表情墙',
-    icon: 'tabler:palette',
-    action: () => go('/me/appearance'),
-  },
-  {
-    key: 'recommend',
-    label: '推荐流',
-    hint: '默认 / 为你推荐 / 按时间',
-    icon: 'tabler:sparkles',
-    action: () => go('/me/recommend'),
-  },
-  {
-    key: 'badges',
-    label: '我的勋章',
-    hint: '查看已获得的勋章与展示设置',
-    icon: 'tabler:award',
-    action: () => go('/me/badges'),
-  },
-  {
-    key: 'download',
-    label: '下载 App',
-    hint: appRelease.value ? `${APP_RELEASE_PLATFORM_ORDER.filter(p => appRelease.value?.platforms[p]?.url).map(p => APP_PLATFORM_LABELS[p] ?? p).join(' / ')}` : 'Android / Windows / Linux',
-    value: appRelease.value ? `v${appRelease.value.version}` : '',
-    icon: 'tabler:download',
-    action: () => go('/me/download'),
-  },
-])
+const serviceItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = []
+  if (novaEligible.value) {
+    items.push({
+      key: 'nova',
+      label: '前往新版',
+      hint: '切换到 Nova 新前端',
+      icon: 'tabler:rocket',
+      action: () => switchFrontendPackage('nova'),
+    })
+  }
+  items.push(
+    {
+      key: 'appearance',
+      label: '外观与皮肤',
+      hint: '网站皮肤、全站背景、节日表情墙',
+      icon: 'tabler:palette',
+      action: () => go('/me/appearance'),
+    },
+    {
+      key: 'recommend',
+      label: '推荐流',
+      hint: '默认 / 为你推荐 / 按时间',
+      icon: 'tabler:sparkles',
+      action: () => go('/me/recommend'),
+    },
+    {
+      key: 'badges',
+      label: '我的勋章',
+      hint: '查看已获得的勋章与展示设置',
+      icon: 'tabler:award',
+      action: () => go('/me/badges'),
+    },
+    {
+      key: 'download',
+      label: '下载 App',
+      hint: appRelease.value ? `${APP_RELEASE_PLATFORM_ORDER.filter(p => appRelease.value?.platforms[p]?.url).map(p => APP_PLATFORM_LABELS[p] ?? p).join(' / ')}` : 'Android / Windows / Linux',
+      value: appRelease.value ? `v${appRelease.value.version}` : '',
+      icon: 'tabler:download',
+      action: () => go('/me/download'),
+    },
+  )
+  return items
+})
 
 const accountItems: MenuItem[] = [
   {
@@ -240,6 +256,12 @@ async function logout() {
 
 onMounted(async () => {
   await loadSelfInfo()
+  void getFrontendNovaEligibility()
+    .then((eligibility) => {
+      if (eligibility?.eligible)
+        novaEligible.value = true
+    })
+    .catch(() => {})
   void fetchLatestAppRelease().then((release) => {
     if (release)
       appRelease.value = release
