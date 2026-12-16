@@ -52,30 +52,6 @@ const avatarSrc = computed(() => {
   return u || defaultAvatar.value
 })
 
-// —— 内容标签页：动态 / 勋章 ——
-const activeTab = ref<'posts' | 'badges'>('posts')
-type ProfileTab = 'posts' | 'badges'
-const postsTabRef = ref<HTMLButtonElement | null>(null)
-const badgesTabRef = ref<HTMLButtonElement | null>(null)
-
-function focusTab(tab: ProfileTab) {
-  activeTab.value = tab
-  const el = tab === 'posts' ? postsTabRef.value : badgesTabRef.value
-  el?.focus()
-}
-
-/** 标签栏键盘导航：左右方向键在两项间切换，Home / End 直达首尾。 */
-function onTabKeydown(event: KeyboardEvent, current: ProfileTab) {
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-    event.preventDefault()
-    focusTab(current === 'posts' ? 'badges' : 'posts')
-  }
-  else if (event.key === 'Home' || event.key === 'End') {
-    event.preventDefault()
-    focusTab(event.key === 'Home' ? 'posts' : 'badges')
-  }
-}
-
 const levelLabel = computed(() => {
   if (!user.value)
     return ''
@@ -114,62 +90,6 @@ const profileBannerStyle = computed<Record<string, string>>(() => {
   const style: Record<string, string> = { opacity: String(bannerOpacity.value) }
   if (bannerDisplayUrl.value)
     style.backgroundImage = `url("${bannerDisplayUrl.value.replace(/"/g, '%22')}")`
-  return style
-})
-
-/**
- * 页面栏板的高度不再写死 120px，而是跟着图片自身比例走。
- *
- * 原来的写法是固定 120px + background-size: cover：720 宽的页面里它是 6:1 的细条，
- * 3:2 的照片只有四分之一能露出来，剩下全被裁掉，底部还硬切到页面底色。
- *
- * 现在：
- *  - 比例收在 [1.5, 2.6]：1.5 覆盖 3:2 手机横图，2.6 覆盖常见宽幅；
- *  - 落在区间内时容器比例 == 图片比例，配合 object-fit: contain 零裁剪；图片自己铺满，没有留白；
- *  - 超出区间（竖图 / 超宽图）由同一张图的模糊放大版填满余量，既不裁主体也不出现空白。
- */
-const BANNER_MIN_RATIO = 1.5
-const BANNER_MAX_RATIO = 2.6
-/** 比例未知时的兜底值：图片还没探测完先按 16:9 占位，避免先闪一条细边再撑开。 */
-const BANNER_FALLBACK_RATIO = 16 / 9
-
-/** 原始宽高比缓存：url -> ratio，来回切换不重复探测。 */
-const bannerRatioCache = new Map<string, number>()
-const bannerRatio = ref(0)
-
-watch(bannerDisplayUrl, (url) => {
-  if (!url) {
-    bannerRatio.value = 0
-    return
-  }
-  const cached = bannerRatioCache.get(url)
-  if (cached) {
-    bannerRatio.value = cached
-    return
-  }
-  bannerRatio.value = 0
-  const probe = new Image()
-  probe.decoding = 'async'
-  probe.onload = () => {
-    const ratio = probe.naturalWidth / probe.naturalHeight
-    if (!Number.isFinite(ratio) || ratio <= 0)
-      return
-    bannerRatioCache.set(url, ratio)
-    // 探测期间可能已经换了图，只认当前这张
-    if (bannerDisplayUrl.value === url)
-      bannerRatio.value = ratio
-  }
-  probe.src = url
-}, { immediate: true })
-
-/** 页面栏板样式：不透明度 + 由图片比例推出的 aspect-ratio。 */
-const profileBannerPageStyle = computed<Record<string, string>>(() => {
-  const style: Record<string, string> = { opacity: String(bannerOpacity.value) }
-  if (!bannerDisplayUrl.value)
-    return style
-  const ratio = bannerRatio.value || BANNER_FALLBACK_RATIO
-  const clamped = Math.min(BANNER_MAX_RATIO, Math.max(BANNER_MIN_RATIO, ratio))
-  style.aspectRatio = String(Math.round(clamped * 1000) / 1000)
   return style
 })
 
@@ -525,8 +445,7 @@ async function copyUid() {
       <div class="profile-banner-wrap">
         <div
           class="profile-banner"
-          :class="{ 'profile-banner--image': bannerDisplayUrl }"
-          :style="profileBannerPageStyle"
+          :style="{ opacity: bannerOpacity }"
         >
           <!-- 有图时：模糊底衬填满余量 + 主图 contain 完整显示 + 底部渐变接入卡片底色 -->
           <template v-if="bannerDisplayUrl">
@@ -552,41 +471,39 @@ async function copyUid() {
           class="profile-banner__edit"
           @click="openBannerSettings"
         >
-          <Icon icon="tabler:photo-edit" width="14" height="14" aria-hidden="true" />
+          <Icon icon="tabler:photo-edit" width="13" height="13" aria-hidden="true" />
           <span>设置背景</span>
         </button>
       </div>
 
       <div class="profile-hero__body">
-        <div class="profile-hero__identity">
-          <img
-            class="profile-avatar"
-            :src="avatarSrc"
-            :alt="user.name || '头像'"
-            loading="lazy"
-            decoding="async"
-            @error="onAvatarError"
-          >
-          <div class="profile-hero__text">
-            <div class="profile-hero__name-row">
-              <h1 class="profile-hero__name">
-                {{ user.name || '未命名用户' }}
-              </h1>
-              <span class="profile-level" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
-            </div>
-            <p v-if="user.intro" class="profile-hero__intro">
-              {{ user.intro }}
-            </p>
+        <img
+          class="profile-avatar"
+          :src="avatarSrc"
+          :alt="user.name || '头像'"
+          loading="lazy"
+          decoding="async"
+          @error="onAvatarError"
+        >
+        <div class="profile-hero__text">
+          <div class="profile-hero__name-row">
+            <h1 class="profile-hero__name">
+              {{ user.name || '未命名用户' }}
+            </h1>
+            <span class="profile-level" :class="levelClassHandler(user.score)">{{ levelLabel }}</span>
           </div>
+          <p v-if="user.intro" class="profile-hero__intro">
+            {{ user.intro }}
+          </p>
         </div>
 
         <div class="profile-hero__actions">
           <button v-if="!isSelf" type="button" class="profile-action-btn" @click="navigateChat">
-            <Icon icon="tabler:message-circle" width="16" height="16" aria-hidden="true" />
+            <Icon icon="tabler:message-circle" width="15" height="15" aria-hidden="true" />
             <span>发私信</span>
           </button>
           <button v-if="isSelf" type="button" class="profile-action-btn" @click="handleDownloadApp">
-            <Icon icon="tabler:download" width="16" height="16" aria-hidden="true" />
+            <Icon icon="tabler:download" width="15" height="15" aria-hidden="true" />
             <span>下载 App</span>
           </button>
         </div>
@@ -597,21 +514,19 @@ async function copyUid() {
     <div class="profile-stats">
       <div class="profile-stat profile-stat--exp">
         <span class="profile-stat__label">
-          <Icon icon="tabler:trophy" width="14" height="14" aria-hidden="true" />
+          <Icon icon="tabler:trophy" width="13" height="13" aria-hidden="true" />
           经验值
         </span>
-        <div class="profile-stat__exp-line">
-          <span class="profile-stat__value">{{ user.score ?? 0 }} / {{ expTarget }}</span>
-          <div
-            class="profile-exp-bar"
-            role="progressbar"
-            :aria-valuenow="expPercent"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-label="经验值进度"
-          >
-            <div class="profile-exp-bar__fill" :style="{ width: `${expPercent}%` }" />
-          </div>
+        <span class="profile-stat__value">{{ user.score ?? 0 }} / {{ expTarget }}</span>
+        <div
+          class="profile-exp-bar"
+          role="progressbar"
+          :aria-valuenow="expPercent"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-label="经验值进度"
+        >
+          <div class="profile-exp-bar__fill" :style="{ width: `${expPercent}%` }" />
         </div>
       </div>
 
@@ -623,13 +538,11 @@ async function copyUid() {
         @click="coinRulesOpen = true"
       >
         <span class="profile-stat__label">
-          <Icon icon="tabler:coin" width="14" height="14" aria-hidden="true" />
+          <Icon icon="tabler:coin" width="13" height="13" aria-hidden="true" />
           币
         </span>
-        <span class="profile-stat__value-line">
-          <span class="profile-stat__value profile-stat__value--coin">{{ user.coins }} 币</span>
-          <Icon icon="tabler:chevron-right" class="profile-stat__icon" width="15" height="15" aria-hidden="true" />
-        </span>
+        <span class="profile-stat__value profile-stat__value--coin">{{ user.coins }}</span>
+        <Icon icon="tabler:chevron-right" class="profile-stat__icon" width="14" height="14" aria-hidden="true" />
       </button>
 
       <button
@@ -639,13 +552,11 @@ async function copyUid() {
         @click="copyUid"
       >
         <span class="profile-stat__label">
-          <Icon icon="tabler:id-badge-2" width="14" height="14" aria-hidden="true" />
+          <Icon icon="tabler:id-badge-2" width="13" height="13" aria-hidden="true" />
           UID
         </span>
-        <span class="profile-stat__value-line">
-          <span class="profile-stat__value">{{ user.userID }}</span>
-          <Icon icon="tabler:copy" class="profile-stat__icon" width="14" height="14" aria-hidden="true" />
-        </span>
+        <span class="profile-stat__value">{{ user.userID }}</span>
+        <Icon icon="tabler:copy" class="profile-stat__icon" width="13" height="13" aria-hidden="true" />
       </button>
     </div>
 
@@ -654,95 +565,18 @@ async function copyUid() {
       <NovaApplicationCard />
     </div>
 
-    <!-- 内容标签页 -->
-    <div class="profile-tabs" role="tablist" aria-label="个人主页内容">
-      <button
-        id="profile-tab-posts"
-        ref="postsTabRef"
-        type="button"
-        role="tab"
-        class="profile-tabs__tab"
-        :class="{ 'profile-tabs__tab--active': activeTab === 'posts' }"
-        :aria-selected="activeTab === 'posts'"
-        aria-controls="profile-panel-posts"
-        :tabindex="activeTab === 'posts' ? 0 : -1"
-        @click="activeTab = 'posts'"
-        @keydown="onTabKeydown($event, 'posts')"
-      >
-        <Icon icon="tabler:notes" width="16" height="16" aria-hidden="true" />
-        <span>动态</span>
-        <span v-if="showPostHistory && profileTotal > 0" class="profile-tabs__count">{{ profileTotal }}</span>
-      </button>
-      <button
-        id="profile-tab-badges"
-        ref="badgesTabRef"
-        type="button"
-        role="tab"
-        class="profile-tabs__tab"
-        :class="{ 'profile-tabs__tab--active': activeTab === 'badges' }"
-        :aria-selected="activeTab === 'badges'"
-        aria-controls="profile-panel-badges"
-        :tabindex="activeTab === 'badges' ? 0 : -1"
-        @click="activeTab = 'badges'"
-        @keydown="onTabKeydown($event, 'badges')"
-      >
-        <Icon icon="tabler:award" width="16" height="16" aria-hidden="true" />
-        <span>勋章</span>
-        <span v-if="displayedBadges.length" class="profile-tabs__count">{{ displayedBadges.length }}</span>
-      </button>
-    </div>
-
-    <!-- 动态面板 -->
-    <section
-      v-if="activeTab === 'posts'"
-      id="profile-panel-posts"
-      class="profile-panel"
-      role="tabpanel"
-      aria-labelledby="profile-tab-posts"
-      tabindex="0"
-    >
-      <template v-if="showPostHistory">
-        <div v-if="postsEmpty" class="profile-empty">
-          <Icon icon="tabler:notes-off" width="36" height="36" aria-hidden="true" />
-          <p>还没有帖子</p>
-        </div>
-        <div v-else class="profile-feed">
-          <PostList
-            :posts="profilePosts"
-            post-type="post"
-            :is-dense="true"
-            :is-loading="profileLoading"
-            :has-more="profileHasMore"
-            @bottom="loadMoreProfilePosts"
-          />
-        </div>
-      </template>
-
-      <div v-else class="profile-hidden">
-        <Icon icon="tabler:eye-off" width="32" height="32" aria-hidden="true" />
-        <p class="profile-hidden__title">
-          发帖记录已隐藏
-        </p>
-        <p class="profile-hidden__hint">
-          该用户关闭了动态展示
-        </p>
-      </div>
-    </section>
-
-    <!-- 勋章面板 -->
-    <section
-      v-else
-      id="profile-panel-badges"
-      class="profile-panel profile-badges"
-      role="tabpanel"
-      aria-labelledby="profile-tab-badges"
-      tabindex="0"
-    >
-      <div v-if="isSelf" class="profile-badges__toolbar">
-        <span class="profile-badges__hint">主页勋章墙展示的勋章</span>
+    <!-- 勋章墙（直接展示，无需切换） -->
+    <section class="profile-section profile-badges" aria-labelledby="profile-badges-title">
+      <div class="profile-section__head">
+        <h2 id="profile-badges-title" class="profile-section__title">
+          <Icon icon="tabler:award" width="15" height="15" aria-hidden="true" />
+          勋章墙
+          <span v-if="displayedBadges.length" class="profile-section__count">{{ displayedBadges.length }}</span>
+        </h2>
         <button
+          v-if="isSelf"
           type="button"
-          class="profile-badges__manage"
+          class="profile-section__action"
           @click="openBadgeManager"
         >
           管理
@@ -764,6 +598,44 @@ async function copyUid() {
       <p v-else class="profile-badges__empty">
         {{ ownedBadges.length ? '当前主页不展示勋章，点右侧「管理」调整' : (isSelf ? '还没有获得勋章' : '暂无勋章') }}
       </p>
+    </section>
+
+    <!-- 动态 -->
+    <section class="profile-section profile-posts" aria-labelledby="profile-posts-title">
+      <div class="profile-section__head">
+        <h2 id="profile-posts-title" class="profile-section__title">
+          <Icon icon="tabler:notes" width="15" height="15" aria-hidden="true" />
+          动态
+          <span v-if="showPostHistory && profileTotal > 0" class="profile-section__count">{{ profileTotal }}</span>
+        </h2>
+      </div>
+
+      <template v-if="showPostHistory">
+        <div v-if="postsEmpty" class="profile-empty">
+          <Icon icon="tabler:notes-off" width="32" height="32" aria-hidden="true" />
+          <p>还没有帖子</p>
+        </div>
+        <div v-else class="profile-feed">
+          <PostList
+            :posts="profilePosts"
+            post-type="post"
+            :is-dense="true"
+            :is-loading="profileLoading"
+            :has-more="profileHasMore"
+            @bottom="loadMoreProfilePosts"
+          />
+        </div>
+      </template>
+
+      <div v-else class="profile-hidden">
+        <Icon icon="tabler:eye-off" width="28" height="28" aria-hidden="true" />
+        <p class="profile-hidden__title">
+          发帖记录已隐藏
+        </p>
+        <p class="profile-hidden__hint">
+          该用户关闭了动态展示
+        </p>
+      </div>
     </section>
 
     <!-- 主页背景设置弹窗（Teleport 到 body：否则会被 .app-main 的 stacking context 压在底栏下面） -->
@@ -840,7 +712,7 @@ async function copyUid() {
               </div>
             </div>
             <p class="banner-modal__note">
-              横图效果最好（3:2 ~ 2.6:1），图片会按原比例完整显示，不会裁掉主体；竖图两侧自动用模糊底衬补足。
+              横图效果最好，短栏板里图片会完整显示、不裁掉主体，两侧用模糊底衬补足。
               支持 JPG / PNG / WebP，≤15MB，上传后以图床绝对地址保存。
             </p>
           </div>
@@ -1036,28 +908,21 @@ async function copyUid() {
 .profile-banner {
   position: relative;
   width: 100%;
-  /* 没设图时的兜底：维持原来的藏青渐变横条 */
-  height: clamp(112px, 18vw, 176px);
+  /* 短栏板：桌面约 96px，窄屏略低；没设图时用藏青渐变兜底 */
+  height: clamp(88px, 10vw, 104px);
   background: linear-gradient(135deg, var(--accent) 0%, #1e293b 100%);
   overflow: hidden;
-  transition:
-    opacity 0.2s ease,
-    aspect-ratio 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
-/* 有图时高度交给内联 aspect-ratio（按图片自身比例算），这里必须解除固定高度。 */
-.profile-banner.profile-banner--image {
-  height: auto;
-}
-
-/* 模糊底衬：同一张图放大虚化，填掉 contain 在两侧/上下留下的余量，避免「大片空白」 */
+/* 模糊底衬：同一张图放大虚化，填掉 contain 在两侧留下的余量，避免空白 */
 .profile-banner__backdrop {
   position: absolute;
   inset: -8%;
   width: 116%;
   height: 116%;
   object-fit: cover;
-  filter: blur(26px) saturate(1.3) brightness(0.9);
+  filter: blur(18px) saturate(1.3) brightness(0.9);
   transform: scale(1.04);
   pointer-events: none;
 }
@@ -1079,25 +944,25 @@ async function copyUid() {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 56px;
+  height: 28px;
   background: linear-gradient(to bottom, transparent, var(--color-card, #fff));
   pointer-events: none;
 }
 
 .profile-banner__edit {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  top: 8px;
+  right: 10px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
+  gap: 4px;
+  padding: 3px 10px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: var(--radius-full, 999px);
   background: rgba(15, 23, 42, 0.45);
   color: #fff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
@@ -1123,47 +988,40 @@ async function copyUid() {
   z-index: 2;
   display: flex;
   align-items: flex-start;
-  gap: 16px;
-  padding: 0 20px 18px;
-}
-
-.profile-hero__identity {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  flex: 1;
-  min-width: 0;
+  gap: 10px;
+  padding: 0 14px 8px;
 }
 
 .profile-avatar {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  width: 88px;
-  height: 88px;
-  margin-top: -44px;
-  border: 4px solid var(--color-card, #fff);
+  width: 60px;
+  height: 60px;
+  margin-top: -30px;
+  border: 3px solid var(--color-card, #fff);
   border-radius: 50%;
   background: var(--color-bg);
   object-fit: cover;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
 }
 
 .profile-hero__text {
+  flex: 1 1 auto;
   min-width: 0;
-  padding-top: 12px;
+  padding-top: 4px;
 }
 
 .profile-hero__name-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 4px 6px;
 }
 
 .profile-hero__name {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.3;
   color: var(--color-text);
@@ -1173,22 +1031,23 @@ async function copyUid() {
 .profile-level {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
+  padding: 1px 8px;
   border-radius: var(--radius-full, 999px);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .profile-hero__intro {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--color-text-secondary, #475569);
-  white-space: pre-wrap;
-  word-break: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .profile-hero__actions {
@@ -1196,19 +1055,20 @@ async function copyUid() {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 14px;
+  padding-top: 2px;
+  margin-left: auto;
 }
 
 .profile-action-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
+  gap: 5px;
+  padding: 5px 12px;
   border: none;
   border-radius: var(--radius-full, 999px);
   background: var(--accent);
   color: var(--color-button, #fff);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   font-family: inherit;
   line-height: 1.4;
@@ -1222,41 +1082,45 @@ async function copyUid() {
   }
 }
 
-/* —— 精简信息条：经验值 / 币 / UID —— */
+/* —— 精简信息条：经验值 / 币 / UID（单行细条） —— */
 .profile-stats {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 12px;
-  padding: 6px;
+  row-gap: 2px;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 2px 6px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 12px);
+  border-radius: 10px;
   background: var(--color-card, #fff);
-  box-shadow: var(--color-card-shadow);
+  font-size: 12px;
 }
 
 .profile-stat {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 4px;
-  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
-  padding: 8px 14px;
+  padding: 3px 10px;
   border: none;
-  border-radius: var(--radius-md, 8px);
+  border-radius: 6px;
   background: transparent;
   color: var(--color-text);
   font-family: inherit;
+  font-size: 12px;
   font-weight: 500;
   text-align: left;
   line-height: 1.4;
   transition: background 0.15s ease;
 
+  & + & {
+    border-left: 1px solid var(--color-border);
+    border-radius: 0 6px 6px 0;
+  }
+
   &--exp {
-    flex: 1 1 220px;
+    flex: 1 1 240px;
   }
 
   &--action {
@@ -1272,26 +1136,13 @@ async function copyUid() {
 .profile-stat__label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: 4px;
+  flex-shrink: 0;
   color: var(--color-text-muted);
 }
 
-.profile-stat__exp-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-
-.profile-stat__value-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .profile-stat__value {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
@@ -1309,8 +1160,8 @@ async function copyUid() {
 
 .profile-exp-bar {
   flex: 1 1 80px;
-  min-width: 60px;
-  height: 5px;
+  min-width: 48px;
+  height: 4px;
   border-radius: var(--radius-full, 999px);
   background: var(--color-border);
   overflow: hidden;
@@ -1323,101 +1174,149 @@ async function copyUid() {
   transition: width 0.3s ease;
 }
 
-/* —— Nova 申请卡片：贴合页面宽度，压缩留白 —— */
+/* —— Nova 申请卡片：压成紧凑单行卡片 —— */
 .profile-nova {
-  margin-top: 12px;
+  margin-top: 8px;
 
   :deep(.nova-application-card) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
     max-width: 100%;
     margin: 0;
-    padding: 14px 16px;
-    border-radius: var(--radius-xl, 12px);
+    padding: 8px 12px;
+    border-radius: 10px;
+  }
+
+  :deep(.nova-application-card__head) {
+    flex: 1 1 280px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  :deep(.nova-application-card__head > div) {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  :deep(.nova-application-card__icon) {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border-radius: 8px;
+  }
+
+  :deep(.nova-application-card h2) {
+    flex-shrink: 0;
+    margin: 0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  :deep(.nova-application-card__head p) {
+    min-width: 0;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :deep(.nova-application-card__status) {
+    flex-shrink: 0;
+    margin-top: 0 !important;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  :deep(.nova-application-card__reason) {
+    flex: 0 1 180px;
+    width: auto;
+    min-width: 120px;
+    height: 28px;
+    margin-top: 0;
+    padding: 4px 8px;
+    font-size: 12px;
+    resize: none;
+  }
+
+  :deep(.nova-application-card__btn) {
+    flex-shrink: 0;
+    margin-top: 0;
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+
+  :deep(.nova-application-card__hint) {
+    margin-top: 0 !important;
   }
 }
 
-/* —— 内容标签页 —— */
-.profile-tabs {
-  display: flex;
-  gap: 4px;
-  margin-top: 16px;
-  border-bottom: 1px solid var(--color-border);
+/* —— 内容区块（勋章墙 / 动态，同一页面平铺） —— */
+.profile-section {
+  margin-top: 10px;
 }
 
-.profile-tabs__tab {
-  position: relative;
+.profile-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  margin-bottom: 6px;
+}
+
+.profile-section__title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 14px;
-  border: none;
-  border-radius: var(--radius-md, 8px) var(--radius-md, 8px) 0 0;
-  background: transparent;
-  color: var(--color-text-secondary, #475569);
+  margin: 0;
   font-size: 14px;
-  font-weight: 600;
-  font-family: inherit;
+  font-weight: 700;
   line-height: 1.4;
-  cursor: pointer;
-  transition:
-    color 0.15s ease,
-    background 0.15s ease;
-
-  &::after {
-    content: '';
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    bottom: -1px;
-    height: 2px;
-    border-radius: 2px 2px 0 0;
-    background: var(--accent);
-    transform: scaleX(0);
-    transition: transform 0.18s ease;
-  }
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-text);
-  }
-
-  &:active {
-    transform: none;
-    opacity: 1;
-  }
-
-  &--active,
-  &--active:hover {
-    color: var(--accent);
-
-    &::after {
-      transform: scaleX(1);
-    }
-  }
+  color: var(--color-text);
 }
 
-.profile-tabs__count {
-  padding: 1px 7px;
+.profile-section__count {
+  padding: 0 6px;
   border-radius: var(--radius-full, 999px);
   background: var(--color-hover);
   color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
 
-.profile-tabs__tab--active .profile-tabs__count {
-  background: var(--accent-soft);
-  color: var(--accent);
+.profile-section__action {
+  padding: 2px 10px;
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
+  border-radius: var(--radius-full, 999px);
+  background: transparent;
+  color: var(--color-text-secondary, #475569);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
 }
 
-.profile-panel {
-  margin-top: 12px;
-}
-
-.profile-panel:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-xl, 12px);
+.profile-posts .profile-section__head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border);
 }
 
 /* —— 动态列表 —— */
@@ -1449,8 +1348,8 @@ async function copyUid() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 2.5rem 1rem;
+  gap: 6px;
+  padding: 1.5rem 1rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl, 12px);
   background: var(--color-card, #fff);
@@ -1469,7 +1368,7 @@ async function copyUid() {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 2.5rem 1.5rem;
+  padding: 1.5rem 1.25rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl, 12px);
   background: var(--color-card, #fff);
@@ -1492,89 +1391,53 @@ async function copyUid() {
 
 /* —— 勋章墙 —— */
 .profile-badges {
-  padding: 16px;
+  padding: 8px 10px 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 12px);
+  border-radius: 10px;
   background: var(--color-card, #fff);
-  box-shadow: var(--color-card-shadow);
-}
-
-.profile-badges__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.profile-badges__hint {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.profile-badges__manage {
-  padding: 4px 12px;
-  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
-  border-radius: var(--radius-full, 999px);
-  background: transparent;
-  color: var(--color-text-secondary, #475569);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease;
-
-  &:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
 }
 
 .profile-badges__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: 10px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 6px;
 }
 
 .profile-badges__item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 8px 4px 6px;
-  border-radius: 10px;
+  gap: 2px;
+  width: 68px;
+  padding: 4px 2px 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--accent) 5%, transparent);
   text-align: center;
 }
 
 .profile-badges__img {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
-  filter: drop-shadow(0 3px 5px rgba(30, 51, 92, 0.16));
+  filter: drop-shadow(0 2px 4px rgba(30, 51, 92, 0.16));
 }
 
 .profile-badges__name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  max-width: 100%;
   overflow: hidden;
   font-size: 11px;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--color-text-secondary, #475569);
-  word-break: break-word;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .profile-badges__empty {
   margin: 0;
-  padding: 18px 0 6px;
-  font-size: 13px;
+  padding: 3px 0 2px;
+  font-size: 12px;
   color: var(--color-text-muted);
-  text-align: center;
 }
 
 /* —— 弹窗通用外壳（主页背景 / 勋章管理共用） —— */
@@ -2056,73 +1919,67 @@ body.dark-mode .profile-badges__img {
 
 @media screen and (max-width: 768px) {
   .profile-page {
-    padding: 0 10px 1.5rem;
+    padding: 0 8px 1.25rem;
+  }
+
+  .profile-banner {
+    height: 76px;
   }
 
   .profile-hero__body {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 0 14px 14px;
-  }
-
-  .profile-hero__identity {
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 0 10px 8px;
   }
 
   .profile-avatar {
-    width: 72px;
-    height: 72px;
-    margin-top: -32px;
+    width: 54px;
+    height: 54px;
+    margin-top: -27px;
     border-width: 3px;
   }
 
-  .profile-hero__text {
-    padding-top: 8px;
-  }
-
   .profile-hero__name {
-    font-size: 1.125rem;
-  }
-
-  .profile-hero__intro {
-    margin-top: 4px;
+    font-size: 1rem;
   }
 
   .profile-hero__actions {
-    align-self: flex-start;
+    flex: 0 0 100%;
+    margin-left: 0;
     padding-top: 0;
   }
 
   .profile-stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 10px;
-    padding: 10px 12px;
+    padding: 3px 4px;
   }
 
   .profile-stat {
-    padding: 4px 0;
+    padding: 3px 8px;
+
+    &--exp {
+      flex-basis: 100%;
+    }
+
+    & + & {
+      border-left: none;
+      border-radius: 6px;
+    }
   }
 
-  .profile-stat--exp {
-    grid-column: 1 / -1;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--color-border);
-    border-radius: 0;
-  }
-
-  .profile-tabs {
-    margin-top: 12px;
-  }
-
-  .profile-tabs__tab {
-    padding: 9px 12px;
-    font-size: 13px;
+  .profile-section {
+    margin-top: 8px;
   }
 
   .profile-badges {
-    padding: 12px;
+    padding: 6px 8px 8px;
+  }
+
+  .profile-badges__grid {
+    gap: 4px;
+  }
+
+  .profile-badges__item {
+    width: 64px;
   }
 
   .profile-modal-mask {
@@ -2141,25 +1998,28 @@ body.dark-mode .profile-badges__img {
 }
 
 @media screen and (max-width: 480px) {
+  .profile-banner {
+    height: 72px;
+  }
+
   .profile-banner__fade {
-    height: 44px;
+    height: 22px;
   }
 
   .profile-banner__edit {
-    top: 8px;
-    right: 10px;
-    padding: 4px 10px;
+    top: 6px;
+    right: 8px;
+    padding: 2px 9px;
     font-size: 11px;
   }
 
-  .profile-badges__grid {
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    gap: 8px 6px;
+  .profile-nova :deep(.nova-application-card__head > div) {
+    flex-wrap: wrap;
+    gap: 2px 8px;
   }
 
-  .profile-badges__img {
-    width: 56px;
-    height: 56px;
+  .profile-nova :deep(.nova-application-card__reason) {
+    flex: 1 1 140px;
   }
 }
 </style>
