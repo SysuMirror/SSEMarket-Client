@@ -5,7 +5,7 @@ import type { RecommendationMode, RecommendationSettings } from '@/api/recommend
 import type { AppPlatform } from '@/utils/appPlatform'
 import type { AppRelease } from '@/utils/appRelease'
 import { computed, inject, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { fetchLatestAppRelease } from '@/api/appReleases'
 import { getSelfAllInfo, isEmailNotificationBlocked, normalizeAllInfo } from '@/api/info/getInfo'
 import { setCustomTitle, updateEmailPush, updateUserInfo, uploadAvatar } from '@/api/info/updateInfo'
@@ -30,6 +30,7 @@ import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, titleNameHandler } from '@/utils/level'
 
 const router = useRouter()
+const route = useRoute()
 const isPC = inject('isPC', ref(false)) as Ref<boolean>
 const { setRecommendationModeEnabled } = useNewPostsStore()
 const { userInfo, setToken, setRefreshToken, setUserInfo } = useUserStore()
@@ -587,11 +588,32 @@ async function confirmUnbindSso() {
   }
 }
 
+/** 「我的」页跳转过来时按 section 定位到对应分组（如 ?section=appearance）。 */
+function scrollToSection(section: string) {
+  if (!section)
+    return
+  if (section === 'developer')
+    patOpen.value = true
+  setTimeout(() => {
+    document.getElementById(`opt-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, 160)
+}
+
+watch(
+  () => route.query.section,
+  (section) => {
+    if (typeof section === 'string' && section)
+      nextTick(() => scrollToSection(section))
+  },
+)
+
 onMounted(() => {
   void reloadSettingsFromServer()
   void loadSsoStatus()
   void loadRecommendationSettings()
   void loadAppRelease()
+  if (typeof route.query.section === 'string')
+    scrollToSection(route.query.section)
 })
 </script>
 
@@ -615,11 +637,11 @@ onMounted(() => {
       @edit-profile="onEditProfile"
     />
 
-    <SettingsGroup title="体验设置">
+    <SettingsGroup id="opt-experience" title="体验设置">
       <NovaApplyButton />
     </SettingsGroup>
 
-    <SettingsGroup title="下载 App">
+    <SettingsGroup id="opt-download" title="下载 App">
       <template v-if="appRelease">
         <SettingsRow
           label="最新版本"
@@ -645,7 +667,7 @@ onMounted(() => {
       />
     </SettingsGroup>
 
-    <SettingsGroup title="我的勋章">
+    <SettingsGroup id="opt-badges" title="我的勋章">
       <SettingsRow
         label="勋章墙"
         hint="查看已获得的勋章，选择对外挂载的 1 枚与主页展示范围"
@@ -655,7 +677,7 @@ onMounted(() => {
     </SettingsGroup>
 
     <!-- 分组 1: 账号资料 -->
-    <SettingsGroup title="账号资料">
+    <SettingsGroup id="opt-account" title="账号资料">
       <div ref="accountGroup" class="options-anchor" />
       <SettingsExpander
         v-if="canCustomizeTitle"
@@ -719,7 +741,7 @@ onMounted(() => {
     </SettingsGroup>
 
     <!-- 分组 2: 安全 -->
-    <SettingsGroup title="安全">
+    <SettingsGroup id="opt-security" title="安全">
       <SettingsExpander v-model:open="passwordOpen" label="修改密码">
         <SettingsInput
           v-model="passwordForm.vcode"
@@ -775,7 +797,7 @@ onMounted(() => {
     </SettingsGroup>
 
     <!-- 分组 3: SSO 账号绑定 -->
-    <SettingsGroup title="SSO 账号绑定">
+    <SettingsGroup id="opt-sso" title="SSO 账号绑定">
       <SettingsExpander v-model:open="ssoOpen" label="UniSSO 绑定" :hint="ssoBound ? '已绑定' : '未绑定'">
         <template v-if="ssoBound">
           <p class="options-hint">
@@ -817,12 +839,12 @@ onMounted(() => {
     </SettingsGroup>
 
     <!-- 分组 4: 外观（皮肤 / 开场画面 / 全站背景） -->
-    <SettingsGroup title="外观">
+    <SettingsGroup id="opt-appearance" title="外观">
       <SkinSettings />
     </SettingsGroup>
 
     <!-- 分组 5: 通用 -->
-    <SettingsGroup title="通用">
+    <SettingsGroup id="opt-general" title="通用">
       <SettingsToggle
         :model-value="isPushDisabled"
         title="禁用邮箱推送"
@@ -839,7 +861,7 @@ onMounted(() => {
     </SettingsGroup>
 
     <!-- 分组：推荐流 -->
-    <SettingsGroup title="推荐流">
+    <SettingsGroup id="opt-recommend" title="推荐流">
       <div class="options-rec">
         <p class="options-hint">
           {{ recHint }}
@@ -880,7 +902,7 @@ onMounted(() => {
     </SettingsGroup>
 
     <!-- 分组 6: 开发者(默认折叠) -->
-    <SettingsGroup title="开发者">
+    <SettingsGroup id="opt-developer" title="开发者">
       <SettingsExpander v-model:open="patOpen" label="个人访问令牌(PAT)" hint="用于 MCP 等对外调用">
         <ApiTokenPanel v-if="patOpen" />
       </SettingsExpander>
@@ -902,6 +924,10 @@ onMounted(() => {
   min-height: 100%;
   color: var(--color-text);
   background: var(--color-bg);
+
+  :deep(section[id]) {
+    scroll-margin-top: 72px;
+  }
 }
 
 .options-anchor {

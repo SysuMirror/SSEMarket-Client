@@ -191,7 +191,7 @@ const {
           {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
         </div>
       </router-link>
-      <router-link to="/options">
+      <router-link to="/me">
         {{ userInfo.name }}
       </router-link>
       <ModeButton class="pc-mode-toggle" />

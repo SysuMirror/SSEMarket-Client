@@ -162,7 +162,7 @@ function goBack() {
           <Icon v-else icon="tabler:file-cv" class="sidebar-resume-icon" width="22" height="22" aria-hidden="true" />
           <span>简历专区</span>
         </router-link>
-        <router-link to="/options">
+        <router-link to="/me">
           <div class="user-avatar-icon">
             <img :src="headerAvatarSrc" alt="avatar" decoding="async" @error="onHeaderAvatarError">
           </div>
