@@ -187,9 +187,67 @@ const router = createRouter({
           component: () => import('@/views/MeView.vue'),
         },
         {
+          path: 'me/account',
+          name: 'MeAccount',
+          component: () => import('@/views/me/MeAccountView.vue'),
+        },
+        {
+          path: 'me/security',
+          name: 'MeSecurity',
+          component: () => import('@/views/me/MeSecurityView.vue'),
+        },
+        {
+          path: 'me/sso',
+          name: 'MeSso',
+          component: () => import('@/views/me/MeSsoView.vue'),
+        },
+        {
+          path: 'me/appearance',
+          name: 'MeAppearance',
+          component: () => import('@/views/me/MeAppearanceView.vue'),
+        },
+        {
+          path: 'me/recommend',
+          name: 'MeRecommend',
+          component: () => import('@/views/me/MeRecommendView.vue'),
+        },
+        {
+          path: 'me/general',
+          name: 'MeGeneral',
+          component: () => import('@/views/me/MeGeneralView.vue'),
+        },
+        {
+          path: 'me/developer',
+          name: 'MeDeveloper',
+          component: () => import('@/views/me/MeDeveloperView.vue'),
+        },
+        {
+          path: 'me/download',
+          name: 'MeDownload',
+          component: () => import('@/views/me/MeDownloadView.vue'),
+        },
+        {
+          path: 'me/badges',
+          name: 'MeBadges',
+          component: () => import('@/views/me/MeBadgesView.vue'),
+        },
+        {
           path: 'options',
-          name: 'Options',
-          component: () => import('@/views/OptionsView.vue'),
+          redirect: (to) => {
+            const map: Record<string, string> = {
+              appearance: '/me/appearance',
+              recommend: '/me/recommend',
+              badges: '/me/badges',
+              account: '/me/account',
+              security: '/me/security',
+              sso: '/me/sso',
+              general: '/me/general',
+              developer: '/me/developer',
+              download: '/me/download',
+            }
+            const section = typeof to.query.section === 'string' ? to.query.section : ''
+            return map[section] ?? '/me'
+          },
         },
         {
           path: 'user/:id',

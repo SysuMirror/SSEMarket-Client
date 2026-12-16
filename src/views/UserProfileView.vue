@@ -16,7 +16,6 @@ import NovaApplicationCard from '@/components/nova/NovaApplicationCard.vue'
 import PageSkeleton from '@/components/PageSkeleton.vue'
 import PostList from '@/components/PostList.vue'
 import { primeWornBadge } from '@/composables/useWornBadge'
-import { resolveAppDownloadOnline, triggerAppDownload } from '@/config/appDownload'
 import { useUserStore } from '@/store/userStore'
 import { compressImageFile, isRasterImageType } from '@/utils/compressImage'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -403,20 +402,6 @@ function navigateChat() {
   }
 }
 
-/** 手机端下 Android / 鸿蒙包，桌面端下 Windows 包；其余系统提示暂未提供。 */
-async function handleDownloadApp() {
-  const target = await resolveAppDownloadOnline()
-  if (!target.supported) {
-    showMsg(`暂未提供 ${target.label} 版 App，请继续使用网页版`, 'warning')
-    return
-  }
-  if (!target.url) {
-    showMsg('App 正在开发中，敬请期待')
-    return
-  }
-  triggerAppDownload(target.url)
-}
-
 function onAvatarError(e: Event) {
   const el = e.target as HTMLImageElement
   if (el.src !== defaultAvatar.value)
@@ -497,14 +482,10 @@ async function copyUid() {
           </p>
         </div>
 
-        <div class="profile-hero__actions">
-          <button v-if="!isSelf" type="button" class="profile-action-btn" @click="navigateChat">
+        <div v-if="!isSelf" class="profile-hero__actions">
+          <button type="button" class="profile-action-btn" @click="navigateChat">
             <Icon icon="tabler:message-circle" width="15" height="15" aria-hidden="true" />
             <span>发私信</span>
-          </button>
-          <button v-if="isSelf" type="button" class="profile-action-btn" @click="handleDownloadApp">
-            <Icon icon="tabler:download" width="15" height="15" aria-hidden="true" />
-            <span>下载 App</span>
           </button>
         </div>
       </div>

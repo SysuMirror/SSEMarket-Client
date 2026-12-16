@@ -19,7 +19,7 @@ const isMessages = computed(() =>
 const totalMessageNum = computed(() => (noticeNum || 0) + (chatNum || 0))
 const isWorkbench = computed(() => path.value === '/workbench')
 const isPost = computed(() => path.value === '/post')
-const myRoutes = ['/me', '/options', '/save', '/history', '/feedback']
+const myRoutes = ['/me', '/save', '/history', '/feedback']
 const isMySection = computed(() => myRoutes.some(p => path.value === p || path.value.startsWith(`${p}/`)))
 
 let navResizeObserver: ResizeObserver | undefined

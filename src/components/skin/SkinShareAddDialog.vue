@@ -96,7 +96,7 @@ function onAdd() {
 
 function goLibrary() {
   close()
-  void router.push('/options')
+  void router.push('/me/appearance')
 }
 
 function checkQuery() {

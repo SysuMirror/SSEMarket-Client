@@ -65,7 +65,7 @@ function dismiss() {
       <span class="festival-banner__eyebrow">10.24 · 程序员节</span>
       <strong class="festival-banner__title">{{ activeSkin.description }}</strong>
       <div class="festival-banner__actions">
-        <RouterLink class="festival-banner__link" to="/options">
+        <RouterLink class="festival-banner__link" to="/me/appearance">
           皮肤设置
           <span aria-hidden="true">→</span>
         </RouterLink>

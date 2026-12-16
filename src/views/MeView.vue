@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { AllInfo } from '@/api/info/getInfo'
-import type { AppPlatform } from '@/utils/appPlatform'
 import type { AppRelease } from '@/utils/appRelease'
 import { Icon } from '@iconify/vue'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchLatestAppRelease } from '@/api/appReleases'
 import { getSelfAllInfo, normalizeAllInfo } from '@/api/info/getInfo'
@@ -12,10 +11,8 @@ import { ssoLogout } from '@/api/sso/sso'
 import { confirmDialog } from '@/components/ConfirmDialog'
 import { showMsg } from '@/components/MessageBox'
 import { SettingsHero } from '@/components/settings'
-import { triggerAppDownload } from '@/config/appDownload'
 import { useUserStore } from '@/store/userStore'
-import { detectAppPlatform } from '@/utils/appPlatform'
-import { APP_PLATFORM_LABELS, APP_RELEASE_PLATFORM_ORDER, formatBytes } from '@/utils/appRelease'
+import { APP_PLATFORM_LABELS, APP_RELEASE_PLATFORM_ORDER } from '@/utils/appRelease'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { levelClassHandler, levelExpHandler, titleNameHandler } from '@/utils/level'
 
@@ -118,7 +115,7 @@ function onAvatarError() {
 }
 
 function onEditProfile() {
-  void router.push({ path: '/options', query: { section: 'account' } })
+  void router.push({ path: '/me/account', query: { focus: 'name' } })
 }
 
 function go(path: string) {
@@ -138,10 +135,10 @@ const quickItems = computed<QuickItem[]>(() => [
   { key: 'save', label: '我的收藏', icon: 'tabler:bookmark', action: () => go('/save') },
   { key: 'history', label: '发帖历史', icon: 'tabler:history', action: () => go('/history') },
   { key: 'coin', label: '币中心', icon: 'tabler:coin', action: () => go('/coin') },
-  { key: 'app', label: '下载 App', icon: 'tabler:device-mobile-down', action: () => openDownloadSheet() },
+  { key: 'app', label: '下载 App', icon: 'tabler:device-mobile-down', action: () => go('/me/download') },
   { key: 'ranking', label: '排行榜', icon: 'tabler:chart-bar', action: () => go('/ranking') },
   { key: 'feedback', label: '反馈', icon: 'tabler:message-circle', action: () => go('/feedback') },
-  { key: 'settings', label: '设置', icon: 'tabler:settings', action: () => go('/options') },
+  { key: 'appearance', label: '外观与皮肤', icon: 'tabler:palette', action: () => go('/me/appearance') },
 ])
 
 // —— 分组入口 ——
@@ -154,31 +151,27 @@ interface MenuItem {
   action: () => void
 }
 
-function gotoSection(section: string) {
-  void router.push({ path: '/options', query: { section } })
-}
-
 const serviceItems = computed<MenuItem[]>(() => [
   {
     key: 'appearance',
     label: '外观与皮肤',
     hint: '网站皮肤、全站背景、节日表情墙',
     icon: 'tabler:palette',
-    action: () => gotoSection('appearance'),
+    action: () => go('/me/appearance'),
   },
   {
     key: 'recommend',
     label: '推荐流',
     hint: '默认 / 为你推荐 / 按时间',
     icon: 'tabler:sparkles',
-    action: () => gotoSection('recommend'),
+    action: () => go('/me/recommend'),
   },
   {
     key: 'badges',
     label: '我的勋章',
     hint: '查看已获得的勋章与展示设置',
     icon: 'tabler:award',
-    action: () => go(profilePath.value),
+    action: () => go('/me/badges'),
   },
   {
     key: 'download',
@@ -186,7 +179,7 @@ const serviceItems = computed<MenuItem[]>(() => [
     hint: appRelease.value ? `${APP_RELEASE_PLATFORM_ORDER.filter(p => appRelease.value?.platforms[p]?.url).map(p => APP_PLATFORM_LABELS[p] ?? p).join(' / ')}` : 'Android / Windows / Linux',
     value: appRelease.value ? `v${appRelease.value.version}` : '',
     icon: 'tabler:download',
-    action: () => openDownloadSheet(),
+    action: () => go('/me/download'),
   },
 ])
 
@@ -196,79 +189,37 @@ const accountItems: MenuItem[] = [
     label: '账号资料',
     hint: '头像、用户名、个人简介、称号',
     icon: 'tabler:id-badge-2',
-    action: () => gotoSection('account'),
+    action: () => go('/me/account'),
   },
   {
     key: 'security',
     label: '安全',
     hint: '修改密码、修改邮箱',
     icon: 'tabler:shield-lock',
-    action: () => gotoSection('security'),
+    action: () => go('/me/security'),
   },
   {
     key: 'sso',
     label: 'UniSSO 绑定',
     hint: '使用 UniSSO 账号直接登录集市',
     icon: 'tabler:link',
-    action: () => gotoSection('sso'),
+    action: () => go('/me/sso'),
   },
   {
     key: 'general',
     label: '通用',
     hint: '邮箱推送、电脑端样式',
     icon: 'tabler:adjustments-horizontal',
-    action: () => gotoSection('general'),
+    action: () => go('/me/general'),
   },
   {
     key: 'developer',
     label: '开发者',
     hint: '个人访问令牌（PAT）',
     icon: 'tabler:code',
-    action: () => gotoSection('developer'),
+    action: () => go('/me/developer'),
   },
 ]
-
-// —— 下载 App 弹层 ——
-const downloadOpen = ref(false)
-const currentAppPlatform = detectAppPlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0).platform
-
-const downloadRows = computed(() => {
-  const release = appRelease.value
-  if (!release)
-    return []
-  return APP_RELEASE_PLATFORM_ORDER
-    .filter(platform => !!release.platforms[platform]?.url)
-    .map((platform) => {
-      const p = release.platforms[platform]!
-      const hint = [formatBytes(p.size), p.publishedAt || release.publishedAt].filter(Boolean).join(' · ')
-      return {
-        platform,
-        label: `${APP_PLATFORM_LABELS[platform] ?? platform}${platform === currentAppPlatform ? '（当前设备）' : ''}`,
-        value: `v${p.version || release.version}`,
-        hint,
-      }
-    })
-})
-
-async function openDownloadSheet() {
-  if (!appRelease.value)
-    appRelease.value = await fetchLatestAppRelease()
-  if (!appRelease.value || !downloadRows.value.length) {
-    showMsg('暂未获取到可用安装包，请稍后再试', 'warning')
-    return
-  }
-  downloadOpen.value = true
-}
-
-function downloadPlatform(platform: AppPlatform) {
-  const url = appRelease.value?.platforms[platform]?.url
-  if (!url) {
-    showMsg(`暂未提供 ${APP_PLATFORM_LABELS[platform] ?? platform} 版安装包`, 'warning')
-    return
-  }
-  downloadOpen.value = false
-  triggerAppDownload(url)
-}
 
 async function logout() {
   if (!await confirmDialog({ message: '确定要退出登录吗？', confirmText: '退出登录', danger: true }))
@@ -289,7 +240,6 @@ async function logout() {
 
 onMounted(async () => {
   await loadSelfInfo()
-  await nextTick()
   void fetchLatestAppRelease().then((release) => {
     if (release)
       appRelease.value = release
@@ -377,48 +327,6 @@ onMounted(async () => {
     <button type="button" class="me-logout" @click="logout">
       退出登录
     </button>
-
-    <!-- 下载 App 弹层 -->
-    <Teleport to="body">
-      <div v-if="downloadOpen" class="me-sheet-mask" @click.self="downloadOpen = false">
-        <section class="me-sheet" role="dialog" aria-modal="true" aria-label="下载 App">
-          <header class="me-sheet__head">
-            <div>
-              <h2 class="me-sheet__title">
-                下载软工集市 App
-              </h2>
-              <p class="me-sheet__sub">
-                <template v-if="appRelease">
-                  最新版本 v{{ appRelease.version }} · 发布于 {{ appRelease.publishedAt }}
-                </template>
-              </p>
-            </div>
-            <button type="button" class="me-sheet__close" aria-label="关闭" @click="downloadOpen = false">
-              <Icon icon="tabler:x" width="18" height="18" aria-hidden="true" />
-            </button>
-          </header>
-          <div class="me-sheet__rows">
-            <button
-              v-for="row in downloadRows"
-              :key="row.platform"
-              type="button"
-              class="me-sheet__row"
-              @click="downloadPlatform(row.platform)"
-            >
-              <Icon icon="tabler:download" class="me-sheet__row-icon" width="18" height="18" aria-hidden="true" />
-              <span class="me-row__text">
-                <span class="me-row__label">{{ row.label }}</span>
-                <span class="me-row__hint">{{ row.hint }}</span>
-              </span>
-              <span class="me-row__value">{{ row.value }}</span>
-            </button>
-          </div>
-          <p v-if="appRelease?.notes.length" class="me-sheet__notes">
-            {{ appRelease.notes.join('；') }}
-          </p>
-        </section>
-      </div>
-    </Teleport>
   </div>
 </template>
 
@@ -577,113 +485,6 @@ onMounted(async () => {
   &:hover {
     background: rgba(239, 68, 68, 0.06);
     border-color: rgba(239, 68, 68, 0.55);
-  }
-}
-
-/* —— 下载 App 弹层 —— */
-.me-sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 2600;
-  display: grid;
-  place-items: end center;
-  background: rgba(15, 23, 42, 0.45);
-}
-
-.me-sheet {
-  width: 100%;
-  max-width: 480px;
-  max-height: 82vh;
-  overflow-y: auto;
-  padding: 16px 14px calc(14px + env(safe-area-inset-bottom, 0px));
-  box-sizing: border-box;
-  background: var(--color-card);
-  border-radius: 18px 18px 0 0;
-  color: var(--color-text);
-  box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.18);
-
-  &__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 0 4px 10px;
-  }
-
-  &__title {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-  }
-
-  &__sub {
-    margin: 4px 0 0;
-    font-size: 12px;
-    color: var(--color-text-muted);
-  }
-
-  &__close {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    place-items: center;
-    border: none;
-    border-radius: 50%;
-    background: var(--color-hover);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-  }
-
-  &__rows {
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    background: var(--color-bg);
-  }
-
-  &__row {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    border: none;
-    border-bottom: 1px solid var(--color-border, var(--color-hr));
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-
-    &:last-child {
-      border-bottom: none;
-    }
-
-    &:hover {
-      background: var(--color-hover);
-    }
-  }
-
-  &__row-icon {
-    flex: 0 0 auto;
-    color: var(--color-text-secondary);
-  }
-
-  &__notes {
-    margin: 12px 4px 0;
-    font-size: 12px;
-    line-height: 1.6;
-    color: var(--color-text-secondary);
-  }
-}
-
-@media (min-width: 768px) {
-  .me-sheet-mask {
-    place-items: center;
-  }
-
-  .me-sheet {
-    border-radius: 16px;
   }
 }
 </style>
