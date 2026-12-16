@@ -182,6 +182,11 @@ const router = createRouter({
           component: () => import('@/views/FeedbackView.vue'),
         },
         {
+          path: 'me',
+          name: 'Me',
+          component: () => import('@/views/MeView.vue'),
+        },
+        {
           path: 'options',
           name: 'Options',
           component: () => import('@/views/OptionsView.vue'),

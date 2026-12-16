@@ -84,8 +84,10 @@ export function installRouteScrollMemory(router: Router) {
       return
     }
 
-    // 新页面从顶部开始；帖子列表页由自身缓存逻辑负责
-    if (!SELF_MANAGED_SCROLL.has(String(to.name)))
+    // 新页面从顶部开始；帖子列表页由自身缓存逻辑负责；
+    // 带 ?section= 的分组锚点由目标页自己滚动定位，这里不再抢回顶部。
+    const hasSectionAnchor = typeof to.query.section === 'string' && to.query.section.length > 0
+    if (!SELF_MANAGED_SCROLL.has(String(to.name)) && !hasSectionAnchor)
       applyScroll(0, 0)
   })
 }
