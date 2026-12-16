@@ -57,23 +57,6 @@ export default defineConfig({
           }
           id = id.split('node_modules/')[1]
 
-          if (id.includes('vue')) {
-            return 'vue'
-          }
-
-          if (id.includes('markdown-it') || id.includes('dompurify') || id.includes('katex') || id.includes('@vscode/markdown-it-katex')) {
-            return 'markdown'
-          }
-
-          // 不知道以后会不会换高亮包, 单独提出来吧
-          if (id.includes('prismjs')) {
-            return 'prismjs'
-          }
-
-          if (id.includes('pdfjs-dist')) {
-            return 'pdfjs'
-          }
-
           // emoji-mart（表情面板组件 + 全量表情数据，~500KB）：只在用户首次点开
           // 表情按钮时动态 import。必须返回 undefined 让 rollup 按动态 import 分包，
           // 若并入 vendor（静态 chunk，被入口引用）会把表情资源拖进首屏。
@@ -81,6 +64,10 @@ export default defineConfig({
             return
           }
 
+          // 其余第三方依赖统一放进 vendor：拆成 vue / markdown / prismjs / pdfjs 等
+          // 独立 chunk 时，rollup 会把共享 helper 放到其中一个 chunk，形成循环引用
+          // （例如 markdown 依赖 vendor 的 mdurl、vendor 又依赖 markdown 的 helper），
+          // 生产构建下触发 TDZ 白屏（Cannot access 'ws' before initialization）。
           return 'vendor'
         },
       },
