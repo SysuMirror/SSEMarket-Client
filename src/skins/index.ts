@@ -20,10 +20,6 @@ export function getSkin(themeID: string | null | undefined): SkinDefinition | nu
   return byID.get(themeID) ?? null
 }
 
-export function isSkinID(themeID: string): boolean {
-  return byID.has(themeID)
-}
-
 /** 皮肤资源 URL：public/skins/<skinID>/<file>。 */
 export function skinAssetURL(skinID: string, file: string): string {
   return publicAssetURL(`skins/${skinID}/${file.replace(/^\/+/, '')}`)

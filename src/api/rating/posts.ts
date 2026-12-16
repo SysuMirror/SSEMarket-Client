@@ -31,27 +31,6 @@ export async function getRatingPosts(query: RatingListQuery = {}): Promise<Ratin
   }
 }
 
-export async function getRatingPostCount(query: RatingListQuery = {}): Promise<number> {
-  try {
-    const res = await requestFunc('/auth/rating/post/count', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: {
-        categoryID: query.categoryID ?? 0,
-        searchinfo: query.searchinfo ?? '',
-      },
-    }, true)
-    if (!res?.ok)
-      return 0
-    const data = await res.json() as { count?: number }
-    return data.count ?? 0
-  }
-  catch (e) {
-    console.error(e)
-    return 0
-  }
-}
-
 export async function getRatingPostDetail(ratingPostID: number): Promise<RatingPostDetail | null> {
   try {
     const res = await requestFunc('/auth/rating/post/detail', {

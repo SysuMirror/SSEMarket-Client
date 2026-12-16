@@ -43,11 +43,6 @@ export async function ssoMode(): Promise<SsoModeInfo | null> {
   }
 }
 
-/** 未登录 SSO 入口：整页跳转后端 302 到 UniSSO authorize。 */
-export function ssoLoginURL(): string {
-  return `${apiUrl}/sso/login`
-}
-
 export type SsoTryResult =
   | { state: 'ok', token: string, refresh_token: string }
   /** 401：无共享会话 / 会话已失效（如其他平台已登出） —— 本地会话应作废。 */

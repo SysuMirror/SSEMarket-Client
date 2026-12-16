@@ -1,5 +1,5 @@
 import type { ComputedRef, Ref } from 'vue'
-import { ref, unref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { resolveMentionUsers } from '@/api/mention/mention'
 import { parseMentionTokens } from '@/utils/mention'
 
@@ -53,12 +53,4 @@ export function primeMentionCache(name: string, userId: number) {
   const n = name.trim()
   if (n && userId > 0)
     globalCache.set(n, userId)
-}
-
-export function getMentionUserId(name: string): number | undefined {
-  return globalCache.get(name.trim())
-}
-
-export function useMentionResolveOnce(content: string) {
-  return unref(useMentionResolve(ref(content)))
 }

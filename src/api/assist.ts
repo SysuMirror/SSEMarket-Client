@@ -129,20 +129,3 @@ export async function fetchAssistFollowup(
     return null
   }
 }
-
-/**
- * 提交反馈（👍/👎）。
- */
-export async function sendAssistFeedback(postID: number, vote: 'up' | 'down'): Promise<boolean> {
-  try {
-    const res = await fetch(`${assistBaseUrl()}/feedback`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ postID, vote }),
-    })
-    return res.ok
-  }
-  catch {
-    return false
-  }
-}

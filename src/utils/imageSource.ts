@@ -58,10 +58,3 @@ export function normalizeCustomBackgroundURL(value: unknown): string | null {
 export function resolveUserImageURL(value: unknown): string {
   return isRemoteImageURL(value) ? value.trim() : ''
 }
-
-/** 本地预览（File → objectURL）或图床地址都可以直接给 <img>。 */
-export function isPreviewableImageSource(value: unknown): value is string {
-  if (typeof value !== 'string')
-    return false
-  return value.startsWith('blob:') || value.startsWith('data:image/') || isRemoteImageURL(value)
-}
