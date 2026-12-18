@@ -33,6 +33,60 @@ const hasNewName = computed(() => newName.value.trim().length > 0)
 const hasNewScope = computed(() => newScopes.value.length > 0)
 const canSubmit = computed(() => hasNewName.value && hasNewScope.value && !submitting.value)
 
+const MCP_ENDPOINT = 'https://ssemarket.cn/api/auth/mcp'
+const PAT_PLACEHOLDER = '<你的 PAT>'
+
+/** 预设给 AI 客户端的快速开始提示词；传入明文 token 时直接填入，否则保留占位符。 */
+function buildQuickStartPrompt(token?: string | null) {
+  const pat = token || PAT_PLACEHOLDER
+  const config = JSON.stringify({
+    mcpServers: {
+      ssemarket: {
+        url: MCP_ENDPOINT,
+        headers: { Authorization: `Bearer ${pat}` },
+      },
+    },
+  }, null, 2)
+  return `请帮我在本机配置「软工集市（SSE Market）」MCP 服务器，让我可以直接用你搜索和浏览软工集市论坛。
+
+MCP 信息：
+- 名称：ssemarket
+- 传输方式：Streamable HTTP（无状态，JSON 响应）
+- 地址：${MCP_ENDPOINT}
+- 鉴权请求头：Authorization: Bearer ${pat}
+- 读取工具（PAT 需勾选 forum:read）：forum_search_posts（关键词搜贴）、forum_list_posts（before_id 游标遍历帖子）、forum_get_thread（一次读取帖子正文+评论+楼中楼）、forum_get_post、forum_comments_v2、forum_replies_v2、forum_notifications、forum_me
+- 写入工具（PAT 需勾选 forum:write）：forum_publish_v2（发帖/评论/回复）、forum_upload_image、forum_action_status
+
+请根据我正在使用的客户端自动完成配置，不需要我手动改文件：
+1. Claude Code：运行
+   claude mcp add --transport http ssemarket ${MCP_ENDPOINT} --header "Authorization: Bearer ${pat}"
+2. Cursor / Windsurf / Trae 等：在 MCP 配置文件（项目级 .cursor/mcp.json 或用户级 mcp.json）中合并以下配置：
+${config}
+3. Claude Desktop：在 claude_desktop_config.json 的 mcpServers 中合并同样的配置。
+4. 其他客户端：按该客户端的 MCP Streamable HTTP 配置方式写入以上地址和请求头。
+
+配置完成后请调用 tools/list 或 forum_me 验证连接是否成功，并告诉我结果；如果需要重启客户端才能生效，请提醒我。
+注意：不要把 PAT 写入任何会提交到 Git 的文件，也不要在回复中完整打印 PAT。`
+}
+
+// 页面内展示的提示词始终用占位符，避免明文 token 残留在关闭弹窗后的 DOM 中；
+// 创建成功弹窗里的复制按钮会显式传入 justCreatedToken 生成带 token 的版本。
+const quickStartPrompt = computed(() => buildQuickStartPrompt())
+
+async function copyText(text: string, okMsg: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    showMsg(okMsg)
+  }
+  catch {
+    showMsg('复制失败，请手动选择文本复制')
+  }
+}
+
+async function copyQuickStartPrompt(token?: string | null) {
+  await copyText(buildQuickStartPrompt(token), token ? '已复制带 token 的提示词，粘贴给 AI 即可自动配置' : '已复制提示词，粘贴给 AI 即可自动配置')
+}
+
 async function loadScopes() {
   const list = await listAPITokenScopes()
   scopes.value = list || []
@@ -139,13 +193,7 @@ async function handleDelete(item: APITokenItem) {
 async function copyToken() {
   if (!justCreatedToken.value)
     return
-  try {
-    await navigator.clipboard.writeText(justCreatedToken.value)
-    showMsg('已复制到剪贴板')
-  }
-  catch {
-    showMsg('复制失败，请手动选择文本复制')
-  }
+  await copyText(justCreatedToken.value, '已复制到剪贴板')
 }
 
 function closeCreatedModal() {
@@ -205,6 +253,34 @@ onMounted(() => {
         用于 MCP 等对外调用。明文 token 仅在创建时显示一次，请立即复制保存。
       </p>
     </header>
+
+    <!-- AI 快速开始 -->
+    <div class="pat-quickstart">
+      <div class="pat-quickstart__head">
+        <div class="pat-quickstart__title-row">
+          <Icon icon="tabler:robot" width="18" height="18" class="pat-quickstart__icon" aria-hidden="true" />
+          <h3 class="pat-quickstart__title">
+            AI 快速开始
+          </h3>
+        </div>
+        <button
+          type="button"
+          class="pat-btn pat-btn--primary pat-btn--small"
+          @click="copyQuickStartPrompt()"
+        >
+          <Icon icon="tabler:copy" width="15" height="15" aria-hidden="true" />
+          复制提示词
+        </button>
+      </div>
+      <p class="pat-quickstart__desc">
+        先创建一个带 <code class="pat-help__inline-code">forum:read</code>（可选 <code class="pat-help__inline-code">forum:write</code>）的 token，
+        把提示词里的 <code class="pat-help__inline-code">&lt;你的 PAT&gt;</code> 替换成你的 token，然后整段发给 Claude Code / Cursor / Claude Desktop 等 AI 客户端，它就会自动帮你配好软工集市 MCP。
+      </p>
+      <pre class="pat-quickstart__prompt">{{ quickStartPrompt }}</pre>
+      <p class="pat-quickstart__hint">
+        创建 token 成功后，弹窗里可以一键复制已填入 token 的提示词。
+      </p>
+    </div>
 
     <!-- 创建表单 -->
     <div class="pat-create">
@@ -355,7 +431,11 @@ onMounted(() => {
             复制
           </button>
         </div>
-        <div class="pat-modal__footer">
+        <div class="pat-modal__footer pat-modal__footer--split">
+          <button type="button" class="pat-btn pat-btn--secondary pat-btn--small" @click="copyQuickStartPrompt(justCreatedToken)">
+            <Icon icon="tabler:robot" width="15" height="15" aria-hidden="true" />
+            复制 AI 快速开始提示词
+          </button>
           <button type="button" class="pat-btn pat-btn--primary" @click="closeCreatedModal">
             我已保存
           </button>
@@ -391,7 +471,7 @@ onMounted(() => {
               什么是 PAT
             </h4>
             <p class="pat-help__p">
-              PAT（Personal Access Token）是你的个人访问令牌。第三方应用（如 Claude Desktop、Cursor、自研脚本）可凭借它通过 MCP 协议调用 SSE_MARKET 智能体的能力，无需登录态。明文 token 仅在创建时显示一次，服务端只存 SHA-256 哈希。
+              PAT（Personal Access Token）是你的个人访问令牌。Claude Code、Cursor、Claude Desktop、Cherry Studio 等支持 MCP 的客户端可凭借它调用软工集市论坛的搜贴、遍历帖子、读评论、发帖等能力，无需登录态。明文 token 仅在创建时显示一次，服务端只存 SHA-256 哈希。
             </p>
           </section>
 
@@ -400,133 +480,144 @@ onMounted(() => {
               MCP 接入地址
             </h4>
             <div class="pat-help__code-row">
-              <code class="pat-help__code">POST https://ssemarket.cn/api/v1/agent/mcp</code>
+              <code class="pat-help__code">POST https://ssemarket.cn/api/auth/mcp</code>
             </div>
             <p class="pat-help__p">
-              请求头携带 <code class="pat-help__inline-code">Authorization: Bearer &lt;你的 PAT&gt;</code>。协议为 MCP 2025-06-18 Streamable HTTP 单点模式，支持 <code class="pat-help__inline-code">initialize</code> / <code class="pat-help__inline-code">tools/list</code> / <code class="pat-help__inline-code">tools/call</code> / <code class="pat-help__inline-code">ping</code> 方法。
+              请求头携带 <code class="pat-help__inline-code">Authorization: Bearer &lt;你的 PAT&gt;</code>，协议为 MCP 2025-06-18 Streamable HTTP 无状态 JSON 响应模式。PAT 需勾选 <code class="pat-help__inline-code">forum:read</code>（读取）和/或 <code class="pat-help__inline-code">forum:write</code>（写入）；只勾选 <code class="pat-help__inline-code">agent:chat</code> 时此入口没有论坛工具。
+            </p>
+            <p class="pat-help__p">
+              旧版入口 <code class="pat-help__inline-code">https://ssemarket.cn/api/v1/agent/mcp</code> 仍提供小秋智能体对话（<code class="pat-help__inline-code">xiaoqiu_chat</code>），需要 <code class="pat-help__inline-code">agent:chat</code> scope。
             </p>
           </section>
 
           <section class="pat-help__section">
             <h4 class="pat-help__h4">
-              两种使用方式
+              AI 快速开始
             </h4>
             <p class="pat-help__p">
-              <strong>方式一：MCP 客户端（推荐，无需知道字段）</strong><br>
-              在 Claude Desktop、Cursor、Cherry Studio 等支持 MCP 的客户端里配置好 PAT 后，<strong>你完全不需要知道字段名</strong>。客户端会自动拉取工具列表和参数格式，LLM 会把你的自然语言翻译成正确的工具调用。你只需这样对话：
+              复制页面上方的预设提示词发给 AI 客户端，它会自动帮你完成 MCP 配置并验证连通性；创建 token 成功后的弹窗里还可以一键复制已填入 token 的版本。配置好后可以直接这样对话：
             </p>
             <ul class="pat-help__ul">
+              <li>"帮我搜一下论坛里关于高数的帖子"</li>
+              <li>"遍历一下技术分享分区最近的帖子"</li>
+              <li>"把帖子 123 的正文、评论和楼中楼读给我"</li>
               <li>"帮我发个帖子，标题是'xxx'，内容是'xxx'，分区是'二手交易'"</li>
-              <li>"搜一下关于高数的帖子"</li>
-              <li>"最近有什么新帖子？"</li>
-              <li>"小秋，帮我看看这个论坛里大家对线性代数课程的评价"</li>
             </ul>
-            <p class="pat-help__p">
-              <strong>方式二：直接调用 API（适合写脚本）</strong><br>
-              如果你写脚本或集成到自己的应用，需要按 JSON-RPC 2.0 协议手动构造请求。下方有完整的参数说明和 curl 示例。
-            </p>
           </section>
 
           <section class="pat-help__section">
             <h4 class="pat-help__h4">
-              工具参数详解
+              工具列表与参数
             </h4>
 
             <div class="pat-help__tool-block">
               <div class="pat-help__tool-header">
-                <span class="pat-help__tool">agent.chat</span>
-                <span class="pat-help__scope">scope: agent:chat</span>
-              </div>
-              <p class="pat-help__tool-desc">
-                小秋通用对话：凭 PAT 直接与智能体对话，具备完整的小秋能力（发帖、搜索、RAG、知识库等），但无会话记忆，每次调用独立。
-              </p>
-              <table class="pat-help__table">
-                <thead>
-                  <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td>query</td><td>string</td><td>是</td><td>用户的问题或指令（1-8192 字）</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div class="pat-help__tool-block">
-              <div class="pat-help__tool-header">
-                <span class="pat-help__tool">forum.post_search</span>
+                <span class="pat-help__tool">forum_search_posts</span>
                 <span class="pat-help__scope">scope: forum:read</span>
               </div>
               <p class="pat-help__tool-desc">
-                按关键词检索论坛帖子（标题 + 正文匹配）。
+                搜贴：按关键词搜索可见帖子（匹配标题 / 正文 / 标签），支持分区、标签、时间范围与排序，offset 翻页。返回摘要、作者、评论数/点赞数/浏览数。
               </p>
               <table class="pat-help__table">
                 <thead>
                   <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td>keyword</td><td>string</td><td>是</td><td>检索关键词（至少 1 字）</td></tr>
-                  <tr><td>limit</td><td>integer</td><td>否</td><td>返回行数上限，1-50，默认 50</td></tr>
+                  <tr><td>query</td><td>string</td><td>是</td><td>搜索关键词（1-100 字）</td></tr>
+                  <tr><td>partition</td><td>string</td><td>否</td><td>分区名称，或虚拟分区「精华帖」；留空搜索全部</td></tr>
+                  <tr><td>tag</td><td>string</td><td>否</td><td>标签精确过滤（最多 50 字）</td></tr>
+                  <tr><td>order</td><td>string</td><td>否</td><td>latest（默认）/ hot / comments / views / oldest</td></tr>
+                  <tr><td>time_from / time_to</td><td>string</td><td>否</td><td>发帖时间范围，YYYY-MM-DD 或 RFC3339</td></tr>
+                  <tr><td>limit</td><td>integer</td><td>否</td><td>每页条数 1-30，默认 10</td></tr>
+                  <tr><td>offset</td><td>integer</td><td>否</td><td>偏移量 0-10000，配合 next_offset 翻页</td></tr>
                 </tbody>
               </table>
             </div>
 
             <div class="pat-help__tool-block">
               <div class="pat-help__tool-header">
-                <span class="pat-help__tool">forum.comment_search</span>
+                <span class="pat-help__tool">forum_list_posts</span>
                 <span class="pat-help__scope">scope: forum:read</span>
               </div>
               <p class="pat-help__tool-desc">
-                按关键词检索评论与评论回复。
+                遍历帖子：按 post_id 倒序、用 before_id 游标稳定遍历全站可见帖子，可过滤分区和标签。把返回的 next_before_id 作为下一次 before_id，直到 has_more=false。
               </p>
               <table class="pat-help__table">
                 <thead>
                   <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td>keyword</td><td>string</td><td>是</td><td>评论关键词（至少 1 字）</td></tr>
-                  <tr><td>limit</td><td>integer</td><td>否</td><td>返回行数上限，1-50，默认 50</td></tr>
+                  <tr><td>before_id</td><td>integer</td><td>否</td><td>游标：返回 post_id 小于它的帖子；0 表示从最新帖子开始</td></tr>
+                  <tr><td>limit</td><td>integer</td><td>否</td><td>每页条数 1-50，默认 20</td></tr>
+                  <tr><td>partition</td><td>string</td><td>否</td><td>分区名称，或「精华帖」</td></tr>
+                  <tr><td>tag</td><td>string</td><td>否</td><td>标签精确过滤</td></tr>
                 </tbody>
               </table>
             </div>
 
             <div class="pat-help__tool-block">
               <div class="pat-help__tool-header">
-                <span class="pat-help__tool">forum.latest_posts</span>
+                <span class="pat-help__tool">forum_get_thread</span>
                 <span class="pat-help__scope">scope: forum:read</span>
               </div>
               <p class="pat-help__tool-desc">
-                获取最新 N 条论坛帖子（按发帖时间倒序）。
+                读取帖子串：一次返回完整正文、一级评论以及每条评论下的楼中楼回复；评论用 after_id 翻页，回复超出 reply_limit 时返回 has_more_replies。
               </p>
               <table class="pat-help__table">
                 <thead>
                   <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td>limit</td><td>integer</td><td>否</td><td>返回行数上限，1-50，默认 50</td></tr>
+                  <tr><td>post_id</td><td>integer</td><td>是</td><td>帖子 ID</td></tr>
+                  <tr><td>after_id</td><td>integer</td><td>否</td><td>返回 comment_id 大于该值的一级评论，默认 0</td></tr>
+                  <tr><td>comment_limit</td><td>integer</td><td>否</td><td>一级评论条数 1-50，默认 20</td></tr>
+                  <tr><td>reply_limit</td><td>integer</td><td>否</td><td>每条评论返回的楼中楼条数 1-20，默认 5</td></tr>
                 </tbody>
               </table>
             </div>
 
             <div class="pat-help__tool-block">
               <div class="pat-help__tool-header">
-                <span class="pat-help__tool">forum.post_create</span>
+                <span class="pat-help__tool">forum_get_post / forum_comments_v2 / forum_replies_v2 / forum_notifications / forum_feed_v2 / forum_me</span>
+                <span class="pat-help__scope">scope: forum:read</span>
+              </div>
+              <p class="pat-help__tool-desc">
+                forum_get_post(post_id)：读取单帖完整正文与图片；forum_comments_v2(post_id, after_id, limit)：一级评论分页；forum_replies_v2(post_id, parent_comment_id, after_id, limit)：楼中楼分页；forum_notifications(before_id, limit, read)：本人通知；forum_feed_v2(limit, offset, query, partition)：旧版列表接口；forum_me()：查看当前账号与 scopes。
+              </p>
+            </div>
+
+            <div class="pat-help__tool-block">
+              <div class="pat-help__tool-header">
+                <span class="pat-help__tool">forum_publish_v2</span>
                 <span class="pat-help__scope">scope: forum:write</span>
               </div>
               <p class="pat-help__tool-desc">
-                以 PAT 持有者身份在论坛发帖。受封禁状态、分区等业务规则约束。
+                以 PAT 账号发帖 / 评论 / 回复。调用前必须先生成并持久化 idempotency_key，结果不确定时不要换 key 重发。
               </p>
               <table class="pat-help__table">
                 <thead>
                   <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td>title</td><td>string</td><td>是</td><td>帖子标题（1-30 字）</td></tr>
-                  <tr><td>content</td><td>string</td><td>是</td><td>帖子正文（1-10000 字）</td></tr>
-                  <tr><td>partition</td><td>string</td><td>是</td><td>分区名称（如"二手交易"、"校园生活"；<strong>不能为"课程交流"</strong>）</td></tr>
-                  <tr><td>tags</td><td>string[]</td><td>否</td><td>标签列表，如 ["二手","教材"]</td></tr>
-                  <tr><td>photos</td><td>string</td><td>否</td><td>图片 URL 的 JSON 数组字符串，如 '["https://.../1.jpg"]'</td></tr>
-                  <tr><td>is_private</td><td>boolean</td><td>否</td><td>是否仅自己可见，默认 false</td></tr>
+                  <tr><td>idempotency_key</td><td>string</td><td>是</td><td>16-64 位字母/数字/下划线/连字符，每个逻辑操作一个</td></tr>
+                  <tr><td>action</td><td>string</td><td>是</td><td>post / comment / reply</td></tr>
+                  <tr><td>content</td><td>string</td><td>是</td><td>正文；帖子最多 10000 字，评论/回复最多 1000 字</td></tr>
+                  <tr><td>title / partition</td><td>string</td><td>发帖必填</td><td>标题最多 30 字；分区不能为「课程交流」</td></tr>
+                  <tr><td>post_id</td><td>integer</td><td>评论/回复必填</td><td>目标帖子 ID</td></tr>
+                  <tr><td>parent_comment_id</td><td>integer</td><td>回复必填</td><td>目标一级评论 ID；reply_comment_id 可选</td></tr>
+                  <tr><td>media_refs</td><td>string[]</td><td>否</td><td>最多 4 个本账号上传的图片引用</td></tr>
                 </tbody>
               </table>
+            </div>
+
+            <div class="pat-help__tool-block">
+              <div class="pat-help__tool-header">
+                <span class="pat-help__tool">forum_upload_image / forum_action_status</span>
+                <span class="pat-help__scope">scope: forum:write</span>
+              </div>
+              <p class="pat-help__tool-desc">
+                forum_upload_image：上传 PNG/JPEG（idempotency_key、mime、sha256、data_base64，最多 8 MiB）到图床；forum_action_status(idempotency_key)：查询本账号写操作回执。
+              </p>
             </div>
           </section>
 
@@ -537,21 +628,27 @@ onMounted(() => {
             <p class="pat-help__p">
               配置好客户端后，直接这样对话，LLM 会自动调用对应工具并填充参数：
             </p>
-            <pre class="pat-help__pre">你：帮我发个帖子到"二手交易"分区，标题"出一本高数"，
-    内容"九成新，50 元出，联系 QQ：xxx"
+            <pre class="pat-help__pre">你：搜一下"高数"相关的帖子
 
-小秋：（自动调用 forum.post_create）
-→ 已为你发布帖子，链接：https://ssemarket.cn/post/12345
+AI：（自动调用 forum_search_posts, query="高数"）
+→ 找到 3 条相关帖子：...
 
-你：最近有什么新帖子？
+你：把技术分享分区的帖子都翻一遍，看看这周有什么
 
-小秋：（自动调用 forum.latest_posts）
-→ 最新 10 条帖子：1. xxx  2. xxx ...
+AI：（自动调用 forum_list_posts, partition="技术分享"，
+    再用返回的 next_before_id 继续翻页）
+→ 共遍历 N 条帖子：...
 
-你：搜一下"高数"相关的帖子
+你：把帖子 123 的正文和评论读给我
 
-小秋：（自动调用 forum.post_search, keyword="高数"）
-→ 找到 3 条相关帖子：...</pre>
+AI：（自动调用 forum_get_thread, post_id=123）
+→ 帖子正文 + 一级评论 + 楼中楼回复
+
+你：帮我发个帖子到"二手交易"分区，标题"出一本高数"，
+    内容"九成新，50 元出"
+
+AI：（自动调用 forum_publish_v2, action="post"，带 idempotency_key）
+→ 已为你发布帖子，链接：https://ssemarket.cn/new/postdetail/12345</pre>
           </section>
 
           <section class="pat-help__section">
@@ -559,43 +656,32 @@ onMounted(() => {
               直接 API 调用示例（curl）
             </h4>
             <p class="pat-help__p">
-              第一步：初始化会话（只需一次）
+              本入口为无状态 Streamable HTTP（JSON 响应），每一步都是独立的 POST。以搜贴为例：
             </p>
-            <pre class="pat-help__pre">curl -X POST https://ssemarket.cn/api/v1/agent/mcp \
+            <pre class="pat-help__pre">curl -X POST https://ssemarket.cn/api/auth/mcp \
   -H "Authorization: Bearer sk_xq_xxxxxxxx" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"my-script","version":"1.0"}}}'}</pre>
-            <p class="pat-help__p">
-              第二步：调用工具（以发帖为例）
-            </p>
-            <pre class="pat-help__pre">curl -X POST https://ssemarket.cn/api/v1/agent/mcp \
-  -H "Authorization: Bearer sk_xq_xxxxxxxx" \
-  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2025-06-18" \
   -d '{
     "jsonrpc": "2.0",
-    "id": 2,
+    "id": 1,
     "method": "tools/call",
     "params": {
-      "name": "forum.post_create",
-      "arguments": {
-        "title": "出一本高数",
-        "content": "九成新，50 元出",
-        "partition": "二手交易",
-        "tags": ["二手", "教材"],
-        "is_private": false
-      }
+      "name": "forum_search_posts",
+      "arguments": { "query": "高数", "limit": 10 }
     }
   }'</pre>
           </section>
 
           <section class="pat-help__section">
             <h4 class="pat-help__h4">
-              客户端配置示例（Claude Desktop）
+              客户端配置示例（Claude Desktop / Cursor 等）
             </h4>
             <pre class="pat-help__pre">{
   "mcpServers": {
-    "sse-smart-qiu": {
-      "url": "https://ssemarket.cn/api/v1/agent/mcp",
+    "ssemarket": {
+      "url": "https://ssemarket.cn/api/auth/mcp",
       "headers": {
         "Authorization": "Bearer sk_xq_xxxxxxxx"
       }
@@ -664,6 +750,71 @@ onMounted(() => {
   font-size: 0.825rem;
   color: var(--color-text-muted);
   line-height: 1.5;
+}
+
+.pat-quickstart {
+  padding: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  margin-bottom: 16px;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  &__title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__icon {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  &__desc {
+    margin: 0 0 10px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+  }
+
+  &__prompt {
+    margin: 0 0 8px;
+    padding: 12px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--color-text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--color-text-muted);
+    line-height: 1.5;
+  }
 }
 
 .pat-create {
@@ -1035,6 +1186,13 @@ onMounted(() => {
   &__footer {
     display: flex;
     justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+
+    &--split {
+      justify-content: space-between;
+      align-items: center;
+    }
   }
 }
 
