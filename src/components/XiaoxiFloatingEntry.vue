@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { fetchLetterConfig } from '@/api/letter/letter'
+import { useUserStore } from '@/store/userStore'
+
+const { isLogin } = useUserStore()
 
 const entry = ref<HTMLElement | null>(null)
 const position = ref<{ x: number, y: number } | null>(null)
@@ -24,6 +28,39 @@ function dismissedRecently(): boolean {
 }
 
 const hidden = ref(dismissedRecently())
+const activityVisible = ref(false)
+let activityTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearActivityTimer() {
+  if (activityTimer) {
+    clearTimeout(activityTimer)
+    activityTimer = undefined
+  }
+}
+
+async function syncActivityVisibility() {
+  clearActivityTimer()
+  if (!isLogin.value) {
+    activityVisible.value = false
+    return
+  }
+  const cfg = await fetchLetterConfig()
+  if (!cfg) {
+    activityVisible.value = false
+    return
+  }
+  activityVisible.value = cfg.active
+  const now = Date.now()
+  const startMs = cfg.startTime ? new Date(cfg.startTime).getTime() : Number.NaN
+  const endMs = cfg.endTime ? new Date(cfg.endTime).getTime() : Number.NaN
+  let delay = 0
+  if (cfg.phase === 'upcoming' && Number.isFinite(startMs))
+    delay = startMs - now + 1000
+  else if (cfg.phase === 'active' && Number.isFinite(endMs))
+    delay = endMs - now + 1000
+  if (delay > 0 && delay <= 2147483647)
+    activityTimer = setTimeout(() => { void syncActivityVisibility() }, Math.max(1000, delay))
+}
 
 function dismiss() {
   hidden.value = true
@@ -142,10 +179,12 @@ function resized() {
 onMounted(() => {
   restore()
   window.addEventListener('resize', resized)
+  void syncActivityVisibility()
 })
 
 onBeforeUnmount(() => {
   clearTimeout(clickTimer)
+  clearActivityTimer()
   window.removeEventListener('resize', resized)
   window.removeEventListener('pointermove', move)
   window.removeEventListener('pointerup', finish)
@@ -155,7 +194,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    v-if="!hidden"
+    v-if="!hidden && activityVisible"
     ref="entry"
     class="xiaoxi-floating-entry"
     :class="{ 'is-dragging': dragging }"
