@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import type { LetterActivityConfig, LetterRecipient, XiaoxiLetterInboxItem, XiaoxiLetterItem } from '@/api/letter/letter'
 import type { NormalMail } from '@/api/mailbox/mailbox'
-import type { UserSearchUser } from '@/api/search/searchUsers'
 import { Icon } from '@iconify/vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   fetchLetterConfig,
   fetchLetterInbox,
   fetchMyLetters,
   replyXiaoxiLetter,
   reviewXiaoxiLetter,
-  uploadLetterImage,
   xiaoxiLetterCoverURL,
 } from '@/api/letter/letter'
 import {
@@ -20,7 +18,6 @@ import {
   replyNormalMail,
   sendNormalMail,
 } from '@/api/mailbox/mailbox'
-import { searchUsers } from '@/api/search/searchUsers'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -79,19 +76,11 @@ const busy = ref(false)
 const replyDraft = ref('')
 const reviewReason = ref('')
 
-// 写一封普通信
+// 写一封普通站内信（填收信人用户 ID 即可）
 const composing = ref(false)
-const recipientQuery = ref('')
-const recipientResults = ref<UserSearchUser[]>([])
-const searchingRecipients = ref(false)
-const selectedRecipient = ref<UserSearchUser | null>(null)
-const composeSubject = ref('')
+const composeRecipientID = ref('')
 const composeContent = ref('')
-const composeImages = ref<string[]>([])
-const composeUploading = ref(false)
 const composeSending = ref(false)
-const composeFileInput = ref<HTMLInputElement | null>(null)
-let recipientTimer: ReturnType<typeof setTimeout> | undefined
 
 function normalToItem(m: NormalMail, _folder: 'inbox' | 'sent'): UnifiedItem {
   return {
@@ -290,12 +279,8 @@ async function sendActivityReply() {
 function openCompose() {
   composing.value = true
   mobileDetail.value = true
-  recipientQuery.value = ''
-  recipientResults.value = []
-  selectedRecipient.value = null
-  composeSubject.value = ''
+  composeRecipientID.value = ''
   composeContent.value = ''
-  composeImages.value = []
   replyDraft.value = ''
 }
 
@@ -304,76 +289,19 @@ function closeCompose() {
   mobileDetail.value = false
 }
 
-function onRecipientInput(e: Event) {
-  const value = (e.target as HTMLInputElement).value
-  recipientQuery.value = value
-  selectedRecipient.value = null
-  clearTimeout(recipientTimer)
-  const q = value.trim()
-  if (!q) {
-    recipientResults.value = []
-    searchingRecipients.value = false
-    return
-  }
-  searchingRecipients.value = true
-  recipientTimer = setTimeout(async () => {
-    const users = await searchUsers(q, 6)
-    if (recipientQuery.value.trim() !== q)
-      return
-    recipientResults.value = users
-    searchingRecipients.value = false
-  }, 280)
-}
-
-function chooseRecipient(user: UserSearchUser) {
-  selectedRecipient.value = user
-  recipientQuery.value = user.name
-  recipientResults.value = []
-}
-
-async function onPickComposeImages(e: Event) {
-  const input = e.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  if (!files.length)
-    return
-  const remain = 9 - composeImages.value.length
-  if (remain <= 0) {
-    showMsg('最多可附带 9 张图片')
-    return
-  }
-  composeUploading.value = true
-  try {
-    for (const file of files.slice(0, remain)) {
-      const url = await uploadLetterImage(file)
-      if (url)
-        composeImages.value.push(url)
-      else
-        showMsg(`图片 ${file.name} 上传失败`)
-    }
-  }
-  finally {
-    composeUploading.value = false
-  }
-}
-
-function removeComposeImage(idx: number) {
-  composeImages.value.splice(idx, 1)
-}
-
 async function submitCompose() {
-  if (composeSending.value || composeUploading.value)
+  if (composeSending.value)
     return
-  if (!selectedRecipient.value) {
-    showMsg('请先搜索并选择收信人')
+  const recipientID = Number.parseInt(composeRecipientID.value.trim(), 10)
+  if (!Number.isFinite(recipientID) || recipientID <= 0) {
+    showMsg('请填写有效的收信人用户 ID')
     return
   }
-  const subject = composeSubject.value.trim()
+  if (recipientID === userInfo.userID) {
+    showMsg('不能给自己写信')
+    return
+  }
   const content = composeContent.value.trim()
-  if (!subject) {
-    showMsg('请填写主题')
-    return
-  }
   if (!content) {
     showMsg('请填写正文')
     return
@@ -381,10 +309,10 @@ async function submitCompose() {
   composeSending.value = true
   try {
     const res = await sendNormalMail({
-      recipientID: selectedRecipient.value.userID,
-      subject,
+      recipientID,
+      subject: '站内信',
       content,
-      images: composeImages.value,
+      images: [],
     })
     showMsg(res.message)
     if (!res.ok)
@@ -438,9 +366,7 @@ onMounted(async () => {
   selectFolder('inbox')
 })
 
-onBeforeUnmount(() => {
-  clearTimeout(recipientTimer)
-})
+
 </script>
 
 <template>
@@ -537,7 +463,7 @@ onBeforeUnmount(() => {
                       </strong>
                       <time>{{ formatTime(item.createdAt) }}</time>
                     </span>
-                    <span class="mailbox-item__subject">{{ item.normal.subject }}</span>
+                    <span v-if="item.normal.subject && item.normal.subject !== '站内信'" class="mailbox-item__subject">{{ item.normal.subject }}</span>
                     <span class="mailbox-item__snippet">{{ item.normal.content }}</span>
                     <span class="mailbox-item__meta">
                       <span class="mail-tag mail-tag--normal">普通信件</span>
@@ -575,64 +501,23 @@ onBeforeUnmount(() => {
               <Icon icon="tabler:arrow-left" width="16" height="16" aria-hidden="true" />
               返回
             </button>
-            <h2>写一封信</h2>
-            <p class="mail-hint">普通信件会直接寄到对方的收件箱，不参与活动审核/徽章/信箱墙。</p>
+            <h2>写一封站内信</h2>
+            <p class="mail-hint">填对方的用户 ID 即可（个人主页地址 /user/ 后面的数字）；普通信件直接进入对方收件箱，不参与活动审核/徽章/信箱墙。</p>
             <div class="mail-field">
-              <label>收信人</label>
+              <label>收信人 ID</label>
               <input
-                :value="recipientQuery"
+                v-model="composeRecipientID"
                 class="mail-input"
-                placeholder="输入昵称搜索收信人"
-                @input="onRecipientInput"
+                inputmode="numeric"
+                placeholder="例如：900001"
               >
-              <div v-if="searchingRecipients" class="mail-hint">搜索中…</div>
-              <div v-if="recipientResults.length" class="mail-recipient-results">
-                <button
-                  v-for="u in recipientResults"
-                  :key="u.userID"
-                  type="button"
-                  class="mail-recipient-option"
-                  @click="chooseRecipient(u)"
-                >
-                  <img :src="avatarOf(u)" alt="">
-                  <span>{{ u.name }}</span>
-                  <small>{{ u.identity === 'teacher' ? '教师' : '同学' }}</small>
-                </button>
-              </div>
-              <div v-if="selectedRecipient" class="mail-selected-recipient">
-                <img :src="avatarOf(selectedRecipient)" alt="">
-                <span>寄给：{{ selectedRecipient.name }}（ID {{ selectedRecipient.userID }}）</span>
-              </div>
             </div>
             <div class="mail-field">
-              <label>主题</label>
-              <input v-model="composeSubject" class="mail-input" maxlength="80" placeholder="信件主题（必填）">
-            </div>
-            <div class="mail-field">
-              <label>正文</label>
+              <label>内容</label>
               <textarea v-model="composeContent" class="mail-textarea" rows="7" maxlength="2000" placeholder="写点什么吧…" />
             </div>
-            <div class="mail-images-row">
-              <div v-for="(url, idx) in composeImages" :key="url" class="mail-thumb">
-                <img :src="url" alt="附图">
-                <button type="button" aria-label="移除图片" @click="removeComposeImage(idx)">
-                  <Icon icon="tabler:x" width="12" height="12" aria-hidden="true" />
-                </button>
-              </div>
-              <button
-                v-if="composeImages.length < 9"
-                type="button"
-                class="mail-upload-btn"
-                :disabled="composeUploading"
-                @click="composeFileInput?.click()"
-              >
-                <Icon icon="tabler:photo-plus" width="18" height="18" aria-hidden="true" />
-                {{ composeUploading ? '上传中…' : '添加图片' }}
-              </button>
-              <input ref="composeFileInput" type="file" accept="image/*" multiple hidden @change="onPickComposeImages">
-            </div>
             <div class="mail-actions">
-              <button type="button" class="mail-btn mail-btn--primary" :disabled="composeSending || composeUploading" @click="submitCompose">
+              <button type="button" class="mail-btn mail-btn--primary" :disabled="composeSending" @click="submitCompose">
                 {{ composeSending ? '寄信中…' : '寄出' }}
               </button>
               <button type="button" class="mail-btn" @click="closeCompose">取消</button>
@@ -647,7 +532,7 @@ onBeforeUnmount(() => {
             </button>
             <header class="mail-detail__head">
               <div>
-                <h2>{{ selectedNormal.subject }}</h2>
+                <h2>{{ selectedNormal.subject && selectedNormal.subject !== '站内信' ? selectedNormal.subject : '站内信' }}</h2>
                 <p class="mail-detail__sub">
                   {{ selectedNormal.sender.name || '用户' }} → {{ selectedNormal.recipient.name || '用户' }} · {{ formatTime(selectedNormal.createdAt) }}
                 </p>
