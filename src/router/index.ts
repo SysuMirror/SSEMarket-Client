@@ -182,6 +182,11 @@ const router = createRouter({
           component: () => import('@/views/FeedbackView.vue'),
         },
         {
+          path: 'xiaoxi-letter',
+          name: 'XiaoxiLetter',
+          component: () => import('@/views/XiaoxiLetterView.vue'),
+        },
+        {
           path: 'me',
           name: 'Me',
           component: () => import('@/views/MeView.vue'),
