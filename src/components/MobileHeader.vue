@@ -49,6 +49,13 @@ const {
       <Icon icon="tabler:sparkles" width="22" height="22" aria-hidden="true" />
     </RouterLink>
     <RouterLink
+      to="/xiaoxi-letter"
+      class="header-icon"
+      aria-label="新年信箱"
+    >
+      <Icon icon="tabler:mail-heart" width="22" height="22" aria-hidden="true" />
+    </RouterLink>
+    <RouterLink
       to="/music"
       class="header-icon"
       aria-label="音乐"

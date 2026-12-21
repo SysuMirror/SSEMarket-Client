@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchHotQueries } from '@/api/ragSearch'
+import { isXiaoxiLetterKeyword, XIAOXI_LETTER_PATH } from '@/utils/xiaoxiLetter'
 
 const isSmartSearchMode = ref(false)
 const hotQueries = ref<string[]>([])
@@ -80,6 +81,13 @@ export function useHeaderSearch(inputRef: Readonly<Ref<HTMLInputElement | null>>
     }
     if (value === '年度报告') {
       router.push('/annual2025')
+      if (el)
+        el.value = ''
+      searchInputValue.value = ''
+      return
+    }
+    if (isXiaoxiLetterKeyword(value)) {
+      router.push(XIAOXI_LETTER_PATH)
       if (el)
         el.value = ''
       searchInputValue.value = ''

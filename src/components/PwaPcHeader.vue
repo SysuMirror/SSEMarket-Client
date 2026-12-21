@@ -156,6 +156,12 @@ function goBack() {
         </div>
         <span>消息</span>
       </router-link>
+      <router-link to="/mailbox">
+        <div class="icon-wrapper">
+          <Icon icon="tabler:mail" class="sidebar-mailbox-icon" width="22" height="22" aria-hidden="true" />
+        </div>
+        <span>信箱</span>
+      </router-link>
       <div class="sidebar-bottom">
         <router-link to="/resume" class="sidebar-link-resume">
           <SkinNavIcon v-if="skinNavActive" name="resume" />
@@ -468,12 +474,14 @@ function goBack() {
   flex-direction: column;
 }
 
-.sidebar-messages-icon {
+.sidebar-messages-icon,
+.sidebar-mailbox-icon {
   flex-shrink: 0;
   color: #2563eb;
 }
 
-body.dark-mode .sidebar-messages-icon {
+body.dark-mode .sidebar-messages-icon,
+body.dark-mode .sidebar-mailbox-icon {
   color: #60a5fa;
 }
 
