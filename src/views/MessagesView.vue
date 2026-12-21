@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { computed, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NoticePanel from '@/components/messages/NoticePanel.vue'
 import { useChat } from '@/composables/useChat'
+import { useMailboxStore } from '@/store/mailboxStore'
 import { useNoticeStore } from '@/store/noticeStore'
 import ChatView from '@/views/ChatView.vue'
 import MailboxView from '@/views/MailboxView.vue'
@@ -16,6 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const { noticeNum } = useNoticeStore()
 const { chatNum } = useChat()
+const { mailboxUnreadNum, refreshMailboxUnread } = useMailboxStore()
 
 const activeTab = computed<MessageTab>(() => {
   const tab = route.query.tab
@@ -26,7 +28,12 @@ const activeTab = computed<MessageTab>(() => {
 
 const unreadNotice = computed(() => noticeNum.unreadTotalNum || 0)
 const unreadChat = computed(() => chatNum.value || 0)
-const totalUnread = computed(() => unreadNotice.value + unreadChat.value)
+const unreadMail = computed(() => mailboxUnreadNum.value || 0)
+const totalUnread = computed(() => unreadNotice.value + unreadChat.value + unreadMail.value)
+
+onMounted(() => {
+  void refreshMailboxUnread()
+})
 
 function switchTab(tab: MessageTab) {
   if (activeTab.value === tab)
@@ -101,6 +108,7 @@ watch(
           >
             <Icon icon="tabler:mail" width="18" height="18" aria-hidden="true" />
             <span>信箱</span>
+            <span v-if="unreadMail > 0" class="msg-hub__tab-badge">{{ unreadMail > 99 ? '99+' : unreadMail }}</span>
           </button>
         </div>
       </div>

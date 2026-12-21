@@ -4,9 +4,10 @@ import { computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { handleHomeNavClick } from '@/utils/scrollHome'
 
-const { noticeNum = 0, chatNum = 0 } = defineProps<{
+const { noticeNum = 0, chatNum = 0, mailNum = 0 } = defineProps<{
   noticeNum?: number
   chatNum?: number
+  mailNum?: number
 }>()
 
 const route = useRoute()
@@ -16,7 +17,7 @@ const isHome = computed(() => path.value === '/' || path.value === '/partition' 
 const isMessages = computed(() =>
   path.value === '/messages' || path.value === '/notice' || path.value === '/chat' || path.value === '/mailbox',
 )
-const totalMessageNum = computed(() => (noticeNum || 0) + (chatNum || 0))
+const totalMessageNum = computed(() => (noticeNum || 0) + (chatNum || 0) + (mailNum || 0))
 const isWorkbench = computed(() => path.value === '/workbench')
 const isPost = computed(() => path.value === '/post')
 const myRoutes = ['/me', '/save', '/history', '/feedback']

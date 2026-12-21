@@ -21,12 +21,14 @@ import {
 } from '@/api/mailbox/mailbox'
 import { searchUsers } from '@/api/search/searchUsers'
 import { showMsg } from '@/components/MessageBox'
+import { useMailboxStore } from '@/store/mailboxStore'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const { userInfo, isLogin } = useUserStore()
+const { setMailboxUnread } = useMailboxStore()
 
 type FolderKey = 'inbox' | 'pending' | 'sent'
 const RECIPIENT_LABELS: Record<LetterRecipient, string> = {
@@ -191,6 +193,7 @@ function selectItem(item: UnifiedItem) {
   mobileDetail.value = true
   if (item.kind === 'normal' && item.normal && activeFolder.value === 'inbox' && !item.normal.isRead) {
     item.normal.isRead = true
+    setMailboxUnread(normalInbox.value.filter(m => !m.isRead).length)
     void markNormalMailRead(item.id)
   }
 }
@@ -218,6 +221,7 @@ async function reload() {
     ])
     normalInbox.value = nIn
     normalSent.value = nSent
+    setMailboxUnread(nIn.filter(m => !m.isRead).length)
     activitySent.value = aSent
     await loadActivityInbox()
     const list = currentList.value

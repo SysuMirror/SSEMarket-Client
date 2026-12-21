@@ -12,12 +12,16 @@ import { defaultAvatarFor } from '@/utils/defaultAvatar'
 const props = defineProps<{
   unreadNoticeNum: number
   unreadChatNum: number
+  unreadMailNum?: number
   menuOpen?: boolean
 }>()
 
 const emit = defineEmits<{
   'update:menuOpen': [value: boolean]
 }>()
+
+const totalUnreadNum = computed(() => (props.unreadNoticeNum || 0) + (props.unreadChatNum || 0) + (props.unreadMailNum || 0))
+const mailUnreadNum = computed(() => props.unreadMailNum || 0)
 
 const router = useRouter()
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
@@ -150,8 +154,8 @@ function goBack() {
         <div class="icon-wrapper">
           <SkinNavIcon v-if="skinNavActive" name="messages" />
           <Icon v-else icon="tabler:messages" class="sidebar-messages-icon" width="22" height="22" aria-hidden="true" />
-          <div v-if="unreadNoticeNum + unreadChatNum > 0" class="notice-num">
-            {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
+          <div v-if="totalUnreadNum > 0" class="notice-num">
+            {{ totalUnreadNum > 99 ? '99+' : totalUnreadNum }}
           </div>
         </div>
         <span>消息</span>
@@ -159,6 +163,9 @@ function goBack() {
       <router-link to="/mailbox">
         <div class="icon-wrapper">
           <Icon icon="tabler:mail" class="sidebar-mailbox-icon" width="22" height="22" aria-hidden="true" />
+          <div v-if="mailUnreadNum > 0" class="notice-num">
+            {{ mailUnreadNum > 99 ? '99+' : mailUnreadNum }}
+          </div>
         </div>
         <span>信箱</span>
       </router-link>

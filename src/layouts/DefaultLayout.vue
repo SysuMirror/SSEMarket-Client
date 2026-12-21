@@ -18,6 +18,7 @@ import { usePresence } from '@/composables/usePresence'
 import { usePWA } from '@/composables/usePWA'
 import { useNewPostsStore } from '@/store/newPostsStore'
 import { useNoticeStore } from '@/store/noticeStore'
+import { useMailboxStore } from '@/store/mailboxStore'
 import { useUserStore } from '@/store/userStore'
 import { showSnackbar } from '@/utils/snackbar'
 import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
@@ -39,6 +40,7 @@ const route = useRoute()
 const router = useRouter()
 
 const { noticeNum, refreshNoticeNum } = useNoticeStore()
+const { mailboxUnreadNum, refreshMailboxUnread, setMailboxUnread } = useMailboxStore()
 const { startPolling, stopPolling, newPostsNotification, hideNotification, setRecommendationModeEnabled } = useNewPostsStore()
 
 const { connect, disconnect, chatNum } = useChat()
@@ -52,6 +54,25 @@ function syncPresence() {
     startPresence()
   else
     stopPresence()
+}
+
+let mailboxPollTimer: ReturnType<typeof setInterval> | undefined
+function syncMailboxPolling() {
+  if (isLogin.value) {
+    void refreshMailboxUnread()
+    if (!mailboxPollTimer) {
+      mailboxPollTimer = setInterval(() => {
+        if (isLogin.value)
+          void refreshMailboxUnread()
+      }, 60000)
+    }
+    return
+  }
+  setMailboxUnread(0)
+  if (mailboxPollTimer) {
+    clearInterval(mailboxPollTimer)
+    mailboxPollTimer = undefined
+  }
 }
 
 const windowWidth = ref(window.innerWidth)
@@ -124,6 +145,7 @@ onMounted(() => {
   // 全站在线心跳：整站一个循环，页面里的 PresenceBadge 只切换场景。
   syncPresence()
   refreshNoticeNum()
+  syncMailboxPolling()
   window.addEventListener('resize', updateWidth)
 
   // 导入模块并注册
@@ -145,6 +167,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', updateWidth)
+  if (mailboxPollTimer) {
+    clearInterval(mailboxPollTimer)
+    mailboxPollTimer = undefined
+  }
 
   // 停止新帖子轮询
   stopPolling()
@@ -153,6 +179,7 @@ onUnmounted(() => {
 })
 
 watch([isLogin, refreshToken], syncPresence)
+watch(isLogin, syncMailboxPolling)
 
 // 监听新帖子通知变化，显示Snackbar
 watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
@@ -189,8 +216,8 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
   >
     <header class="site-header-stack">
       <template v-if="isPC">
-        <PwaPcHeader v-if="isDesktopExperience" v-model:menu-open="pwaMenuOpen" :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
-        <PcHeader v-else :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" />
+        <PwaPcHeader v-if="isDesktopExperience" v-model:menu-open="pwaMenuOpen" :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" :unread-mail-num="mailboxUnreadNum" />
+        <PcHeader v-else :unread-chat-num="chatNum" :unread-notice-num="noticeNum.unreadTotalNum" :unread-mail-num="mailboxUnreadNum" />
       </template>
       <template v-else>
         <MobileHeader />
@@ -201,6 +228,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
         v-show="!isAnyInputFocused"
         :notice-num="noticeNum.unreadTotalNum"
         :chat-num="chatNum"
+        :mail-num="mailboxUnreadNum"
       />
     </template>
     <main

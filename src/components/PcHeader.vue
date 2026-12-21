@@ -1,13 +1,17 @@
 <script lang="ts" setup>
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import ModeButton from '@/components/ModeButton.vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
 import { useUserStore } from '@/store/userStore'
 
-defineProps<{
+const props = defineProps<{
   unreadNoticeNum: number
   unreadChatNum: number
+  unreadMailNum?: number
 }>()
+
+const totalUnreadNum = computed(() => (props.unreadNoticeNum || 0) + (props.unreadChatNum || 0) + (props.unreadMailNum || 0))
+const mailUnreadNum = computed(() => props.unreadMailNum || 0)
 
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
 const { userInfo } = useUserStore()
@@ -89,6 +93,12 @@ const {
 							"
         />
         信箱
+        <div
+          v-if="mailUnreadNum > 0"
+          class="notice-num"
+        >
+          {{ mailUnreadNum > 99 ? '99+' : mailUnreadNum }}
+        </div>
       </router-link>
       <router-link to="/shop">
         <div
@@ -205,10 +215,10 @@ const {
         />
         消息
         <div
-          v-if="unreadNoticeNum + unreadChatNum > 0"
+          v-if="totalUnreadNum > 0"
           class="notice-num"
         >
-          {{ unreadNoticeNum + unreadChatNum > 99 ? '99+' : unreadNoticeNum + unreadChatNum }}
+          {{ totalUnreadNum > 99 ? '99+' : totalUnreadNum }}
         </div>
       </router-link>
       <router-link to="/me">
