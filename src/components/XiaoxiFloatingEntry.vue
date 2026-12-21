@@ -218,7 +218,6 @@ onBeforeUnmount(() => {
   box-shadow: 0 8px 24px rgba(76, 29, 149, 0.35);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  animation: xiaoxi-float 3.2s ease-in-out infinite;
   transition: box-shadow 160ms ease;
 }
 
@@ -235,6 +234,7 @@ onBeforeUnmount(() => {
 }
 
 .xiaoxi-floating-entry__ball {
+  animation: xiaoxi-float 3.2s ease-in-out infinite;
   display: grid;
   place-items: center;
   width: 42px;
@@ -302,8 +302,10 @@ onBeforeUnmount(() => {
 
 .xiaoxi-floating-entry.is-dragging {
   cursor: grabbing;
-  animation: none;
   transition: none;
+}
+.xiaoxi-floating-entry.is-dragging .xiaoxi-floating-entry__ball {
+  animation: none;
 }
 
 @keyframes xiaoxi-float {
@@ -312,7 +314,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .xiaoxi-floating-entry {
+  .xiaoxi-floating-entry__ball {
     animation: none;
   }
 }
