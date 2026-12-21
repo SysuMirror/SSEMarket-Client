@@ -474,12 +474,14 @@ function goBack() {
   flex-direction: column;
 }
 
-.sidebar-messages-icon {
+.sidebar-messages-icon,
+.sidebar-mailbox-icon {
   flex-shrink: 0;
   color: #2563eb;
 }
 
-body.dark-mode .sidebar-messages-icon {
+body.dark-mode .sidebar-messages-icon,
+body.dark-mode .sidebar-mailbox-icon {
   color: #60a5fa;
 }
 
