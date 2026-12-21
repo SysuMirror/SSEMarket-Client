@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { LetterActivityConfig, LetterRecipient, XiaoxiLetterInboxItem, XiaoxiLetterItem } from '@/api/letter/letter'
 import type { NormalMail } from '@/api/mailbox/mailbox'
+import type { UserSearchUser } from '@/api/search/searchUsers'
 import { Icon } from '@iconify/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   fetchLetterConfig,
   fetchLetterInbox,
@@ -18,6 +19,7 @@ import {
   replyNormalMail,
   sendNormalMail,
 } from '@/api/mailbox/mailbox'
+import { searchUsers } from '@/api/search/searchUsers'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
@@ -76,11 +78,15 @@ const busy = ref(false)
 const replyDraft = ref('')
 const reviewReason = ref('')
 
-// 写一封普通站内信（填收信人用户 ID 即可）
+// 写一封普通站内信（支持搜索用户名选择，也可直接填用户 ID）
 const composing = ref(false)
-const composeRecipientID = ref('')
+const composeRecipientQuery = ref('')
+const composeRecipientResults = ref<UserSearchUser[]>([])
+const composeRecipientSearching = ref(false)
+const composeSelectedRecipient = ref<UserSearchUser | null>(null)
 const composeContent = ref('')
 const composeSending = ref(false)
+let composeRecipientTimer: ReturnType<typeof setTimeout> | undefined
 
 function normalToItem(m: NormalMail, _folder: 'inbox' | 'sent'): UnifiedItem {
   return {
@@ -279,7 +285,9 @@ async function sendActivityReply() {
 function openCompose() {
   composing.value = true
   mobileDetail.value = true
-  composeRecipientID.value = ''
+  composeRecipientQuery.value = ''
+  composeRecipientResults.value = []
+  composeSelectedRecipient.value = null
   composeContent.value = ''
   replyDraft.value = ''
 }
@@ -289,12 +297,46 @@ function closeCompose() {
   mobileDetail.value = false
 }
 
+function onComposeRecipientInput(e: Event) {
+  const value = (e.target as HTMLInputElement).value
+  composeRecipientQuery.value = value
+  composeSelectedRecipient.value = null
+  clearTimeout(composeRecipientTimer)
+  const q = value.trim()
+  if (!q || /^\d+$/.test(q)) {
+    composeRecipientResults.value = []
+    composeRecipientSearching.value = false
+    return
+  }
+  composeRecipientSearching.value = true
+  composeRecipientTimer = setTimeout(async () => {
+    const users = await searchUsers(q, 6)
+    if (composeRecipientQuery.value.trim() !== q)
+      return
+    composeRecipientResults.value = users
+    composeRecipientSearching.value = false
+  }, 280)
+}
+
+function chooseComposeRecipient(user: UserSearchUser) {
+  composeSelectedRecipient.value = user
+  composeRecipientQuery.value = user.name
+  composeRecipientResults.value = []
+  composeRecipientSearching.value = false
+}
+
 async function submitCompose() {
   if (composeSending.value)
     return
-  const recipientID = Number.parseInt(composeRecipientID.value.trim(), 10)
+  if (!composeSelectedRecipient.value && composeRecipientResults.value.length) {
+    showMsg('请从搜索结果中选择收信人')
+    return
+  }
+  const recipientID = composeSelectedRecipient.value
+    ? composeSelectedRecipient.value.userID
+    : Number.parseInt(composeRecipientQuery.value.trim(), 10)
   if (!Number.isFinite(recipientID) || recipientID <= 0) {
-    showMsg('请填写有效的收信人用户 ID')
+    showMsg('请搜索用户名并选择收信人，或直接填写用户 ID')
     return
   }
   if (recipientID === userInfo.userID) {
@@ -356,6 +398,10 @@ async function sendNormalReply() {
 function useQuickReply(text: string) {
   replyDraft.value = text
 }
+
+onBeforeUnmount(() => {
+  clearTimeout(composeRecipientTimer)
+})
 
 onMounted(async () => {
   if (!isLogin.value)
@@ -502,15 +548,33 @@ onMounted(async () => {
               返回
             </button>
             <h2>写一封站内信</h2>
-            <p class="mail-hint">填对方的用户 ID 即可（个人主页地址 /user/ 后面的数字）；普通信件直接进入对方收件箱，不参与活动审核/徽章/信箱墙。</p>
+            <p class="mail-hint">搜索用户名选择收信人，也可以直接填写对方用户 ID；普通信件直接进入对方收件箱，不参与活动审核/徽章/信箱墙。</p>
             <div class="mail-field">
-              <label>收信人 ID</label>
+              <label>收信人</label>
               <input
-                v-model="composeRecipientID"
+                :value="composeRecipientQuery"
                 class="mail-input"
-                inputmode="numeric"
-                placeholder="例如：900001"
+                placeholder="搜索用户名，或直接输入用户 ID"
+                @input="onComposeRecipientInput"
               >
+              <div v-if="composeRecipientSearching" class="mail-hint">搜索中…</div>
+              <div v-if="composeRecipientResults.length" class="mail-recipient-results">
+                <button
+                  v-for="u in composeRecipientResults"
+                  :key="u.userID"
+                  type="button"
+                  class="mail-recipient-option"
+                  @click="chooseComposeRecipient(u)"
+                >
+                  <img :src="avatarOf(u)" alt="">
+                  <span>{{ u.name }}</span>
+                  <small>ID {{ u.userID }}</small>
+                </button>
+              </div>
+              <div v-if="composeSelectedRecipient" class="mail-selected-recipient">
+                <img :src="avatarOf(composeSelectedRecipient)" alt="">
+                <span>寄给：{{ composeSelectedRecipient.name }}（ID {{ composeSelectedRecipient.userID }}）</span>
+              </div>
             </div>
             <div class="mail-field">
               <label>内容</label>

@@ -464,8 +464,10 @@ onMounted(async () => {
   min-height: 292px;
   display: flex;
   align-items: center;
-  background: linear-gradient(125deg, #16223a 0%, #24344e 55%, #344866 100%);
-  color: #fff;
+  background: linear-gradient(115deg, var(--color-card, #fff) 0%, color-mix(in srgb, var(--color-card, #fff) 72%, transparent) 58%, transparent 100%);
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
+  box-shadow: var(--color-card-shadow, 0 1px 2px rgba(0, 0, 0, 0.03));
+  color: var(--color-text, #1e293b);
   margin-bottom: 18px;
 }
 .letter-hero::before {
@@ -483,7 +485,7 @@ onMounted(async () => {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(22, 34, 58, 0.96) 0%, rgba(22, 34, 58, 0.86) 42%, rgba(22, 34, 58, 0.18) 68%, transparent 85%);
+  background: linear-gradient(90deg, var(--color-card, #fff) 0%, color-mix(in srgb, var(--color-card, #fff) 90%, transparent) 40%, transparent 76%);
   pointer-events: none;
 }
 .letter-hero__glow {
@@ -492,7 +494,7 @@ onMounted(async () => {
   width: 320px;
   height: 320px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(148, 163, 184, 0.22), transparent 65%);
+  background: radial-gradient(circle, var(--accent-soft, rgba(148, 163, 184, 0.22)), transparent 65%);
   pointer-events: none;
   z-index: 1;
 }
@@ -500,6 +502,7 @@ onMounted(async () => {
   position: relative;
   z-index: 2;
   max-width: 56%;
+  color: var(--color-text, #1e293b);
 }
 .letter-hero__badge {
   display: inline-flex;
@@ -507,8 +510,10 @@ onMounted(async () => {
   gap: 6px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--accent, #2c3d56);
   font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 .letter-hero h1 {
@@ -527,7 +532,7 @@ onMounted(async () => {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
-  opacity: 0.82;
+  color: var(--color-text-secondary, #475569);
 }
 
 .letter-login-card {
@@ -546,7 +551,7 @@ onMounted(async () => {
 .letter-hero__time {
   margin: 10px 0 0;
   font-size: 12px;
-  opacity: 0.78;
+  color: var(--color-text-muted, #64748b);
 }
 .letter-inactive {
   display: flex;
@@ -1074,10 +1079,10 @@ onMounted(async () => {
   .letter-hero::before {
     background-size: cover;
     background-position: center bottom;
-    opacity: 0.42;
+    opacity: 0.32;
   }
   .letter-hero::after {
-    background: linear-gradient(180deg, rgba(22, 34, 58, 0.86) 0%, rgba(22, 34, 58, 0.62) 60%, rgba(22, 34, 58, 0.35) 100%);
+    background: linear-gradient(180deg, var(--color-card, #fff) 0%, color-mix(in srgb, var(--color-card, #fff) 82%, transparent) 62%, transparent 100%);
   }
   .letter-hero__inner {
     max-width: 100%;
