@@ -14,7 +14,7 @@ const path = computed(() => route.path)
 
 const isHome = computed(() => path.value === '/' || path.value === '/partition' || path.value.startsWith('/partition/'))
 const isMessages = computed(() =>
-  path.value === '/messages' || path.value === '/notice' || path.value === '/chat',
+  path.value === '/messages' || path.value === '/notice' || path.value === '/chat' || path.value === '/mailbox',
 )
 const totalMessageNum = computed(() => (noticeNum || 0) + (chatNum || 0))
 const isWorkbench = computed(() => path.value === '/workbench')

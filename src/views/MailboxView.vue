@@ -24,6 +24,8 @@ import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const { userInfo, isLogin } = useUserStore()
 
 type FolderKey = 'inbox' | 'pending' | 'sent'
@@ -128,9 +130,12 @@ const currentList = computed<UnifiedItem[]>(() => {
 const selectedItem = computed(() => currentList.value.find(x => x.key === selectedKey.value) || null)
 const selectedNormal = computed(() => selectedItem.value?.normal || null)
 const selectedActivity = computed(() => selectedItem.value?.activity || null)
-const isActivityReviewerItem = computed(() =>
-  selectedItem.value?.kind === 'activity' && activeFolder.value !== 'sent' && 'sender' in (selectedActivity.value || {}),
-)
+const selectedSender = computed(() => {
+  const activity = selectedActivity.value
+  if (activity && 'sender' in activity)
+    return (activity as XiaoxiLetterInboxItem).sender
+  return null
+})
 const normalIsReceived = computed(() =>
   activeFolder.value === 'inbox' && !!selectedNormal.value && selectedNormal.value.recipientID === userInfo.userID,
 )
@@ -411,21 +416,25 @@ onMounted(async () => {
   await reload()
   selectFolder('inbox')
 })
-
-
 </script>
 
 <template>
-  <div class="mailbox-page">
+  <div class="mailbox-page" :class="{ 'mailbox-page--embedded': props.embedded }">
     <header class="mailbox-head">
-      <div>
+      <div class="mailbox-head__title">
         <h1>信箱</h1>
         <p>普通信件与「小汐有话说 · 2027 新年信箱」活动信件</p>
       </div>
-      <button type="button" class="mailbox-compose" @click="openCompose">
-        <Icon icon="tabler:pencil-plus" width="16" height="16" aria-hidden="true" />
-        写一封信
-      </button>
+      <div class="mailbox-head__actions">
+        <RouterLink to="/xiaoxi-letter" class="mailbox-activity">
+          <Icon icon="tabler:mail-heart" width="16" height="16" aria-hidden="true" />
+          <span>小汐信箱</span>
+        </RouterLink>
+        <button type="button" class="mailbox-compose" @click="openCompose">
+          <Icon icon="tabler:pencil-plus" width="16" height="16" aria-hidden="true" />
+          写一封信
+        </button>
+      </div>
     </header>
 
     <div class="mailbox-shell">
@@ -522,7 +531,7 @@ onMounted(async () => {
                         {{ item.activity.anonymous ? '一位 SSE 同学' : (item.activity.sender.name || '一位 SSE 同学') }}
                         <small>（真实账号：{{ item.activity.sender.name }}）</small>
                       </strong>
-                      <strong v-else>{{ item.activity.subject || `活动信件 · 致 ${RECIPIENT_LABELS[item.activity.recipientType]}` }}</strong>
+                      <strong v-else>活动信件 · 致 {{ RECIPIENT_LABELS[item.activity.recipientType] }}</strong>
                       <time>{{ formatTime(item.createdAt) }}</time>
                     </span>
                     <span class="mailbox-item__snippet">{{ item.activity.status === 'rejected' ? '含不当用语，可修改后再寄' : item.activity.content }}</span>
@@ -638,16 +647,16 @@ onMounted(async () => {
             </div>
             <header class="mail-detail__head">
               <div>
-                <h2 v-if="isActivityReviewerItem && 'sender' in selectedActivity">
-                  来自 {{ selectedActivity.anonymous ? '一位 SSE 同学' : (selectedActivity.sender.name || '一位 SSE 同学') }}
+                <h2 v-if="selectedSender">
+                  来自 {{ selectedActivity.anonymous ? '一位 SSE 同学' : (selectedSender.name || '一位 SSE 同学') }}
                 </h2>
                 <h2 v-else>
                   致 {{ RECIPIENT_LABELS[selectedActivity.recipientType] }}
                 </h2>
                 <p class="mail-detail__sub">
                   {{ formatTime(selectedActivity.createdAt) }}
-                  <template v-if="'sender' in selectedActivity">
-                    · 真实账号：{{ selectedActivity.sender.name }}（ID {{ selectedActivity.sender.userID }}，{{ selectedActivity.sender.email || '无邮箱' }}）
+                  <template v-if="selectedSender">
+                    · 真实账号：{{ selectedSender.name }}（ID {{ selectedSender.userID }}，{{ selectedSender.email || '无邮箱' }}）
                   </template>
                 </p>
               </div>
@@ -757,6 +766,30 @@ onMounted(async () => {
   margin: 0;
   font-size: 13px;
   color: var(--color-text-muted, #64748b);
+}
+.mailbox-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.mailbox-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.18));
+  background: var(--color-card, #fff);
+  color: var(--color-text-secondary, #475569);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mailbox-activity:hover {
+  border-color: var(--accent, #2c3d56);
+  color: var(--accent, #2c3d56);
 }
 .mailbox-compose {
   display: inline-flex;
@@ -1341,29 +1374,141 @@ onMounted(async () => {
   color: var(--color-text-muted, #94a3b8);
 }
 
+/* 嵌入「消息」页时占满面板，高度交给内部滚动 */
+.mailbox-page--embedded {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px 12px 12px;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.mailbox-page--embedded .mailbox-head {
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+.mailbox-page--embedded .mailbox-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.mailbox-page--embedded .mailbox-body {
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.mailbox-page--embedded .mailbox-list-pane {
+  min-height: 0;
+  overflow: hidden;
+}
+.mailbox-page--embedded .mailbox-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.mailbox-page--embedded .mailbox-detail-pane {
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 @media (max-width: 900px) {
+  .mailbox-page {
+    padding: 12px 10px 24px;
+  }
+  .mailbox-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .mailbox-head h1 {
+    margin-bottom: 2px;
+    font-size: 20px;
+  }
+  .mailbox-head__actions {
+    margin-left: auto;
+  }
   .mailbox-shell {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
   .mailbox-folders {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px;
     border-right: none;
     border-bottom: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
   }
   .mailbox-folders button {
     width: auto;
     flex: 0 0 auto;
+    padding: 8px 10px;
+    white-space: nowrap;
   }
   .mailbox-body {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
   }
   .mailbox-list-pane {
+    flex: 1 1 auto;
+    min-height: 0;
     border-right: none;
     max-height: none;
   }
-  .mailbox-detail-pane {
+  .mailbox-list {
+    flex: 1 1 auto;
+    min-height: 0;
     max-height: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mailbox-detail-pane {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 14px 20px;
+  }
+  .mailbox-page--embedded {
+    padding: 8px 10px;
+    height: 100%;
+    overflow: hidden;
+  }
+  .mailbox-page--embedded .mailbox-head {
+    justify-content: flex-end;
+    margin-bottom: 8px;
+  }
+  .mailbox-page--embedded .mailbox-head__title {
+    display: none;
+  }
+  .mailbox-page--embedded .mailbox-head__actions {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .mailbox-page--embedded .mailbox-head__actions > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .mail-input,
+  .mail-textarea {
+    font-size: 16px;
+  }
+  .mail-back {
+    padding: 7px 12px;
+    font-size: 14px;
   }
   .is-hidden-mobile {
     display: none;

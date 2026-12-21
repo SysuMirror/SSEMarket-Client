@@ -6,19 +6,23 @@ import NoticePanel from '@/components/messages/NoticePanel.vue'
 import { useChat } from '@/composables/useChat'
 import { useNoticeStore } from '@/store/noticeStore'
 import ChatView from '@/views/ChatView.vue'
+import MailboxView from '@/views/MailboxView.vue'
 
 defineOptions({ name: 'MessagesView' })
 
-type MessageTab = 'notice' | 'chat'
+type MessageTab = 'notice' | 'chat' | 'mailbox'
 
 const route = useRoute()
 const router = useRouter()
 const { noticeNum } = useNoticeStore()
 const { chatNum } = useChat()
 
-const activeTab = computed<MessageTab>(() => (
-  route.query.tab === 'chat' ? 'chat' : 'notice'
-))
+const activeTab = computed<MessageTab>(() => {
+  const tab = route.query.tab
+  if (tab === 'chat' || tab === 'mailbox')
+    return tab
+  return 'notice'
+})
 
 const unreadNotice = computed(() => noticeNum.unreadTotalNum || 0)
 const unreadChat = computed(() => chatNum.value || 0)
@@ -36,7 +40,7 @@ function switchTab(tab: MessageTab) {
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab && tab !== 'notice' && tab !== 'chat')
+    if (tab && tab !== 'notice' && tab !== 'chat' && tab !== 'mailbox')
       router.replace({ path: '/messages', query: { tab: 'notice' } })
   },
   { immediate: true },
@@ -54,7 +58,7 @@ watch(
               消息
             </h1>
             <p class="msg-hub__subtitle">
-              互动通知与私信
+              互动通知、私信与信箱
             </p>
           </div>
           <span v-if="totalUnread > 0" class="msg-hub__total-badge">
@@ -87,6 +91,17 @@ watch(
             <span>私信</span>
             <span v-if="unreadChat > 0" class="msg-hub__tab-badge">{{ unreadChat > 99 ? '99+' : unreadChat }}</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            class="msg-hub__tab"
+            :class="{ 'msg-hub__tab--active': activeTab === 'mailbox' }"
+            :aria-selected="activeTab === 'mailbox'"
+            @click="switchTab('mailbox')"
+          >
+            <Icon icon="tabler:mail" width="18" height="18" aria-hidden="true" />
+            <span>信箱</span>
+          </button>
         </div>
       </div>
     </header>
@@ -97,6 +112,9 @@ watch(
       </div>
       <div v-show="activeTab === 'chat'" class="msg-hub__panel msg-hub__panel--chat">
         <ChatView embedded />
+      </div>
+      <div v-if="activeTab === 'mailbox'" class="msg-hub__panel msg-hub__panel--mailbox">
+        <MailboxView embedded />
       </div>
     </div>
   </div>
@@ -239,6 +257,7 @@ watch(
 .msg-hub__panel {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -250,6 +269,10 @@ watch(
 
 .msg-hub__panel--chat {
   background: var(--chat-bg-main);
+}
+
+.msg-hub__panel--mailbox {
+  background: var(--color-page-bg, var(--chat-bg-main));
 }
 
 @media screen and (min-width: 769px) {
@@ -278,6 +301,8 @@ watch(
   }
 
   .msg-hub__head-row {
+    flex-direction: column;
+    align-items: stretch;
     gap: 8px;
   }
 
@@ -285,8 +310,14 @@ watch(
     display: none;
   }
 
+  .msg-hub__tabs {
+    width: 100%;
+  }
+
   .msg-hub__tab {
-    padding: 7px 10px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 7px 6px;
   }
 
   .msg-hub__tab span:not(.msg-hub__tab-badge) {
