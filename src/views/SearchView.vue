@@ -4,6 +4,7 @@ import type { Condition, Partitions } from '@/store/postStore'
 import type { Post } from '@/types/post'
 import { Icon } from '@iconify/vue'
 import {
+  computed,
   nextTick,
   onActivated,
   onMounted,
@@ -25,6 +26,7 @@ import { usePostView } from '@/composables/usePostView'
 import { usePostStore } from '@/store/postStore'
 import { useUserStore } from '@/store/userStore'
 import { getWindowScrollY, setWindowScrollY } from '@/utils/windowScroll'
+import { isXiaoxiLetterKeyword, XIAOXI_LETTER_PATH } from '@/utils/xiaoxiLetter'
 
 defineOptions({
   name: 'SearchView',
@@ -37,6 +39,8 @@ const { posts, update, isLoading, hasMore, initialize } = usePostView()
 
 const isDense = ref(false)
 const keyword = ref('')
+const showLetterResult = computed(() => isXiaoxiLetterKeyword(keyword.value))
+const letterBadgeLogo = `${import.meta.env.BASE_URL}badges/xiaoxi-postman-2027-1.png`
 const timeFrom = ref('')
 const timeTo = ref('')
 const filtering = ref(false)
@@ -251,6 +255,21 @@ watch(
       </p>
     </header>
 
+    <RouterLink
+      v-if="showLetterResult"
+      :to="XIAOXI_LETTER_PATH"
+      class="search-page__letter"
+    >
+      <span class="search-page__letter-logo" aria-hidden="true">
+        <img :src="letterBadgeLogo" alt="">
+      </span>
+      <span class="search-page__letter-copy">
+        <strong>小汐有话说 · 2027 新年信箱</strong>
+        <span>把想说的话交给小汐，由她替你转达给导员、苏院或其他老师</span>
+      </span>
+      <Icon icon="tabler:arrow-right" width="18" height="18" aria-hidden="true" />
+    </RouterLink>
+
     <section
       v-if="userResults.length || userLoading"
       class="search-page__users"
@@ -376,6 +395,57 @@ watch(
     color: var(--chat-accent);
     font-weight: 600;
   }
+}
+
+.search-page__letter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(109, 40, 217, 0.2);
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.08), rgba(131, 24, 67, 0.08));
+  color: var(--chat-text);
+  text-decoration: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.search-page__letter:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(76, 29, 149, 0.16);
+}
+.search-page__letter-logo {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid rgba(250, 204, 90, 0.9);
+  background: rgba(109, 40, 217, 0.1);
+  display: grid;
+  place-items: center;
+}
+.search-page__letter-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.search-page__letter-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.search-page__letter-copy strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #5b21b6;
+}
+.search-page__letter-copy span {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--chat-text-secondary);
 }
 
 .search-page__users {

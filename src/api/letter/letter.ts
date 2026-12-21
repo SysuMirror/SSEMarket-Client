@@ -62,6 +62,16 @@ export interface SendLetterResult {
   badgeAwarded?: boolean
   notice?: string
   message?: string
+  error?: string
+}
+
+export interface LetterActivityConfig {
+  active: boolean
+  phase: 'upcoming' | 'active' | 'ended'
+  startTime?: string
+  endTime?: string
+  canReview: boolean
+  boxes: LetterRecipient[]
 }
 
 async function parseJson(res: Response | null) {
@@ -106,8 +116,27 @@ export async function sendXiaoxiLetter(payload: SendLetterPayload): Promise<Send
   }, true)
   const data = await parseJson(res)
   if (!data || data.code !== 200)
-    return null
+    return data ? ({ error: data.msg || '寄信失败，请稍后重试' } as SendLetterResult) : null
   return { ...data.data, message: data.msg }
+}
+
+export async function fetchLetterConfig(): Promise<LetterActivityConfig | null> {
+  const res = await requestFunc('/auth/xiaoxi-letter/config', {
+    method: 'GET',
+    headers: { 'Content-Type': 'application/json' },
+  }, true)
+  const data = await parseJson(res)
+  if (!data || data.code !== 200)
+    return null
+  const d = data.data || {}
+  return {
+    active: !!d.active,
+    phase: d.phase || 'active',
+    startTime: d.startTime,
+    endTime: d.endTime,
+    canReview: !!d.canReview,
+    boxes: Array.isArray(d.boxes) ? d.boxes : [],
+  }
 }
 
 export async function fetchMyLetters(): Promise<XiaoxiLetterItem[]> {

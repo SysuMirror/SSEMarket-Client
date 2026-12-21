@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { LetterRecipient, SendLetterResult, XiaoxiLetterInboxItem, XiaoxiLetterItem, XiaoxiLetterWallItem } from '@/api/letter/letter'
+import type { LetterActivityConfig, LetterRecipient, SendLetterResult, XiaoxiLetterInboxItem, XiaoxiLetterItem, XiaoxiLetterWallItem } from '@/api/letter/letter'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
+  fetchLetterConfig,
   fetchLetterInbox,
   fetchLetterWall,
   fetchMyLetters,
@@ -37,11 +38,18 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: '未通过',
 }
 
-const canReview = computed(() =>
-  userInfo.identity === 'teacher'
-  || userInfo.identity === 'organization'
-  || userInfo.email.toLowerCase() === 'ssemarket@163.com',
-)
+const letterConfig = ref<LetterActivityConfig | null>(null)
+const activityPhase = computed(() => letterConfig.value?.phase ?? 'active')
+const activityActive = computed(() => letterConfig.value?.active ?? true)
+const canReview = computed(() => letterConfig.value?.canReview ?? false)
+const allowedBoxes = computed<LetterRecipient[]>(() => letterConfig.value?.boxes ?? [])
+const activityTimeText = computed(() => {
+  const start = letterConfig.value?.startTime
+  const end = letterConfig.value?.endTime
+  if (!start && !end)
+    return ''
+  return `${start ? formatTime(start) : '即日起'} 至 ${end ? formatTime(end) : '长期'}`
+})
 
 // ---------------- 写信 ----------------
 const recipient = ref<LetterRecipient>('counselor')
@@ -127,6 +135,10 @@ function goLogin() {
 async function submitLetter() {
   if (sending.value || uploading.value)
     return
+  if (!activityActive.value) {
+    formError.value = activityPhase.value === 'upcoming' ? '活动尚未开始，敬请期待' : '活动已结束，感谢参与'
+    return
+  }
   formError.value = ''
   const text = content.value.trim()
   const count = Array.from(text).length
@@ -146,6 +158,10 @@ async function submitLetter() {
     })
     if (!result) {
       formError.value = '寄信失败，请稍后重试'
+      return
+    }
+    if (result.error) {
+      formError.value = result.error
       return
     }
     lastResult.value = result
@@ -211,6 +227,22 @@ const inboxLoading = ref(false)
 const reviewReasons = ref<Record<number, string>>({})
 const replyDrafts = ref<Record<number, string>>({})
 const busyLetterID = ref(0)
+
+async function loadConfig() {
+  if (!isLogin.value)
+    return
+  try {
+    const cfg = await fetchLetterConfig()
+    if (cfg) {
+      letterConfig.value = cfg
+      if (inboxBox.value !== 'all' && !cfg.boxes.includes(inboxBox.value))
+        inboxBox.value = 'all'
+    }
+  }
+  catch {
+    // 配置读取失败时保留默认状态，发送接口仍会按后端配置校验时间窗
+  }
+}
 
 async function loadInbox() {
   if (!canReview.value || !isLogin.value)
@@ -286,10 +318,11 @@ function changeInboxBox(box: 'all' | LetterRecipient) {
   void loadInbox()
 }
 
-onMounted(() => {
+onMounted(async () => {
   void loadWall()
   if (isLogin.value) {
     void loadMine()
+    await loadConfig()
     if (canReview.value)
       void loadInbox()
   }
@@ -312,6 +345,9 @@ onMounted(() => {
         </p>
         <p class="letter-hero__sub">
           小汐会先替你把关内容，再送到收信人的信箱；每一封都会被读到，但不保证每封都有回音。
+        </p>
+        <p v-if="activityTimeText" class="letter-hero__time">
+          活动时间：{{ activityTimeText }}
         </p>
       </div>
     </section>
@@ -350,7 +386,15 @@ onMounted(() => {
       </nav>
 
       <!-- 写信 -->
-      <section v-if="activeTab === 'write'" class="letter-card">
+      <section v-if="activeTab === 'write' && !activityActive" class="letter-card">
+        <div class="letter-inactive">
+          <Icon :icon="activityPhase === 'upcoming' ? 'tabler:calendar-time' : 'tabler:calendar-off'" width="28" height="28" aria-hidden="true" />
+          <h2>{{ activityPhase === 'upcoming' ? '活动尚未开始' : '活动已结束' }}</h2>
+          <p v-if="activityPhase === 'upcoming'">小汐的新年信箱将在{{ activityTimeText ? ` ${activityTimeText} ` : '活动开始后' }}开放，届时欢迎来写信。</p>
+          <p v-else>本轮新年信箱已经结束，感谢每一位认真写信的同学；你仍可以查看「我的信件」和「信箱墙」。</p>
+        </div>
+      </section>
+      <section v-else-if="activeTab === 'write'" class="letter-card">
         <div class="letter-section-title">
           <h2>把这封信交给小汐</h2>
           <span class="letter-count" :class="{ 'is-over': charCount > 300 }">{{ charCount }} / 300</span>
@@ -538,13 +582,13 @@ onMounted(() => {
         <div class="letter-box-filter">
           <button type="button" :class="{ 'is-active': inboxBox === 'all' }" @click="changeInboxBox('all')">全部</button>
           <button
-            v-for="(label, key) in RECIPIENT_LABELS"
+            v-for="key in allowedBoxes"
             :key="key"
             type="button"
             :class="{ 'is-active': inboxBox === key }"
-            @click="changeInboxBox(key as LetterRecipient)"
+            @click="changeInboxBox(key)"
           >
-            {{ label }}
+            {{ RECIPIENT_LABELS[key] }}
           </button>
         </div>
 
@@ -703,6 +747,32 @@ onMounted(() => {
   background: var(--color-card, #fff);
   box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
   text-align: center;
+}
+
+.letter-hero__time {
+  margin: 10px 0 0;
+  font-size: 12px;
+  opacity: 0.78;
+}
+.letter-inactive {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--color-text-secondary, #475569);
+}
+.letter-inactive h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+  color: var(--color-text, #1f2937);
+}
+.letter-inactive p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 480px;
 }
 
 .letter-tabs {
