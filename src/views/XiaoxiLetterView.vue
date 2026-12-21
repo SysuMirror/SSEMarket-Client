@@ -360,23 +360,27 @@ onMounted(async () => {
         <div class="letter-options">
           <label class="letter-check">
             <input v-model="anonymous" type="checkbox">
-            <span>匿名署名（信箱墙只显示「一位 SSE 同学」，后台仍会记录你的账号）</span>
+            <span>匿名发信（不勾选则显示昵称；勾选后对外只显示「一位 SSE 同学」，后台仍记录账号）</span>
           </label>
           <label class="letter-check">
             <input v-model="wishWall" type="checkbox">
-            <span>愿意登在信箱墙（不勾选则只有收信人能看到）</span>
+            <span>愿意登在信箱墙（默认不展示；勾选且审核通过后才会公开，否则只有收信人能看到）</span>
           </label>
         </div>
 
         <div v-if="formError" class="letter-error">
           <Icon icon="tabler:alert-circle" width="16" height="16" aria-hidden="true" />
-          {{ formError }}
+          <span>
+            {{ formError }}
+            <template v-if="lastResult?.status === 'rejected' && lastResult.moderation.reason">（AI 审核理由：{{ lastResult.moderation.reason }}）</template>
+          </span>
         </div>
 
         <div v-if="lastResult && lastResult.status === 'pending_review'" class="letter-result letter-result--pending">
           <Icon icon="tabler:clock-hour-4" width="18" height="18" aria-hidden="true" />
           <div>
             <strong>已交给人工复核</strong>
+            <p>AI 审核结论：待复核<template v-if="lastResult.moderation.reason"> · {{ lastResult.moderation.reason }}</template></p>
             <p>小汐拿不准这封信，已经转给人工复核，结果会显示在「信箱」里。</p>
           </div>
         </div>
@@ -384,6 +388,7 @@ onMounted(async () => {
           <Icon icon="tabler:checks" width="18" height="18" aria-hidden="true" />
           <div>
             <strong>信已送达</strong>
+            <p>AI 审核结论：通过<template v-if="lastResult.moderation.reason"> · {{ lastResult.moderation.reason }}</template></p>
             <p>
               小汐已把信送到收信人信箱<template v-if="lastResult.letter.wishWall">，并登上了信箱墙</template>。
               <template v-if="lastResult.badgeAwarded">你获得了限定徽章「{{ selectedBadgeName }}」，可在「我的 → 我的勋章」佩戴；换一位老师寄信并选择另一枚样式，可以拿满两枚。</template>
@@ -409,6 +414,7 @@ onMounted(async () => {
           <h2>信箱墙</h2>
           <button type="button" class="letter-link" @click="loadWall">刷新</button>
         </div>
+        <p class="letter-hint">信箱墙只展示写信人主动勾选「愿意登在信箱墙」且审核通过的信件。</p>
         <p v-if="loadingWall && !wallLetters.length" class="letter-empty">加载中…</p>
         <p v-else-if="!wallLetters.length" class="letter-empty">信箱墙还没有公开的信，来写第一封吧。</p>
         <div v-else class="letter-wall">
