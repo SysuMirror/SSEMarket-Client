@@ -404,15 +404,15 @@ watch(
   margin-bottom: 14px;
   padding: 12px 14px;
   border-radius: 14px;
-  border: 1px solid rgba(109, 40, 217, 0.2);
-  background: linear-gradient(135deg, rgba(30, 58, 138, 0.08), rgba(131, 24, 67, 0.08));
+  border: 1px solid var(--chat-border, rgba(71, 85, 105, 0.1));
+  background: var(--chat-bg-highlight, #f6f7f9);
   color: var(--chat-text);
   text-decoration: none;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 .search-page__letter:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(76, 29, 149, 0.16);
+  box-shadow: 0 4px 14px rgba(44, 61, 86, 0.1);
 }
 .search-page__letter-logo {
   width: 46px;
@@ -420,8 +420,8 @@ watch(
   flex: 0 0 auto;
   border-radius: 50%;
   overflow: hidden;
-  border: 1.5px solid rgba(250, 204, 90, 0.9);
-  background: rgba(109, 40, 217, 0.1);
+  border: 1.5px solid var(--chat-border-strong, rgba(71, 85, 105, 0.18));
+  background: var(--chat-accent-soft, rgba(44, 61, 86, 0.08));
   display: grid;
   place-items: center;
 }
@@ -440,7 +440,7 @@ watch(
 .search-page__letter-copy strong {
   font-size: 0.95rem;
   font-weight: 700;
-  color: #5b21b6;
+  color: var(--chat-accent, #2c3d56);
 }
 .search-page__letter-copy span {
   font-size: 0.8rem;

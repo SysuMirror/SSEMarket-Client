@@ -684,7 +684,7 @@ onMounted(async () => {
   max-width: 920px;
   margin: 0 auto;
   padding: 18px 14px 80px;
-  color: var(--color-text, #1f2937);
+  color: var(--color-text, #1e293b);
 }
 
 .letter-hero {
@@ -692,7 +692,7 @@ onMounted(async () => {
   overflow: hidden;
   border-radius: 20px;
   padding: 34px 26px;
-  background: linear-gradient(135deg, #1e3a8a 0%, #4c1d95 55%, #831843 100%);
+  background: linear-gradient(135deg, #1e293b 0%, #2c3d56 55%, #3d5170 100%);
   color: #fff;
   margin-bottom: 18px;
 }
@@ -702,7 +702,7 @@ onMounted(async () => {
   width: 320px;
   height: 320px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 102, 0.45), transparent 65%);
+  background: radial-gradient(circle, rgba(148, 163, 184, 0.28), transparent 65%);
   pointer-events: none;
 }
 .letter-hero__inner {
@@ -745,7 +745,8 @@ onMounted(async () => {
   padding: 36px 20px;
   border-radius: 16px;
   background: var(--color-card, #fff);
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--color-card-shadow, 0 1px 2px rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
   text-align: center;
 }
 
@@ -766,7 +767,7 @@ onMounted(async () => {
 .letter-inactive h2 {
   margin: 4px 0 0;
   font-size: 20px;
-  color: var(--color-text, #1f2937);
+  color: var(--color-text, #1e293b);
 }
 .letter-inactive p {
   margin: 0;
@@ -795,17 +796,17 @@ onMounted(async () => {
   transition: all 0.16s ease;
 }
 .letter-tabs button.is-active {
-  background: #4c1d95;
-  border-color: #4c1d95;
+  background: var(--accent, #2c3d56);
+  border-color: var(--accent, #2c3d56);
   color: #fff;
-  box-shadow: 0 4px 14px rgba(76, 29, 149, 0.25);
 }
 
 .letter-card {
   background: var(--color-card, #fff);
   border-radius: 16px;
   padding: 22px 20px;
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.07);
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
+  box-shadow: var(--color-card-shadow, 0 1px 2px rgba(0, 0, 0, 0.03));
 }
 .letter-section-title {
   display: flex;
@@ -825,12 +826,12 @@ onMounted(async () => {
   font-variant-numeric: tabular-nums;
 }
 .letter-count.is-over {
-  color: #dc2626;
+  color: var(--color-error, #ef4444);
 }
 .letter-link {
   border: none;
   background: transparent;
-  color: #6d28d9;
+  color: var(--color-link, var(--accent, #2c3d56));
   font-size: 13px;
   cursor: pointer;
 }
@@ -850,15 +851,15 @@ onMounted(async () => {
   border-radius: 12px;
   border: 1.5px solid var(--color-border, rgba(71, 85, 105, 0.18));
   background: transparent;
-  color: var(--color-text, #1f2937);
+  color: var(--color-text, #1e293b);
   font-size: 15px;
   cursor: pointer;
   transition: all 0.16s ease;
 }
 .letter-recipient.is-selected {
-  border-color: #6d28d9;
-  background: rgba(109, 40, 217, 0.08);
-  color: #5b21b6;
+  border-color: var(--accent, #2c3d56);
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--accent, #2c3d56);
   font-weight: 600;
 }
 
@@ -877,14 +878,14 @@ onMounted(async () => {
   border-radius: 12px;
   border: 1.5px solid var(--color-border, rgba(71, 85, 105, 0.18));
   background: var(--color-input-bg, transparent);
-  color: var(--color-text, #1f2937);
+  color: var(--color-text, #1e293b);
   font-size: 15px;
   line-height: 1.7;
   font-family: inherit;
   outline: none;
 }
 .letter-textarea:focus {
-  border-color: #6d28d9;
+  border-color: var(--accent, #2c3d56);
 }
 
 .letter-upload {
@@ -899,7 +900,7 @@ onMounted(async () => {
   height: 76px;
   border-radius: 10px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: var(--chat-bg-highlight, #f1f5f9);
 }
 .letter-thumb img {
   width: 100%;
@@ -941,8 +942,8 @@ onMounted(async () => {
   margin: 14px 0 12px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(109, 40, 217, 0.05);
-  border: 1px solid rgba(109, 40, 217, 0.12);
+  background: var(--chat-bg-highlight, var(--color-hover, rgba(44, 61, 86, 0.04)));
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.12));
 }
 .letter-badge-picker__head {
   display: flex;
@@ -969,7 +970,7 @@ onMounted(async () => {
   border-radius: 12px;
   border: 1.5px solid var(--color-border, rgba(71, 85, 105, 0.18));
   background: var(--color-card, #fff);
-  color: var(--color-text, #1f2937);
+  color: var(--color-text, #1e293b);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.16s ease;
@@ -980,9 +981,9 @@ onMounted(async () => {
   object-fit: contain;
 }
 .letter-badge-option.is-selected {
-  border-color: #6d28d9;
-  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.14);
-  color: #5b21b6;
+  border-color: var(--accent, #2c3d56);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(44, 61, 86, 0.12));
+  color: var(--accent, #2c3d56);
   font-weight: 600;
 }
 
@@ -1011,8 +1012,8 @@ onMounted(async () => {
   gap: 6px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(220, 38, 38, 0.08);
-  color: #b91c1c;
+  background: var(--color-error-soft, rgba(239, 68, 68, 0.1));
+  color: var(--color-error, #ef4444);
   font-size: 14px;
   margin-bottom: 12px;
 }
@@ -1030,12 +1031,12 @@ onMounted(async () => {
   margin: 2px 0 0;
 }
 .letter-result--ok {
-  background: rgba(22, 163, 74, 0.1);
-  color: #15803d;
+  background: var(--color-success-soft, rgba(16, 185, 129, 0.1));
+  color: var(--color-success, #10b981);
 }
 .letter-result--pending {
-  background: rgba(217, 119, 6, 0.1);
-  color: #b45309;
+  background: var(--color-warning-soft, rgba(245, 158, 11, 0.1));
+  color: var(--color-warning, #f59e0b);
 }
 
 .letter-actions {
@@ -1053,7 +1054,7 @@ onMounted(async () => {
   border-radius: 10px;
   border: 1px solid var(--color-border, rgba(71, 85, 105, 0.22));
   background: var(--color-card, #fff);
-  color: var(--color-text, #1f2937);
+  color: var(--color-text, #1e293b);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -1064,16 +1065,17 @@ onMounted(async () => {
   cursor: not-allowed;
 }
 .letter-btn--primary {
-  background: #6d28d9;
-  border-color: #6d28d9;
+  background: var(--color-button-bg, var(--accent, #2c3d56));
+  border-color: var(--color-button-bg, var(--accent, #2c3d56));
   color: #fff;
 }
 .letter-btn--primary:hover:not(:disabled) {
-  background: #5b21b6;
+  background: var(--color-button-bg-hover, var(--accent-hover, #3d5170));
+  border-color: var(--color-button-bg-hover, var(--accent-hover, #3d5170));
 }
 .letter-btn--danger {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: var(--color-error, #ef4444);
+  border-color: var(--color-error, #ef4444);
   color: #fff;
 }
 
@@ -1092,7 +1094,7 @@ onMounted(async () => {
   padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--color-border, rgba(71, 85, 105, 0.14));
-  background: var(--color-card-soft, rgba(148, 163, 184, 0.06));
+  background: var(--chat-bg-highlight, rgba(148, 163, 184, 0.06));
 }
 .letter-item__head {
   display: flex;
@@ -1109,14 +1111,14 @@ onMounted(async () => {
 .letter-tag {
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(109, 40, 217, 0.1);
-  color: #5b21b6;
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--accent, #2c3d56);
   font-size: 12px;
   font-weight: 600;
 }
 .letter-tag--soft {
-  background: rgba(217, 119, 6, 0.14);
-  color: #b45309;
+  background: var(--color-warning-soft, rgba(245, 158, 11, 0.1));
+  color: var(--color-warning, #f59e0b);
 }
 .letter-status {
   padding: 2px 8px;
@@ -1125,16 +1127,16 @@ onMounted(async () => {
   font-weight: 600;
 }
 .letter-status--approved {
-  background: rgba(22, 163, 74, 0.12);
-  color: #15803d;
+  background: var(--color-success-soft, rgba(16, 185, 129, 0.1));
+  color: var(--color-success, #10b981);
 }
 .letter-status--pending_review {
-  background: rgba(217, 119, 6, 0.14);
-  color: #b45309;
+  background: var(--color-warning-soft, rgba(245, 158, 11, 0.1));
+  color: var(--color-warning, #f59e0b);
 }
 .letter-status--rejected {
-  background: rgba(220, 38, 38, 0.12);
-  color: #b91c1c;
+  background: var(--color-error-soft, rgba(239, 68, 68, 0.1));
+  color: var(--color-error, #ef4444);
 }
 .letter-item__content {
   margin: 0;
@@ -1146,7 +1148,7 @@ onMounted(async () => {
 .letter-notice {
   margin: 0;
   font-size: 14px;
-  color: #b91c1c;
+  color: var(--color-error, #ef4444);
   font-weight: 600;
 }
 .letter-item__images {
@@ -1167,8 +1169,8 @@ onMounted(async () => {
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(109, 40, 217, 0.07);
-  color: var(--color-text, #1f2937);
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--color-text, #1e293b);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -1185,7 +1187,7 @@ onMounted(async () => {
   padding: 16px;
   border-radius: 14px;
   border: 1px solid var(--color-border, rgba(71, 85, 105, 0.14));
-  background: linear-gradient(180deg, rgba(109, 40, 217, 0.06), transparent);
+  background: linear-gradient(180deg, var(--accent-soft, rgba(44, 61, 86, 0.06)), transparent);
 }
 .letter-wall__card header {
   display: flex;
@@ -1197,7 +1199,7 @@ onMounted(async () => {
 .letter-wall__author {
   font-size: 13px;
   font-weight: 700;
-  color: #5b21b6;
+  color: var(--accent, #2c3d56);
 }
 .letter-wall__card p {
   margin: 0;
@@ -1229,8 +1231,8 @@ onMounted(async () => {
   cursor: pointer;
 }
 .letter-box-filter button.is-active {
-  background: #4c1d95;
-  border-color: #4c1d95;
+  background: var(--accent, #2c3d56);
+  border-color: var(--accent, #2c3d56);
   color: #fff;
 }
 .letter-subtitle {
@@ -1246,12 +1248,12 @@ onMounted(async () => {
   border-radius: 10px;
   border: 1px solid var(--color-border, rgba(71, 85, 105, 0.2));
   background: var(--color-input-bg, transparent);
-  color: var(--color-text, #1f2937);
+  color: var(--color-text, #1e293b);
   font-size: 14px;
   outline: none;
 }
 .letter-input:focus {
-  border-color: #6d28d9;
+  border-color: var(--accent, #2c3d56);
 }
 .letter-reply-box {
   display: flex;

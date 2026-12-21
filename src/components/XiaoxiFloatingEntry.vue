@@ -211,18 +211,18 @@ onBeforeUnmount(() => {
   min-height: 56px;
   padding: 6px 12px 6px 7px;
   box-sizing: border-box;
-  border: 1px solid rgba(109, 40, 217, 0.25);
+  border: 1px solid var(--color-border-strong, rgba(71, 85, 105, 0.2));
   border-radius: 30px;
-  background: linear-gradient(135deg, #1e3a8a 0%, #4c1d95 60%, #831843 100%);
-  color: #fff;
-  box-shadow: 0 8px 24px rgba(76, 29, 149, 0.35);
+  background: var(--color-ball-bg, #fff);
+  color: var(--color-ball-text, var(--accent, #2c3d56));
+  box-shadow: var(--color-ball-box-shadow, 0 4px 18px rgba(44, 61, 86, 0.14));
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
   transition: box-shadow 160ms ease;
 }
 
 .xiaoxi-floating-entry:hover {
-  box-shadow: 0 10px 28px rgba(76, 29, 149, 0.45);
+  box-shadow: 0 6px 22px rgba(44, 61, 86, 0.2);
 }
 
 .xiaoxi-floating-entry__link {
@@ -241,8 +241,8 @@ onBeforeUnmount(() => {
   height: 42px;
   border-radius: 50%;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1.5px solid rgba(255, 224, 130, 0.85);
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  border: 1.5px solid var(--color-border-strong, rgba(71, 85, 105, 0.2));
   flex: 0 0 auto;
 }
 
@@ -287,9 +287,9 @@ onBeforeUnmount(() => {
   width: 20px;
   height: 20px;
   padding: 0;
-  border: 2px solid #fff;
+  border: 2px solid var(--color-ball-bg, #fff);
   border-radius: 50%;
-  background: #64748b;
+  background: var(--color-text-muted, #94a3b8);
   color: #fff;
   cursor: pointer;
   box-sizing: border-box;
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
 }
 
 .xiaoxi-floating-entry__close:hover {
-  background: #475569;
+  background: var(--color-text-secondary, #475569);
 }
 
 .xiaoxi-floating-entry.is-dragging {
