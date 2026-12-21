@@ -13,6 +13,7 @@ export interface XiaoxiLetterItem {
   images: string[]
   anonymous: boolean
   wishWall: boolean
+  badgeCode: string
   status: LetterStatus
   verdict: string
   reason: string
@@ -51,6 +52,7 @@ export interface SendLetterPayload {
   images: string[]
   anonymous: boolean
   wishWall: boolean
+  badgeCode: string
 }
 
 export interface SendLetterResult {

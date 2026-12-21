@@ -49,6 +49,22 @@ const content = ref('')
 const images = ref<string[]>([])
 const anonymous = ref(false)
 const wishWall = ref(false)
+const badgeCode = ref('xiaoxi-postman-2027')
+const BADGE_OPTIONS = [
+  {
+    code: 'xiaoxi-postman-2027',
+    name: '小汐信使',
+    image: `${import.meta.env.BASE_URL}badges/xiaoxi-postman-2027-1.png`,
+  },
+  {
+    code: 'xiaoxi-postman-2027-b',
+    name: '小汐信使·珍藏',
+    image: `${import.meta.env.BASE_URL}badges/xiaoxi-postman-2027-2.png`,
+  },
+]
+const selectedBadgeName = computed(() =>
+  BADGE_OPTIONS.find(b => b.code === badgeCode.value)?.name || '小汐信使',
+)
 const uploading = ref(false)
 const sending = ref(false)
 const lastResult = ref<SendLetterResult | null>(null)
@@ -126,6 +142,7 @@ async function submitLetter() {
       images: images.value,
       anonymous: anonymous.value,
       wishWall: wishWall.value,
+      badgeCode: badgeCode.value,
     })
     if (!result) {
       formError.value = '寄信失败，请稍后重试'
@@ -389,6 +406,26 @@ onMounted(() => {
         </div>
         <p class="letter-hint">图片会和文字一起过审，最多 9 张。</p>
 
+        <div class="letter-badge-picker">
+          <div class="letter-badge-picker__head">
+            <strong>选择勋章样式</strong>
+            <span class="letter-hint">审核通过后发放；两次寄信分别选不一样的一枚，两枚可以拿满</span>
+          </div>
+          <div class="letter-badge-grid">
+            <button
+              v-for="b in BADGE_OPTIONS"
+              :key="b.code"
+              type="button"
+              class="letter-badge-option"
+              :class="{ 'is-selected': badgeCode === b.code }"
+              @click="badgeCode = b.code"
+            >
+              <img :src="b.image" :alt="b.name">
+              <span>{{ b.name }}</span>
+            </button>
+          </div>
+        </div>
+
         <div class="letter-options">
           <label class="letter-check">
             <input v-model="anonymous" type="checkbox">
@@ -418,7 +455,7 @@ onMounted(() => {
             <strong>信已送达</strong>
             <p>
               小汐已把信送到收信人信箱<template v-if="lastResult.letter.wishWall">，并登上了信箱墙</template>。
-              <template v-if="lastResult.badgeAwarded">你获得了限定徽章「小汐信使」，可在「我的 → 我的勋章」佩戴。</template>
+              <template v-if="lastResult.badgeAwarded">你获得了限定徽章「{{ selectedBadgeName }}」，可在「我的 → 我的勋章」佩戴；换一位老师寄信并选择另一枚样式，可以拿满两枚。</template>
             </p>
           </div>
         </div>
@@ -828,6 +865,55 @@ onMounted(() => {
   gap: 4px;
   font-size: 11px;
   cursor: pointer;
+}
+
+.letter-badge-picker {
+  margin: 14px 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(109, 40, 217, 0.05);
+  border: 1px solid rgba(109, 40, 217, 0.12);
+}
+.letter-badge-picker__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.letter-badge-picker__head .letter-hint {
+  margin: 0;
+}
+.letter-badge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.letter-badge-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border, rgba(71, 85, 105, 0.18));
+  background: var(--color-card, #fff);
+  color: var(--color-text, #1f2937);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.letter-badge-option img {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+}
+.letter-badge-option.is-selected {
+  border-color: #6d28d9;
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.14);
+  color: #5b21b6;
+  font-weight: 600;
 }
 
 .letter-options {
