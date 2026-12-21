@@ -6,11 +6,17 @@ const apiUrl = import.meta.env.VITE_API_BASE_URL
 export type LetterRecipient = 'counselor' | 'dean' | 'teacher'
 export type LetterStatus = 'pending_review' | 'approved' | 'rejected'
 
+/** 本次活动信件的特殊封面（构建后位于环境 base 下，发送时传绝对地址存库）。 */
+export function xiaoxiLetterCoverURL(): string {
+  return new URL(`${import.meta.env.BASE_URL}letters/xiaoxi-letter-cover.png`, window.location.origin).href
+}
+
 export interface XiaoxiLetterItem {
   id: number
   recipientType: LetterRecipient
   content: string
   images: string[]
+  coverUrl?: string
   anonymous: boolean
   wishWall: boolean
   badgeCode: string
@@ -50,6 +56,7 @@ export interface SendLetterPayload {
   recipientType: LetterRecipient
   content: string
   images: string[]
+  coverUrl?: string
   anonymous: boolean
   wishWall: boolean
   badgeCode: string

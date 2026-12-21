@@ -1,25 +1,24 @@
 <script setup lang="ts">
-import type { LetterActivityConfig, LetterRecipient, SendLetterResult, XiaoxiLetterInboxItem, XiaoxiLetterItem, XiaoxiLetterWallItem } from '@/api/letter/letter'
+import type { LetterActivityConfig, LetterRecipient, SendLetterResult, XiaoxiLetterItem, XiaoxiLetterWallItem } from '@/api/letter/letter'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   fetchLetterConfig,
-  fetchLetterInbox,
   fetchLetterWall,
   fetchMyLetters,
-  replyXiaoxiLetter,
-  reviewXiaoxiLetter,
   sendXiaoxiLetter,
   uploadLetterImage,
+  xiaoxiLetterCoverURL,
 } from '@/api/letter/letter'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 
 const router = useRouter()
-const { userInfo, isLogin } = useUserStore()
+const { isLogin } = useUserStore()
+const bannerURL = `${import.meta.env.BASE_URL}letters/xiaoxi-letter-banner.png`
 
-type TabKey = 'write' | 'mine' | 'wall' | 'inbox'
+type TabKey = 'write' | 'mine' | 'wall'
 const activeTab = ref<TabKey>('write')
 
 const RECIPIENT_LABELS: Record<LetterRecipient, string> = {
@@ -41,8 +40,6 @@ const STATUS_LABELS: Record<string, string> = {
 const letterConfig = ref<LetterActivityConfig | null>(null)
 const activityPhase = computed(() => letterConfig.value?.phase ?? 'active')
 const activityActive = computed(() => letterConfig.value?.active ?? true)
-const canReview = computed(() => letterConfig.value?.canReview ?? false)
-const allowedBoxes = computed<LetterRecipient[]>(() => letterConfig.value?.boxes ?? [])
 const activityTimeText = computed(() => {
   const start = letterConfig.value?.startTime
   const end = letterConfig.value?.endTime
@@ -152,6 +149,7 @@ async function submitLetter() {
       recipientType: recipient.value,
       content: text,
       images: images.value,
+      coverUrl: xiaoxiLetterCoverURL(),
       anonymous: anonymous.value,
       wishWall: wishWall.value,
       badgeCode: badgeCode.value,
@@ -219,87 +217,17 @@ function formatTime(iso?: string) {
   return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-// ---------------- 收信人信箱后台 ----------------
-const inboxBox = ref<'all' | LetterRecipient>('all')
-const inboxPending = ref<XiaoxiLetterInboxItem[]>([])
-const inboxDelivered = ref<XiaoxiLetterInboxItem[]>([])
-const inboxLoading = ref(false)
-const reviewReasons = ref<Record<number, string>>({})
-const replyDrafts = ref<Record<number, string>>({})
-const busyLetterID = ref(0)
-
+// ---------------- 活动配置 ----------------
 async function loadConfig() {
   if (!isLogin.value)
     return
   try {
     const cfg = await fetchLetterConfig()
-    if (cfg) {
+    if (cfg)
       letterConfig.value = cfg
-      if (inboxBox.value !== 'all' && !cfg.boxes.includes(inboxBox.value))
-        inboxBox.value = 'all'
-    }
   }
   catch {
     // 配置读取失败时保留默认状态，发送接口仍会按后端配置校验时间窗
-  }
-}
-
-async function loadInbox() {
-  if (!canReview.value || !isLogin.value)
-    return
-  inboxLoading.value = true
-  try {
-    const [pending, delivered] = await Promise.all([
-      fetchLetterInbox(inboxBox.value, 'pending_review'),
-      fetchLetterInbox(inboxBox.value, 'delivered'),
-    ])
-    inboxPending.value = pending
-    inboxDelivered.value = delivered
-  }
-  finally {
-    inboxLoading.value = false
-  }
-}
-
-async function handleReview(item: XiaoxiLetterInboxItem, action: 'approve' | 'reject') {
-  if (busyLetterID.value)
-    return
-  busyLetterID.value = item.id
-  try {
-    const res = await reviewXiaoxiLetter(item.id, action, reviewReasons.value[item.id] || '')
-    if (res?.code === 200)
-      showMsg(res.msg || (action === 'approve' ? '已通过并送达' : '已拒收'))
-    else
-      showMsg(res?.msg || '操作失败')
-    await loadInbox()
-  }
-  finally {
-    busyLetterID.value = 0
-  }
-}
-
-async function handleReply(item: XiaoxiLetterInboxItem) {
-  if (busyLetterID.value)
-    return
-  const text = (replyDrafts.value[item.id] || '').trim()
-  if (!text) {
-    showMsg('请先填写回复内容')
-    return
-  }
-  busyLetterID.value = item.id
-  try {
-    const res = await replyXiaoxiLetter(item.id, text)
-    if (res?.code === 200) {
-      showMsg(res.msg || '回复已保存')
-      replyDrafts.value[item.id] = ''
-    }
-    else {
-      showMsg(res?.msg || '回复失败')
-    }
-    await loadInbox()
-  }
-  finally {
-    busyLetterID.value = 0
   }
 }
 
@@ -309,13 +237,6 @@ function switchTab(tab: TabKey) {
     void loadMine()
   else if (tab === 'wall')
     void loadWall()
-  else if (tab === 'inbox')
-    void loadInbox()
-}
-
-function changeInboxBox(box: 'all' | LetterRecipient) {
-  inboxBox.value = box
-  void loadInbox()
 }
 
 onMounted(async () => {
@@ -323,15 +244,13 @@ onMounted(async () => {
   if (isLogin.value) {
     void loadMine()
     await loadConfig()
-    if (canReview.value)
-      void loadInbox()
   }
 })
 </script>
 
 <template>
   <div class="letter-page">
-    <section class="letter-hero">
+    <section class="letter-hero" :style="{ '--letter-banner': `url(${bannerURL})` }">
       <div class="letter-hero__glow" aria-hidden="true" />
       <div class="letter-hero__inner">
         <div class="letter-hero__badge">
@@ -373,15 +292,6 @@ onMounted(async () => {
         <button type="button" :class="{ 'is-active': activeTab === 'wall' }" @click="switchTab('wall')">
           <Icon icon="tabler:wall" width="16" height="16" aria-hidden="true" />
           信箱墙
-        </button>
-        <button
-          v-if="canReview"
-          type="button"
-          :class="{ 'is-active': activeTab === 'inbox' }"
-          @click="switchTab('inbox')"
-        >
-          <Icon icon="tabler:inbox" width="16" height="16" aria-hidden="true" />
-          收信后台
         </button>
       </nav>
 
@@ -573,108 +483,6 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 收信后台 -->
-      <section v-else class="letter-card">
-        <div class="letter-section-title">
-          <h2>收信后台</h2>
-          <button type="button" class="letter-link" @click="loadInbox">刷新</button>
-        </div>
-        <div class="letter-box-filter">
-          <button type="button" :class="{ 'is-active': inboxBox === 'all' }" @click="changeInboxBox('all')">全部</button>
-          <button
-            v-for="key in allowedBoxes"
-            :key="key"
-            type="button"
-            :class="{ 'is-active': inboxBox === key }"
-            @click="changeInboxBox(key)"
-          >
-            {{ RECIPIENT_LABELS[key] }}
-          </button>
-        </div>
-
-        <h3 class="letter-subtitle">待人工复核（{{ inboxPending.length }}）</h3>
-        <p v-if="inboxLoading && !inboxPending.length" class="letter-empty">加载中…</p>
-        <p v-else-if="!inboxPending.length" class="letter-empty">没有待复核的信件。</p>
-        <div v-else class="letter-list">
-          <article v-for="item in inboxPending" :key="item.id" class="letter-item">
-            <header class="letter-item__head">
-              <span class="letter-tag">致 {{ RECIPIENT_LABELS[item.recipientType] }}</span>
-              <span class="letter-status letter-status--pending_review">待复核</span>
-              <time>{{ formatTime(item.createdAt) }}</time>
-            </header>
-            <p class="letter-item__content">{{ item.content }}</p>
-            <div v-if="item.images.length" class="letter-item__images">
-              <img v-for="url in item.images" :key="url" :src="url" alt="信件附图">
-            </div>
-            <p class="letter-hint">
-              真实账号：{{ item.sender.name }}（ID {{ item.sender.userID }}，{{ item.sender.email || '无邮箱' }}）
-              ｜ AI 理由：{{ item.reason || '—' }}
-            </p>
-            <input
-              v-model="reviewReasons[item.id]"
-              class="letter-input"
-              placeholder="拒收理由（可选，默认：含不当用语，可修改后再寄）"
-            >
-            <div class="letter-actions">
-              <button
-                type="button"
-                class="letter-btn letter-btn--primary"
-                :disabled="busyLetterID === item.id"
-                @click="handleReview(item, 'approve')"
-              >
-                通过并送达
-              </button>
-              <button
-                type="button"
-                class="letter-btn letter-btn--danger"
-                :disabled="busyLetterID === item.id"
-                @click="handleReview(item, 'reject')"
-              >
-                拒收
-              </button>
-            </div>
-          </article>
-        </div>
-
-        <h3 class="letter-subtitle">已送达（{{ inboxDelivered.length }}）</h3>
-        <p v-if="inboxLoading && !inboxDelivered.length" class="letter-empty">加载中…</p>
-        <p v-else-if="!inboxDelivered.length" class="letter-empty">还没有送达的信件。</p>
-        <div v-else class="letter-list">
-          <article v-for="item in inboxDelivered" :key="item.id" class="letter-item">
-            <header class="letter-item__head">
-              <span class="letter-tag">致 {{ RECIPIENT_LABELS[item.recipientType] }}</span>
-              <span class="letter-status letter-status--approved">已送达</span>
-              <span v-if="item.wishWall" class="letter-tag letter-tag--soft">愿意上墙</span>
-              <time>{{ formatTime(item.createdAt) }}</time>
-            </header>
-            <p class="letter-item__content">{{ item.content }}</p>
-            <div v-if="item.images.length" class="letter-item__images">
-              <img v-for="url in item.images" :key="url" :src="url" alt="信件附图">
-            </div>
-            <p class="letter-hint">
-              真实账号：{{ item.sender.name }}（ID {{ item.sender.userID }}，{{ item.sender.email || '无邮箱' }}）
-              ｜ 署名方式：{{ item.anonymous ? '匿名（对外显示「一位 SSE 同学」）' : '署名' }}
-            </p>
-            <p v-if="item.reply" class="letter-hint">已回复：{{ item.reply }}</p>
-            <div class="letter-reply-box">
-              <input
-                v-model="replyDrafts[item.id]"
-                class="letter-input"
-                maxlength="500"
-                placeholder="写一句回复（可选，写信人会在「我的信件」里看到）"
-              >
-              <button
-                type="button"
-                class="letter-btn"
-                :disabled="busyLetterID === item.id"
-                @click="handleReply(item)"
-              >
-                {{ item.reply ? '更新回复' : '回复' }}
-              </button>
-            </div>
-          </article>
-        </div>
-      </section>
     </template>
   </div>
 </template>
@@ -691,10 +499,31 @@ onMounted(async () => {
   position: relative;
   overflow: hidden;
   border-radius: 20px;
-  padding: 34px 26px;
-  background: linear-gradient(135deg, #1e293b 0%, #2c3d56 55%, #3d5170 100%);
+  padding: 30px 28px;
+  min-height: 292px;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(125deg, #16223a 0%, #24344e 55%, #344866 100%);
   color: #fff;
   margin-bottom: 18px;
+}
+.letter-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--letter-banner);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: auto 118%;
+  opacity: 0.96;
+  pointer-events: none;
+}
+.letter-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(22, 34, 58, 0.96) 0%, rgba(22, 34, 58, 0.86) 42%, rgba(22, 34, 58, 0.18) 68%, transparent 85%);
+  pointer-events: none;
 }
 .letter-hero__glow {
   position: absolute;
@@ -702,11 +531,14 @@ onMounted(async () => {
   width: 320px;
   height: 320px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(148, 163, 184, 0.28), transparent 65%);
+  background: radial-gradient(circle, rgba(148, 163, 184, 0.22), transparent 65%);
   pointer-events: none;
+  z-index: 1;
 }
 .letter-hero__inner {
   position: relative;
+  z-index: 2;
+  max-width: 56%;
 }
 .letter-hero__badge {
   display: inline-flex;
@@ -1275,7 +1107,19 @@ onMounted(async () => {
 
 @media (max-width: 640px) {
   .letter-hero {
-    padding: 26px 18px;
+    padding: 24px 18px;
+    min-height: 220px;
+  }
+  .letter-hero::before {
+    background-size: cover;
+    background-position: center bottom;
+    opacity: 0.42;
+  }
+  .letter-hero::after {
+    background: linear-gradient(180deg, rgba(22, 34, 58, 0.86) 0%, rgba(22, 34, 58, 0.62) 60%, rgba(22, 34, 58, 0.35) 100%);
+  }
+  .letter-hero__inner {
+    max-width: 100%;
   }
   .letter-hero h1 {
     font-size: 26px;

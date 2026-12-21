@@ -187,6 +187,11 @@ const router = createRouter({
           component: () => import('@/views/XiaoxiLetterView.vue'),
         },
         {
+          path: 'mailbox',
+          name: 'Mailbox',
+          component: () => import('@/views/MailboxView.vue'),
+        },
+        {
           path: 'me',
           name: 'Me',
           component: () => import('@/views/MeView.vue'),

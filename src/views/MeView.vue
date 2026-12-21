@@ -142,6 +142,7 @@ const quickItems = computed<QuickItem[]>(() => [
   { key: 'ranking', label: '排行榜', icon: 'tabler:chart-bar', action: () => go('/ranking') },
   { key: 'feedback', label: '反馈', icon: 'tabler:message-circle', action: () => go('/feedback') },
   { key: 'xiaoxi-letter', label: '新年信箱', icon: 'tabler:mail-heart', action: () => go('/xiaoxi-letter') },
+  { key: 'mailbox', label: '信箱', icon: 'tabler:mailbox', action: () => go('/mailbox') },
   { key: 'appearance', label: '外观与皮肤', icon: 'tabler:palette', action: () => go('/me/appearance') },
 ])
 

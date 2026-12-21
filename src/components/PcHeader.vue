@@ -80,6 +80,16 @@ const {
         />
         新年信箱
       </router-link>
+      <router-link to="/mailbox">
+        <div
+          class="icon"
+          style="
+								background-image: url(https://img.icons8.com/?size=100&id=13863&format=png&color=000000);
+								background-position: 0px 3px;
+							"
+        />
+        信箱
+      </router-link>
       <router-link to="/shop">
         <div
           class="icon" style="

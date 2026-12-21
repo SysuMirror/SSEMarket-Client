@@ -156,6 +156,12 @@ function goBack() {
         </div>
         <span>消息</span>
       </router-link>
+      <router-link to="/mailbox">
+        <div class="icon-wrapper">
+          <Icon icon="tabler:mail" class="sidebar-mailbox-icon" width="22" height="22" aria-hidden="true" />
+        </div>
+        <span>信箱</span>
+      </router-link>
       <div class="sidebar-bottom">
         <router-link to="/resume" class="sidebar-link-resume">
           <SkinNavIcon v-if="skinNavActive" name="resume" />
