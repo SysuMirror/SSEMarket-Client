@@ -1,19 +1,31 @@
 <script setup lang="ts">
 import type { LetterActivityConfig, LetterRecipient, XiaoxiLetterInboxItem, XiaoxiLetterItem } from '@/api/letter/letter'
+import type { NormalMail } from '@/api/mailbox/mailbox'
+import type { UserSearchUser } from '@/api/search/searchUsers'
 import { Icon } from '@iconify/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   fetchLetterConfig,
   fetchLetterInbox,
   fetchMyLetters,
   replyXiaoxiLetter,
   reviewXiaoxiLetter,
+  uploadLetterImage,
   xiaoxiLetterCoverURL,
 } from '@/api/letter/letter'
+import {
+  fetchMailboxInbox,
+  fetchMailboxSent,
+  markNormalMailRead,
+  replyNormalMail,
+  sendNormalMail,
+} from '@/api/mailbox/mailbox'
+import { searchUsers } from '@/api/search/searchUsers'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
+import { defaultAvatarFor } from '@/utils/defaultAvatar'
 
-const { isLogin } = useUserStore()
+const { userInfo, isLogin } = useUserStore()
 
 type FolderKey = 'inbox' | 'pending' | 'sent'
 const RECIPIENT_LABELS: Record<LetterRecipient, string> = {
@@ -26,44 +38,119 @@ const STATUS_LABELS: Record<string, string> = {
   approved: '已送达',
   rejected: '未通过',
 }
-const QUICK_REPLIES = [
+const ACTIVITY_QUICK_REPLIES = [
   '收到啦，谢谢你愿意说出来。',
   '已认真读完，我会好好看看。',
   '谢谢你的信任，祝你新年快乐。',
 ]
+const NORMAL_QUICK_REPLIES = [
+  '收到，谢谢你！',
+  '好的，我看到啦～',
+  '回你啦，之后细聊。',
+]
+
+interface UnifiedItem {
+  kind: 'normal' | 'activity'
+  key: string
+  id: number
+  createdAt: string
+  content: string
+  images: string[]
+  normal?: NormalMail
+  activity?: XiaoxiLetterInboxItem | XiaoxiLetterItem
+}
 
 const config = ref<LetterActivityConfig | null>(null)
 const canReview = computed(() => config.value?.canReview ?? false)
 const allowedBoxes = computed<LetterRecipient[]>(() => config.value?.boxes ?? [])
 const eventCover = xiaoxiLetterCoverURL()
 
-const activeFolder = ref<FolderKey>('sent')
+const activeFolder = ref<FolderKey>('inbox')
 const inboxBox = ref<'all' | LetterRecipient>('all')
-const sentLetters = ref<XiaoxiLetterItem[]>([])
-const inboxLetters = ref<XiaoxiLetterInboxItem[]>([])
-const pendingLetters = ref<XiaoxiLetterInboxItem[]>([])
+const normalInbox = ref<NormalMail[]>([])
+const normalSent = ref<NormalMail[]>([])
+const activityInbox = ref<XiaoxiLetterInboxItem[]>([])
+const activityPending = ref<XiaoxiLetterInboxItem[]>([])
+const activitySent = ref<XiaoxiLetterItem[]>([])
 const loading = ref(false)
-const selectedID = ref(0)
+const selectedKey = ref('')
 const mobileDetail = ref(false)
 const busy = ref(false)
 const replyDraft = ref('')
 const reviewReason = ref('')
 
-const currentList = computed<Array<XiaoxiLetterItem | XiaoxiLetterInboxItem>>(() => {
-  if (activeFolder.value === 'sent')
-    return sentLetters.value
-  if (activeFolder.value === 'pending')
-    return pendingLetters.value
-  return inboxLetters.value
-})
-const selectedLetter = computed(() => currentList.value.find(x => x.id === selectedID.value) || null)
-const isReviewerLetter = computed(() => {
-  const l = selectedLetter.value
-  return !!l && activeFolder.value !== 'sent' && 'sender' in l
-})
+// 写一封普通信
+const composing = ref(false)
+const recipientQuery = ref('')
+const recipientResults = ref<UserSearchUser[]>([])
+const searchingRecipients = ref(false)
+const selectedRecipient = ref<UserSearchUser | null>(null)
+const composeSubject = ref('')
+const composeContent = ref('')
+const composeImages = ref<string[]>([])
+const composeUploading = ref(false)
+const composeSending = ref(false)
+const composeFileInput = ref<HTMLInputElement | null>(null)
+let recipientTimer: ReturnType<typeof setTimeout> | undefined
 
-function letterCover(item: { coverUrl?: string } | null) {
-  return item?.coverUrl || eventCover
+function normalToItem(m: NormalMail, _folder: 'inbox' | 'sent'): UnifiedItem {
+  return {
+    kind: 'normal',
+    key: `normal-${m.id}`,
+    id: m.id,
+    createdAt: m.createdAt,
+    content: m.content,
+    images: m.images,
+    normal: m,
+  }
+}
+function activityToItem(l: XiaoxiLetterInboxItem | XiaoxiLetterItem): UnifiedItem {
+  return {
+    kind: 'activity',
+    key: `activity-${l.id}`,
+    id: l.id,
+    createdAt: l.createdAt,
+    content: l.content,
+    images: l.images,
+    activity: l,
+  }
+}
+
+const currentList = computed<UnifiedItem[]>(() => {
+  if (activeFolder.value === 'pending')
+    return activityPending.value.map(activityToItem)
+  if (activeFolder.value === 'sent') {
+    return [
+      ...activitySent.value.map(activityToItem),
+      ...normalSent.value.map(m => normalToItem(m, 'sent')),
+    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+  return [
+    ...normalInbox.value.map(m => normalToItem(m, 'inbox')),
+    ...activityInbox.value.map(activityToItem),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+})
+const selectedItem = computed(() => currentList.value.find(x => x.key === selectedKey.value) || null)
+const selectedNormal = computed(() => selectedItem.value?.normal || null)
+const selectedActivity = computed(() => selectedItem.value?.activity || null)
+const isActivityReviewerItem = computed(() =>
+  selectedItem.value?.kind === 'activity' && activeFolder.value !== 'sent' && 'sender' in (selectedActivity.value || {}),
+)
+const normalIsReceived = computed(() =>
+  activeFolder.value === 'inbox' && !!selectedNormal.value && selectedNormal.value.recipientID === userInfo.userID,
+)
+
+function letterCover(item: UnifiedItem | null) {
+  if (!item)
+    return eventCover
+  if (item.activity && item.activity.coverUrl)
+    return item.activity.coverUrl
+  return eventCover
+}
+function avatarOf(user?: { userID: number, avatarURL?: string } | null) {
+  if (!user)
+    return defaultAvatarFor(0)
+  return user.avatarURL || defaultAvatarFor(user.userID)
 }
 function formatTime(iso?: string) {
   if (!iso)
@@ -75,39 +162,48 @@ function formatTime(iso?: string) {
 }
 function folderCount(folder: FolderKey) {
   if (folder === 'sent')
-    return sentLetters.value.length
+    return normalSent.value.length + activitySent.value.length
   if (folder === 'pending')
-    return pendingLetters.value.length
-  return inboxLetters.value.length
+    return activityPending.value.length
+  return normalInbox.value.length + activityInbox.value.length
+}
+function unreadCount() {
+  return normalInbox.value.filter(m => !m.isRead).length
 }
 
 function selectFolder(folder: FolderKey) {
-  if (folder !== 'sent' && !canReview.value)
+  if (folder === 'pending' && !canReview.value)
     return
+  composing.value = false
   activeFolder.value = folder
   replyDraft.value = ''
   reviewReason.value = ''
   mobileDetail.value = false
   const list = currentList.value
-  selectedID.value = list.length ? list[0].id : 0
+  selectedKey.value = list.length ? list[0].key : ''
 }
 
-function selectLetter(id: number) {
-  selectedID.value = id
+function selectItem(item: UnifiedItem) {
+  composing.value = false
+  selectedKey.value = item.key
   replyDraft.value = ''
   reviewReason.value = ''
   mobileDetail.value = true
+  if (item.kind === 'normal' && item.normal && activeFolder.value === 'inbox' && !item.normal.isRead) {
+    item.normal.isRead = true
+    void markNormalMailRead(item.id)
+  }
 }
 
-async function loadInboxFolders() {
+async function loadActivityInbox() {
   if (!canReview.value)
     return
   const [delivered, pending] = await Promise.all([
     fetchLetterInbox(inboxBox.value, 'delivered'),
     fetchLetterInbox(inboxBox.value, 'pending_review'),
   ])
-  inboxLetters.value = delivered
-  pendingLetters.value = pending
+  activityInbox.value = delivered
+  activityPending.value = pending
 }
 
 async function reload() {
@@ -115,13 +211,18 @@ async function reload() {
     return
   loading.value = true
   try {
-    sentLetters.value = await fetchMyLetters()
-    await loadInboxFolders()
-    if (!canReview.value)
-      activeFolder.value = 'sent'
+    const [nIn, nSent, aSent] = await Promise.all([
+      fetchMailboxInbox(),
+      fetchMailboxSent(),
+      fetchMyLetters(),
+    ])
+    normalInbox.value = nIn
+    normalSent.value = nSent
+    activitySent.value = aSent
+    await loadActivityInbox()
     const list = currentList.value
-    if (!list.some(x => x.id === selectedID.value))
-      selectedID.value = list.length ? list[0].id : 0
+    if (!list.some(x => x.key === selectedKey.value))
+      selectedKey.value = list.length ? list[0].key : ''
   }
   finally {
     loading.value = false
@@ -130,14 +231,15 @@ async function reload() {
 
 async function changeBox(box: 'all' | LetterRecipient) {
   inboxBox.value = box
-  await loadInboxFolders()
+  await loadActivityInbox()
   const list = currentList.value
-  if (!list.some(x => x.id === selectedID.value))
-    selectedID.value = list.length ? list[0].id : 0
+  if (!list.some(x => x.key === selectedKey.value))
+    selectedKey.value = list.length ? list[0].key : ''
 }
 
+// ---------------- 活动信件：复核 / 回信 ----------------
 async function handleReview(action: 'approve' | 'reject') {
-  const letter = selectedLetter.value
+  const letter = selectedActivity.value
   if (!letter || busy.value || activeFolder.value !== 'pending')
     return
   busy.value = true
@@ -150,7 +252,7 @@ async function handleReview(action: 'approve' | 'reject') {
     activeFolder.value = action === 'approve' ? 'inbox' : 'pending'
     await reload()
     const list = currentList.value
-    selectedID.value = list.length ? list[0].id : 0
+    selectedKey.value = list.length ? list[0].key : ''
     mobileDetail.value = false
   }
   finally {
@@ -158,8 +260,8 @@ async function handleReview(action: 'approve' | 'reject') {
   }
 }
 
-async function sendReply() {
-  const letter = selectedLetter.value
+async function sendActivityReply() {
+  const letter = selectedActivity.value
   if (!letter || busy.value)
     return
   const text = replyDraft.value.trim()
@@ -184,6 +286,145 @@ async function sendReply() {
   }
 }
 
+// ---------------- 普通信件：写信 / 回信 ----------------
+function openCompose() {
+  composing.value = true
+  mobileDetail.value = true
+  recipientQuery.value = ''
+  recipientResults.value = []
+  selectedRecipient.value = null
+  composeSubject.value = ''
+  composeContent.value = ''
+  composeImages.value = []
+  replyDraft.value = ''
+}
+
+function closeCompose() {
+  composing.value = false
+  mobileDetail.value = false
+}
+
+function onRecipientInput(e: Event) {
+  const value = (e.target as HTMLInputElement).value
+  recipientQuery.value = value
+  selectedRecipient.value = null
+  clearTimeout(recipientTimer)
+  const q = value.trim()
+  if (!q) {
+    recipientResults.value = []
+    searchingRecipients.value = false
+    return
+  }
+  searchingRecipients.value = true
+  recipientTimer = setTimeout(async () => {
+    const users = await searchUsers(q, 6)
+    if (recipientQuery.value.trim() !== q)
+      return
+    recipientResults.value = users
+    searchingRecipients.value = false
+  }, 280)
+}
+
+function chooseRecipient(user: UserSearchUser) {
+  selectedRecipient.value = user
+  recipientQuery.value = user.name
+  recipientResults.value = []
+}
+
+async function onPickComposeImages(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (!files.length)
+    return
+  const remain = 9 - composeImages.value.length
+  if (remain <= 0) {
+    showMsg('最多可附带 9 张图片')
+    return
+  }
+  composeUploading.value = true
+  try {
+    for (const file of files.slice(0, remain)) {
+      const url = await uploadLetterImage(file)
+      if (url)
+        composeImages.value.push(url)
+      else
+        showMsg(`图片 ${file.name} 上传失败`)
+    }
+  }
+  finally {
+    composeUploading.value = false
+  }
+}
+
+function removeComposeImage(idx: number) {
+  composeImages.value.splice(idx, 1)
+}
+
+async function submitCompose() {
+  if (composeSending.value || composeUploading.value)
+    return
+  if (!selectedRecipient.value) {
+    showMsg('请先搜索并选择收信人')
+    return
+  }
+  const subject = composeSubject.value.trim()
+  const content = composeContent.value.trim()
+  if (!subject) {
+    showMsg('请填写主题')
+    return
+  }
+  if (!content) {
+    showMsg('请填写正文')
+    return
+  }
+  composeSending.value = true
+  try {
+    const res = await sendNormalMail({
+      recipientID: selectedRecipient.value.userID,
+      subject,
+      content,
+      images: composeImages.value,
+    })
+    showMsg(res.message)
+    if (!res.ok)
+      return
+    composing.value = false
+    mobileDetail.value = true
+    activeFolder.value = 'sent'
+    await reload()
+    const list = currentList.value
+    const target = res.id ? list.find(x => x.kind === 'normal' && x.id === res.id) : null
+    selectedKey.value = target ? target.key : (list.length ? list[0].key : '')
+  }
+  finally {
+    composeSending.value = false
+  }
+}
+
+async function sendNormalReply() {
+  const mail = selectedNormal.value
+  if (!mail || busy.value)
+    return
+  const text = replyDraft.value.trim()
+  if (!text) {
+    showMsg('先写一句回复内容吧')
+    return
+  }
+  busy.value = true
+  try {
+    const res = await replyNormalMail(mail.id, text)
+    showMsg(res.message)
+    if (res.ok) {
+      replyDraft.value = ''
+      await reload()
+    }
+  }
+  finally {
+    busy.value = false
+  }
+}
+
 function useQuickReply(text: string) {
   replyDraft.value = text
 }
@@ -192,9 +433,13 @@ onMounted(async () => {
   if (!isLogin.value)
     return
   config.value = await fetchLetterConfig()
-  activeFolder.value = canReview.value ? 'inbox' : 'sent'
+  activeFolder.value = 'inbox'
   await reload()
-  selectFolder(activeFolder.value)
+  selectFolder('inbox')
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(recipientTimer)
 })
 </script>
 
@@ -203,25 +448,21 @@ onMounted(async () => {
     <header class="mailbox-head">
       <div>
         <h1>信箱</h1>
-        <p>小汐有话说 · 2027 新年信箱</p>
+        <p>普通信件与「小汐有话说 · 2027 新年信箱」活动信件</p>
       </div>
-      <RouterLink to="/xiaoxi-letter" class="mailbox-compose">
+      <button type="button" class="mailbox-compose" @click="openCompose">
         <Icon icon="tabler:pencil-plus" width="16" height="16" aria-hidden="true" />
         写一封信
-      </RouterLink>
+      </button>
     </header>
 
     <div class="mailbox-shell">
       <aside class="mailbox-folders">
-        <button
-          v-if="canReview"
-          type="button"
-          :class="{ 'is-active': activeFolder === 'inbox' }"
-          @click="selectFolder('inbox')"
-        >
+        <button type="button" :class="{ 'is-active': activeFolder === 'inbox' }" @click="selectFolder('inbox')">
           <Icon icon="tabler:inbox" width="17" height="17" aria-hidden="true" />
           <span>收件箱</span>
-          <em>{{ folderCount('inbox') }}</em>
+          <em v-if="unreadCount() > 0" class="mail-unread-dot">{{ unreadCount() }}</em>
+          <em v-else>{{ folderCount('inbox') }}</em>
         </button>
         <button
           v-if="canReview"
@@ -233,11 +474,7 @@ onMounted(async () => {
           <span>待复核</span>
           <em>{{ folderCount('pending') }}</em>
         </button>
-        <button
-          type="button"
-          :class="{ 'is-active': activeFolder === 'sent' }"
-          @click="selectFolder('sent')"
-        >
+        <button type="button" :class="{ 'is-active': activeFolder === 'sent' }" @click="selectFolder('sent')">
           <Icon icon="tabler:send" width="17" height="17" aria-hidden="true" />
           <span>已寄出</span>
           <em>{{ folderCount('sent') }}</em>
@@ -266,33 +503,65 @@ onMounted(async () => {
 
           <p v-if="loading && !currentList.length" class="mailbox-empty">加载中…</p>
           <p v-else-if="!currentList.length" class="mailbox-empty">
-            {{ activeFolder === 'sent' ? '还没有寄出的信件，去写一封吧。' : activeFolder === 'pending' ? '没有待复核的信件。' : '收件箱是空的。' }}
+            {{ activeFolder === 'sent' ? '还没有寄出的信件，点右上角写一封吧。' : activeFolder === 'pending' ? '没有待复核的信件。' : '收件箱是空的。' }}
           </p>
           <ul v-else class="mailbox-list">
-            <li v-for="item in currentList" :key="item.id">
+            <li v-for="item in currentList" :key="item.key">
               <button
                 type="button"
                 class="mailbox-item"
-                :class="{ 'is-selected': selectedID === item.id }"
-                @click="selectLetter(item.id)"
+                :class="{
+                  'is-selected': selectedKey === item.key,
+                  'is-unread': item.kind === 'normal' && activeFolder === 'inbox' && item.normal && !item.normal.isRead,
+                }"
+                @click="selectItem(item)"
               >
-                <img class="mailbox-item__cover" :src="letterCover(item)" alt="" aria-hidden="true">
+                <img
+                  v-if="item.kind === 'activity'"
+                  class="mailbox-item__cover"
+                  :src="letterCover(item)"
+                  alt=""
+                  aria-hidden="true"
+                >
+                <span v-else class="mailbox-item__avatar" aria-hidden="true">
+                  <img
+                    :src="avatarOf(activeFolder === 'inbox' ? item.normal?.sender : item.normal?.recipient)"
+                    alt=""
+                  >
+                </span>
                 <span class="mailbox-item__main">
-                  <span class="mailbox-item__top">
-                    <strong v-if="'sender' in item">
-                      {{ item.anonymous ? '一位 SSE 同学' : (item.sender.name || '一位 SSE 同学') }}
-                      <small>（真实账号：{{ item.sender.name }}）</small>
-                    </strong>
-                    <strong v-else>致 {{ RECIPIENT_LABELS[item.recipientType] }}</strong>
-                    <time>{{ formatTime(item.createdAt) }}</time>
-                  </span>
-                  <span class="mailbox-item__snippet">{{ item.status === 'rejected' ? '含不当用语，可修改后再寄' : item.content }}</span>
-                  <span class="mailbox-item__meta">
-                    <span v-if="activeFolder !== 'sent'" class="mail-tag">致 {{ RECIPIENT_LABELS[item.recipientType] }}</span>
-                    <span v-if="activeFolder === 'sent'" class="mail-status" :class="`mail-status--${item.status}`">{{ STATUS_LABELS[item.status] || item.status }}</span>
-                    <span v-if="item.reply" class="mail-tag mail-tag--done">已回信</span>
-                    <span v-if="item.wishWall" class="mail-tag mail-tag--soft">愿意上墙</span>
-                  </span>
+                  <template v-if="item.kind === 'normal' && item.normal">
+                    <span class="mailbox-item__top">
+                      <strong>
+                        {{ activeFolder === 'inbox' ? (item.normal.sender.name || '用户') : (item.normal.recipient.name || '用户') }}
+                      </strong>
+                      <time>{{ formatTime(item.createdAt) }}</time>
+                    </span>
+                    <span class="mailbox-item__subject">{{ item.normal.subject }}</span>
+                    <span class="mailbox-item__snippet">{{ item.normal.content }}</span>
+                    <span class="mailbox-item__meta">
+                      <span class="mail-tag mail-tag--normal">普通信件</span>
+                      <span v-if="activeFolder === 'inbox' && !item.normal.isRead" class="mail-unread-label">未读</span>
+                    </span>
+                  </template>
+                  <template v-else-if="item.activity">
+                    <span class="mailbox-item__top">
+                      <strong v-if="'sender' in item.activity">
+                        {{ item.activity.anonymous ? '一位 SSE 同学' : (item.activity.sender.name || '一位 SSE 同学') }}
+                        <small>（真实账号：{{ item.activity.sender.name }}）</small>
+                      </strong>
+                      <strong v-else>{{ item.activity.subject || `活动信件 · 致 ${RECIPIENT_LABELS[item.activity.recipientType]}` }}</strong>
+                      <time>{{ formatTime(item.createdAt) }}</time>
+                    </span>
+                    <span class="mailbox-item__snippet">{{ item.activity.status === 'rejected' ? '含不当用语，可修改后再寄' : item.activity.content }}</span>
+                    <span class="mailbox-item__meta">
+                      <span class="mail-tag">活动信件</span>
+                      <span v-if="activeFolder !== 'sent'" class="mail-tag">致 {{ RECIPIENT_LABELS[item.activity.recipientType] }}</span>
+                      <span v-if="activeFolder === 'sent'" class="mail-status" :class="`mail-status--${item.activity.status}`">{{ STATUS_LABELS[item.activity.status] || item.activity.status }}</span>
+                      <span v-if="item.activity.reply" class="mail-tag mail-tag--done">已回信</span>
+                      <span v-if="item.activity.wishWall" class="mail-tag mail-tag--soft">愿意上墙</span>
+                    </span>
+                  </template>
                 </span>
               </button>
             </li>
@@ -300,56 +569,164 @@ onMounted(async () => {
         </section>
 
         <section class="mailbox-detail-pane" :class="{ 'is-hidden-mobile': !mobileDetail }">
-          <div v-if="selectedLetter" class="mail-detail">
+          <!-- 写一封普通信 -->
+          <div v-if="composing" class="mail-detail mail-compose">
+            <button type="button" class="mail-back" @click="closeCompose">
+              <Icon icon="tabler:arrow-left" width="16" height="16" aria-hidden="true" />
+              返回
+            </button>
+            <h2>写一封信</h2>
+            <p class="mail-hint">普通信件会直接寄到对方的收件箱，不参与活动审核/徽章/信箱墙。</p>
+            <div class="mail-field">
+              <label>收信人</label>
+              <input
+                :value="recipientQuery"
+                class="mail-input"
+                placeholder="输入昵称搜索收信人"
+                @input="onRecipientInput"
+              >
+              <div v-if="searchingRecipients" class="mail-hint">搜索中…</div>
+              <div v-if="recipientResults.length" class="mail-recipient-results">
+                <button
+                  v-for="u in recipientResults"
+                  :key="u.userID"
+                  type="button"
+                  class="mail-recipient-option"
+                  @click="chooseRecipient(u)"
+                >
+                  <img :src="avatarOf(u)" alt="">
+                  <span>{{ u.name }}</span>
+                  <small>{{ u.identity === 'teacher' ? '教师' : '同学' }}</small>
+                </button>
+              </div>
+              <div v-if="selectedRecipient" class="mail-selected-recipient">
+                <img :src="avatarOf(selectedRecipient)" alt="">
+                <span>寄给：{{ selectedRecipient.name }}（ID {{ selectedRecipient.userID }}）</span>
+              </div>
+            </div>
+            <div class="mail-field">
+              <label>主题</label>
+              <input v-model="composeSubject" class="mail-input" maxlength="80" placeholder="信件主题（必填）">
+            </div>
+            <div class="mail-field">
+              <label>正文</label>
+              <textarea v-model="composeContent" class="mail-textarea" rows="7" maxlength="2000" placeholder="写点什么吧…" />
+            </div>
+            <div class="mail-images-row">
+              <div v-for="(url, idx) in composeImages" :key="url" class="mail-thumb">
+                <img :src="url" alt="附图">
+                <button type="button" aria-label="移除图片" @click="removeComposeImage(idx)">
+                  <Icon icon="tabler:x" width="12" height="12" aria-hidden="true" />
+                </button>
+              </div>
+              <button
+                v-if="composeImages.length < 9"
+                type="button"
+                class="mail-upload-btn"
+                :disabled="composeUploading"
+                @click="composeFileInput?.click()"
+              >
+                <Icon icon="tabler:photo-plus" width="18" height="18" aria-hidden="true" />
+                {{ composeUploading ? '上传中…' : '添加图片' }}
+              </button>
+              <input ref="composeFileInput" type="file" accept="image/*" multiple hidden @change="onPickComposeImages">
+            </div>
+            <div class="mail-actions">
+              <button type="button" class="mail-btn mail-btn--primary" :disabled="composeSending || composeUploading" @click="submitCompose">
+                {{ composeSending ? '寄信中…' : '寄出' }}
+              </button>
+              <button type="button" class="mail-btn" @click="closeCompose">取消</button>
+            </div>
+          </div>
+
+          <!-- 普通信件详情 -->
+          <div v-else-if="selectedNormal" class="mail-detail">
             <button type="button" class="mail-back" @click="mobileDetail = false">
               <Icon icon="tabler:arrow-left" width="16" height="16" aria-hidden="true" />
               返回列表
             </button>
-
-            <div class="mail-cover-wrap">
-              <img class="mail-cover" :src="letterCover(selectedLetter)" alt="信件封面">
-            </div>
-
             <header class="mail-detail__head">
               <div>
-                <h2 v-if="isReviewerLetter && 'sender' in selectedLetter">
-                  来自 {{ selectedLetter.anonymous ? '一位 SSE 同学' : (selectedLetter.sender.name || '一位 SSE 同学') }}
+                <h2>{{ selectedNormal.subject }}</h2>
+                <p class="mail-detail__sub">
+                  {{ selectedNormal.sender.name || '用户' }} → {{ selectedNormal.recipient.name || '用户' }} · {{ formatTime(selectedNormal.createdAt) }}
+                </p>
+              </div>
+              <div class="mail-detail__tags">
+                <span class="mail-tag mail-tag--normal">普通信件</span>
+              </div>
+            </header>
+            <p class="mail-content">{{ selectedNormal.content }}</p>
+            <div v-if="selectedNormal.images.length" class="mail-images">
+              <img v-for="url in selectedNormal.images" :key="url" :src="url" alt="信件附图">
+            </div>
+
+            <div v-if="normalIsReceived" class="mail-reply">
+              <h3><Icon icon="tabler:reply" width="16" height="16" aria-hidden="true" /> 回信</h3>
+              <div class="mail-quick-replies">
+                <button v-for="text in NORMAL_QUICK_REPLIES" :key="text" type="button" @click="useQuickReply(text)">
+                  {{ text }}
+                </button>
+              </div>
+              <textarea v-model="replyDraft" class="mail-textarea" rows="4" maxlength="2000" placeholder="写一句回信…" />
+              <div class="mail-actions">
+                <button type="button" class="mail-btn mail-btn--primary" :disabled="busy" @click="sendNormalReply">
+                  发送回信
+                </button>
+              </div>
+            </div>
+            <p v-else-if="activeFolder === 'sent'" class="mail-hint">对方回信后会出现在你的「收件箱」里。</p>
+          </div>
+
+          <!-- 活动信件详情 -->
+          <div v-else-if="selectedActivity && selectedItem?.kind === 'activity'" class="mail-detail">
+            <button type="button" class="mail-back" @click="mobileDetail = false">
+              <Icon icon="tabler:arrow-left" width="16" height="16" aria-hidden="true" />
+              返回列表
+            </button>
+            <div class="mail-cover-wrap">
+              <img class="mail-cover" :src="letterCover(selectedItem)" alt="信件封面">
+            </div>
+            <header class="mail-detail__head">
+              <div>
+                <h2 v-if="isActivityReviewerItem && 'sender' in selectedActivity">
+                  来自 {{ selectedActivity.anonymous ? '一位 SSE 同学' : (selectedActivity.sender.name || '一位 SSE 同学') }}
                 </h2>
                 <h2 v-else>
-                  致 {{ RECIPIENT_LABELS[selectedLetter.recipientType] }}
+                  致 {{ RECIPIENT_LABELS[selectedActivity.recipientType] }}
                 </h2>
                 <p class="mail-detail__sub">
-                  {{ formatTime(selectedLetter.createdAt) }}
-                  <template v-if="'sender' in selectedLetter">
-                    · 真实账号：{{ selectedLetter.sender.name }}（ID {{ selectedLetter.sender.userID }}，{{ selectedLetter.sender.email || '无邮箱' }}）
+                  {{ formatTime(selectedActivity.createdAt) }}
+                  <template v-if="'sender' in selectedActivity">
+                    · 真实账号：{{ selectedActivity.sender.name }}（ID {{ selectedActivity.sender.userID }}，{{ selectedActivity.sender.email || '无邮箱' }}）
                   </template>
                 </p>
               </div>
               <div class="mail-detail__tags">
-                <span v-if="activeFolder !== 'sent' || selectedLetter.status !== 'approved'" class="mail-status" :class="`mail-status--${selectedLetter.status}`">
-                  {{ STATUS_LABELS[selectedLetter.status] || selectedLetter.status }}
+                <span class="mail-tag">活动信件</span>
+                <span v-if="activeFolder !== 'sent' || selectedActivity.status !== 'approved'" class="mail-status" :class="`mail-status--${selectedActivity.status}`">
+                  {{ STATUS_LABELS[selectedActivity.status] || selectedActivity.status }}
                 </span>
-                <span class="mail-tag">致 {{ RECIPIENT_LABELS[selectedLetter.recipientType] }}</span>
-                <span v-if="selectedLetter.anonymous" class="mail-tag">匿名</span>
-                <span v-if="selectedLetter.wishWall" class="mail-tag mail-tag--soft">愿意登信箱墙</span>
+                <span class="mail-tag">致 {{ RECIPIENT_LABELS[selectedActivity.recipientType] }}</span>
+                <span v-if="selectedActivity.anonymous" class="mail-tag">匿名</span>
+                <span v-if="selectedActivity.wishWall" class="mail-tag mail-tag--soft">愿意登信箱墙</span>
               </div>
             </header>
 
-            <div v-if="selectedLetter.status === 'rejected'" class="mail-reject-notice">
+            <div v-if="selectedActivity.status === 'rejected'" class="mail-reject-notice">
               <Icon icon="tabler:alert-circle" width="16" height="16" aria-hidden="true" />
               含不当用语，可修改后再寄
             </div>
-            <p v-else class="mail-content">{{ selectedLetter.content }}</p>
+            <p v-else class="mail-content">{{ selectedActivity.content }}</p>
 
-            <div v-if="selectedLetter.images.length" class="mail-images">
-              <img v-for="url in selectedLetter.images" :key="url" :src="url" alt="信件附图">
+            <div v-if="selectedActivity.images.length" class="mail-images">
+              <img v-for="url in selectedActivity.images" :key="url" :src="url" alt="信件附图">
             </div>
 
-            <p v-if="activeFolder !== 'sent' && selectedLetter.reason" class="mail-hint">
-              审核理由：{{ selectedLetter.reason }}
+            <p v-if="activeFolder !== 'sent' && selectedActivity.reason" class="mail-hint">
+              审核理由：{{ selectedActivity.reason }}
             </p>
 
-            <!-- 待复核：直接通过/拒收 -->
             <div v-if="activeFolder === 'pending'" class="mail-review">
               <input
                 v-model="reviewReason"
@@ -367,14 +744,13 @@ onMounted(async () => {
               </div>
             </div>
 
-            <!-- 收件人简单回信 -->
-            <div v-if="activeFolder === 'inbox' && selectedLetter.status === 'approved'" class="mail-reply">
+            <div v-if="activeFolder === 'inbox' && selectedActivity.status === 'approved'" class="mail-reply">
               <h3><Icon icon="tabler:reply" width="16" height="16" aria-hidden="true" /> 回信</h3>
-              <p v-if="selectedLetter.reply" class="mail-reply__existing">
-                已回信：{{ selectedLetter.reply }}
+              <p v-if="selectedActivity.reply" class="mail-reply__existing">
+                已回信：{{ selectedActivity.reply }}
               </p>
               <div class="mail-quick-replies">
-                <button v-for="text in QUICK_REPLIES" :key="text" type="button" @click="useQuickReply(text)">
+                <button v-for="text in ACTIVITY_QUICK_REPLIES" :key="text" type="button" @click="useQuickReply(text)">
                   {{ text }}
                 </button>
               </div>
@@ -383,24 +759,24 @@ onMounted(async () => {
                 class="mail-textarea"
                 rows="4"
                 maxlength="500"
-                :placeholder="selectedLetter.reply ? '可以修改已有回复…' : '写一句回信，写信人会在信箱里看到…'"
+                :placeholder="selectedActivity.reply ? '可以修改已有回复…' : '写一句回信，写信人会在信箱里看到…'"
               />
               <div class="mail-actions">
-                <button type="button" class="mail-btn mail-btn--primary" :disabled="busy" @click="sendReply">
-                  {{ selectedLetter.reply ? '更新回信' : '发送回信' }}
+                <button type="button" class="mail-btn mail-btn--primary" :disabled="busy" @click="sendActivityReply">
+                  {{ selectedActivity.reply ? '更新回信' : '发送回信' }}
                 </button>
               </div>
             </div>
 
-            <!-- 写信人查看收信人回复 -->
-            <div v-if="activeFolder === 'sent' && selectedLetter.reply" class="mail-reply mail-reply--received">
+            <div v-if="activeFolder === 'sent' && selectedActivity.reply" class="mail-reply mail-reply--received">
               <h3><Icon icon="tabler:message-2-heart" width="16" height="16" aria-hidden="true" /> 收信人的回信</h3>
-              <p>{{ selectedLetter.reply }}</p>
+              <p>{{ selectedActivity.reply }}</p>
             </div>
           </div>
+
           <div v-else class="mailbox-detail-empty">
             <Icon icon="tabler:mail" width="28" height="28" aria-hidden="true" />
-            <p>选择一封信查看内容</p>
+            <p>选择一封信查看内容，或点右上角「写一封信」</p>
           </div>
         </section>
       </div>
@@ -443,7 +819,7 @@ onMounted(async () => {
   color: #fff;
   font-size: 14px;
   font-weight: 500;
-  text-decoration: none;
+  cursor: pointer;
 }
 .mailbox-compose:hover {
   background: var(--color-button-bg-hover, var(--accent-hover, #3d5170));
@@ -497,6 +873,15 @@ onMounted(async () => {
   font-style: normal;
   font-size: 12px;
   color: var(--color-text-muted, #94a3b8);
+}
+.mail-unread-dot {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-unread, #ef4444);
+  color: #fff;
+  text-align: center;
+  line-height: 18px;
 }
 
 .mailbox-body {
@@ -565,6 +950,10 @@ onMounted(async () => {
 .mailbox-item.is-selected {
   background: var(--accent-soft, rgba(44, 61, 86, 0.08));
 }
+.mailbox-item.is-unread .mailbox-item__subject,
+.mailbox-item.is-unread .mailbox-item__top strong {
+  font-weight: 700;
+}
 .mailbox-item__cover {
   width: 38px;
   height: 34px;
@@ -572,10 +961,23 @@ onMounted(async () => {
   flex: 0 0 auto;
   margin-top: 2px;
 }
+.mailbox-item__avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+}
+.mailbox-item__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .mailbox-item__main {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
 }
@@ -602,6 +1004,13 @@ onMounted(async () => {
   font-size: 11px;
   color: var(--color-text-muted, #94a3b8);
 }
+.mailbox-item__subject {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mailbox-item__snippet {
   font-size: 12px;
   line-height: 1.5;
@@ -616,6 +1025,7 @@ onMounted(async () => {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+  align-items: center;
 }
 .mail-tag {
   padding: 1px 7px;
@@ -625,6 +1035,10 @@ onMounted(async () => {
   font-size: 11px;
   font-weight: 600;
 }
+.mail-tag--normal {
+  background: var(--color-info-soft, rgba(59, 130, 246, 0.1));
+  color: var(--color-info, #3b82f6);
+}
 .mail-tag--soft {
   background: var(--color-warning-soft, rgba(245, 158, 11, 0.1));
   color: var(--color-warning, #f59e0b);
@@ -632,6 +1046,11 @@ onMounted(async () => {
 .mail-tag--done {
   background: var(--color-success-soft, rgba(16, 185, 129, 0.1));
   color: var(--color-success, #10b981);
+}
+.mail-unread-label {
+  font-size: 11px;
+  color: var(--color-unread, #ef4444);
+  font-weight: 600;
 }
 .mail-status {
   padding: 1px 7px;
@@ -752,6 +1171,7 @@ onMounted(async () => {
   margin: 12px 0 0;
   font-size: 12px;
   color: var(--color-text-muted, #64748b);
+  line-height: 1.6;
 }
 .mail-review,
 .mail-reply {
@@ -856,6 +1276,115 @@ onMounted(async () => {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.mail-compose h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.mail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+.mail-field > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #475569);
+}
+.mail-recipient-results {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-card, #fff);
+}
+.mail-recipient-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: var(--color-text, #1e293b);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.mail-recipient-option:hover {
+  background: var(--color-hover, rgba(44, 61, 86, 0.06));
+}
+.mail-recipient-option img,
+.mail-selected-recipient img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.mail-recipient-option small {
+  margin-left: auto;
+  color: var(--color-text-muted, #94a3b8);
+}
+.mail-selected-recipient {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  font-size: 13px;
+}
+.mail-images-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mail-thumb {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--chat-bg-highlight, #f1f5f9);
+}
+.mail-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mail-thumb button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.7);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mail-upload-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  border: 1.5px dashed var(--color-border-strong, rgba(71, 85, 105, 0.32));
+  background: transparent;
+  color: var(--color-text-muted, #64748b);
+  font-size: 11px;
+  cursor: pointer;
+}
+
 .mailbox-empty {
   margin: 28px 12px;
   text-align: center;

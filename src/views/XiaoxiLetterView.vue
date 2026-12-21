@@ -37,6 +37,7 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 const letterConfig = ref<LetterActivityConfig | null>(null)
+const configLoaded = ref(false)
 const activityPhase = computed(() => letterConfig.value?.phase ?? 'active')
 const activityActive = computed(() => letterConfig.value?.active ?? true)
 const activityTimeText = computed(() => {
@@ -204,8 +205,10 @@ function formatTime(iso?: string) {
 
 // ---------------- 活动配置 ----------------
 async function loadConfig() {
-  if (!isLogin.value)
+  if (!isLogin.value) {
+    configLoaded.value = true
     return
+  }
   try {
     const cfg = await fetchLetterConfig()
     if (cfg)
@@ -213,6 +216,9 @@ async function loadConfig() {
   }
   catch {
     // 配置读取失败时保留默认状态，发送接口仍会按后端配置校验时间窗
+  }
+  finally {
+    configLoaded.value = true
   }
 }
 
@@ -261,6 +267,20 @@ onMounted(async () => {
     </div>
 
     <template v-else>
+      <section v-if="!configLoaded" class="letter-card">
+        <p class="letter-empty">加载中…</p>
+      </section>
+      <section v-else-if="!activityActive" class="letter-card">
+        <div class="letter-inactive">
+          <Icon :icon="activityPhase === 'upcoming' ? 'tabler:calendar-time' : 'tabler:calendar-off'" width="28" height="28" aria-hidden="true" />
+          <h2>{{ activityPhase === 'upcoming' ? '还不到活动时间' : '活动已结束' }}</h2>
+          <p v-if="activityPhase === 'upcoming'">
+            小汐有话说 · 2027 新年信箱的活动时间为{{ activityTimeText ? ` ${activityTimeText} ` : '活动开始后' }}，现在还没到活动时间，请稍后再来。
+          </p>
+          <p v-else>本轮新年信箱已经结束，感谢每一位认真写信的同学。</p>
+        </div>
+      </section>
+      <template v-else>
       <nav class="letter-tabs">
         <button type="button" :class="{ 'is-active': activeTab === 'write' }" @click="switchTab('write')">
           <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
@@ -273,15 +293,7 @@ onMounted(async () => {
       </nav>
 
       <!-- 写信 -->
-      <section v-if="activeTab === 'write' && !activityActive" class="letter-card">
-        <div class="letter-inactive">
-          <Icon :icon="activityPhase === 'upcoming' ? 'tabler:calendar-time' : 'tabler:calendar-off'" width="28" height="28" aria-hidden="true" />
-          <h2>{{ activityPhase === 'upcoming' ? '活动尚未开始' : '活动已结束' }}</h2>
-          <p v-if="activityPhase === 'upcoming'">小汐的新年信箱将在{{ activityTimeText ? ` ${activityTimeText} ` : '活动开始后' }}开放，届时欢迎来写信。</p>
-          <p v-else>本轮新年信箱已经结束，感谢每一位认真写信的同学；你仍可以在「信箱」和「信箱墙」查看信件。</p>
-        </div>
-      </section>
-      <section v-else-if="activeTab === 'write'" class="letter-card">
+      <section v-if="activeTab === 'write'" class="letter-card">
         <div class="letter-section-title">
           <h2>把这封信交给小汐</h2>
           <span class="letter-count" :class="{ 'is-over': charCount > 300 }">{{ charCount }} / 300</span>
@@ -431,7 +443,7 @@ onMounted(async () => {
           </article>
         </div>
       </section>
-
+      </template>
     </template>
   </div>
 </template>
