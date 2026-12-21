@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { LetterActivityConfig, LetterRecipient, SendLetterResult, XiaoxiLetterItem, XiaoxiLetterWallItem } from '@/api/letter/letter'
+import type { LetterActivityConfig, LetterRecipient, SendLetterResult, XiaoxiLetterWallItem } from '@/api/letter/letter'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   fetchLetterConfig,
   fetchLetterWall,
-  fetchMyLetters,
   sendXiaoxiLetter,
   uploadLetterImage,
   xiaoxiLetterCoverURL,
@@ -18,7 +17,7 @@ const router = useRouter()
 const { isLogin } = useUserStore()
 const bannerURL = `${import.meta.env.BASE_URL}letters/xiaoxi-letter-banner.png`
 
-type TabKey = 'write' | 'mine' | 'wall'
+type TabKey = 'write' | 'wall'
 const activeTab = ref<TabKey>('write')
 
 const RECIPIENT_LABELS: Record<LetterRecipient, string> = {
@@ -172,7 +171,7 @@ async function submitLetter() {
       content.value = ''
       images.value = []
       wishWall.value = false
-      await Promise.all([loadMine(), loadWall()])
+      await loadWall()
     }
   }
   finally {
@@ -180,23 +179,9 @@ async function submitLetter() {
   }
 }
 
-// ---------------- 我的信件 / 信箱墙 ----------------
-const myLetters = ref<XiaoxiLetterItem[]>([])
+// ---------------- 信箱墙 ----------------
 const wallLetters = ref<XiaoxiLetterWallItem[]>([])
-const loadingMine = ref(false)
 const loadingWall = ref(false)
-
-async function loadMine() {
-  if (!isLogin.value)
-    return
-  loadingMine.value = true
-  try {
-    myLetters.value = await fetchMyLetters()
-  }
-  finally {
-    loadingMine.value = false
-  }
-}
 
 async function loadWall() {
   loadingWall.value = true
@@ -233,18 +218,14 @@ async function loadConfig() {
 
 function switchTab(tab: TabKey) {
   activeTab.value = tab
-  if (tab === 'mine')
-    void loadMine()
-  else if (tab === 'wall')
+  if (tab === 'wall')
     void loadWall()
 }
 
 onMounted(async () => {
   void loadWall()
-  if (isLogin.value) {
-    void loadMine()
+  if (isLogin.value)
     await loadConfig()
-  }
 })
 </script>
 
@@ -285,10 +266,6 @@ onMounted(async () => {
           <Icon icon="tabler:pencil" width="16" height="16" aria-hidden="true" />
           写一封信
         </button>
-        <button type="button" :class="{ 'is-active': activeTab === 'mine' }" @click="switchTab('mine')">
-          <Icon icon="tabler:mail" width="16" height="16" aria-hidden="true" />
-          我的信件
-        </button>
         <button type="button" :class="{ 'is-active': activeTab === 'wall' }" @click="switchTab('wall')">
           <Icon icon="tabler:wall" width="16" height="16" aria-hidden="true" />
           信箱墙
@@ -301,7 +278,7 @@ onMounted(async () => {
           <Icon :icon="activityPhase === 'upcoming' ? 'tabler:calendar-time' : 'tabler:calendar-off'" width="28" height="28" aria-hidden="true" />
           <h2>{{ activityPhase === 'upcoming' ? '活动尚未开始' : '活动已结束' }}</h2>
           <p v-if="activityPhase === 'upcoming'">小汐的新年信箱将在{{ activityTimeText ? ` ${activityTimeText} ` : '活动开始后' }}开放，届时欢迎来写信。</p>
-          <p v-else>本轮新年信箱已经结束，感谢每一位认真写信的同学；你仍可以查看「我的信件」和「信箱墙」。</p>
+          <p v-else>本轮新年信箱已经结束，感谢每一位认真写信的同学；你仍可以在「信箱」和「信箱墙」查看信件。</p>
         </div>
       </section>
       <section v-else-if="activeTab === 'write'" class="letter-card">
@@ -400,7 +377,7 @@ onMounted(async () => {
           <Icon icon="tabler:clock-hour-4" width="18" height="18" aria-hidden="true" />
           <div>
             <strong>已交给人工复核</strong>
-            <p>小汐拿不准这封信，已经转给人工复核，结果会显示在「我的信件」里。</p>
+            <p>小汐拿不准这封信，已经转给人工复核，结果会显示在「信箱」里。</p>
           </div>
         </div>
         <div v-if="lastResult && lastResult.status === 'approved'" class="letter-result letter-result--ok">
@@ -423,40 +400,6 @@ onMounted(async () => {
           >
             {{ sending ? '寄信中…' : '交给小汐' }}
           </button>
-        </div>
-      </section>
-
-      <!-- 我的信件 -->
-      <section v-else-if="activeTab === 'mine'" class="letter-card">
-        <div class="letter-section-title">
-          <h2>我的信件</h2>
-          <button type="button" class="letter-link" @click="loadMine">刷新</button>
-        </div>
-        <p v-if="loadingMine && !myLetters.length" class="letter-empty">加载中…</p>
-        <p v-else-if="!myLetters.length" class="letter-empty">还没有寄出的信。</p>
-        <div v-else class="letter-list">
-          <article v-for="item in myLetters" :key="item.id" class="letter-item">
-            <header class="letter-item__head">
-              <span class="letter-tag">致 {{ RECIPIENT_LABELS[item.recipientType] }}</span>
-              <span class="letter-status" :class="`letter-status--${item.status}`">{{ STATUS_LABELS[item.status] || item.status }}</span>
-              <time>{{ formatTime(item.createdAt) }}</time>
-            </header>
-            <p v-if="item.status === 'rejected'" class="letter-notice">
-              含不当用语，可修改后再寄
-            </p>
-            <p v-else class="letter-item__content">{{ item.content }}</p>
-            <div v-if="item.images.length" class="letter-item__images">
-              <img v-for="url in item.images" :key="url" :src="url" alt="信件附图">
-            </div>
-            <p v-if="item.status === 'pending_review'" class="letter-hint">小汐拿不准，已转人工复核，请耐心等待。</p>
-            <div v-if="item.reply" class="letter-reply">
-              <Icon icon="tabler:message-2-heart" width="16" height="16" aria-hidden="true" />
-              <div>
-                <strong>收信人回复</strong>
-                <p>{{ item.reply }}</p>
-              </div>
-            </div>
-          </article>
         </div>
       </section>
 
