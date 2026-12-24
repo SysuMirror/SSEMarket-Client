@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getAnnualReport, type AnnualReportData } from '@/api/info/getAnnualReport'
+import { makeAnnualCard } from './annualCard'
 import { useUserStore } from '@/store/userStore'
 
 const { userInfo } = useUserStore()
@@ -40,19 +41,19 @@ const chapters = computed(() => {
     add(4, '最常遇见你的时刻', busiest + ' 点到 ' + (busiest + 1) + ' 点', '“这会儿最容易遇见你。” 这一小时占了全年浏览的 ' + Math.round(d.hours[busiest]*100/d.visits) + '%。')
   }
   if (d.topics.length)
-    add(5, '集市里的老地方', reveal.value ? d.topics[0].label : '你最常逛哪一摊？', '只数公开帖子，同一篇看上十遍也只算一次。')
+    add(5, '集市里的老地方', reveal.value ? d.topics[0].label : '你最常逛哪一摊？', reveal.value ? '这一年，你在这里翻过 ' + d.topics[0].hits + ' 篇帖子。' : '小黑猫把你常去的地方藏在了招牌背后。')
   if (d.posts || d.comments)
     add(6, '借一支羽毛笔', d.posts ? '写下 ' + d.posts + ' 篇帖子' : '你喜欢接着写', '小黑猫把你的 ' + d.comments + ' 条评论和回复装订在一起，书名就叫《再说一句》。')
   if (d.likes || d.received)
-    add(7, '纸船载着红气球', d.likes + ' 个赞送出', '其中有 ' + d.authors + ' 位公开署名的帖主收到了你的赞。你自己的帖子也收到了 ' + d.supporters + ' 个人送来的 ' + d.received + ' 个赞。')
+    add(7, '纸船载着红气球', d.likes ? '送出 ' + d.likes + ' 个赞' : '收到 ' + d.received + ' 个赞', d.received ? '这一年，' + d.supporters + ' 个人为你的帖子点亮了 ' + d.received + ' 颗红心。' : '那些让你会心一笑的帖子，你给它们留了颗红心。')
   const f = d.favorite
   if (f?.hits)
-    add(8, '这一束花送给谁？', f.label || '那位帖主', '今年你有 ' + f.days + ' 天给这位帖主点赞，共 ' + f.hits + ' 次。在你点赞的公开署名帖主中，' + (f.ties > 1 ? '有 ' + f.ties + ' 人并列第一。' : '你给这位的赞最多。'))
+    add(8, f.ties > 1 ? '并列第一的喜欢' : '你点赞最多的帖主', f.label || '那位帖主', '今年，你给这位帖主送出了 ' + f.hits + ' 个赞。' + (f.ties > 1 ? '还有 ' + (f.ties - 1) + ' 位帖主收到了同样多的赞。' : '小黑猫把它们扎成了一束花。'))
   const b = d.bestPost
   if (d.posts && b?.hits)
-    add(9, '信箱里最厚的一叠', b.label?.trim() ? '《' + b.label + '》' : dateLabel(b.stamp) + ' 的无题帖', dateLabel(b.stamp) + ' 发出的这篇帖子，今年收到了 ' + b.hits + ' 个赞，在今年的新帖里' + (b.ties > 1 ? '和另外 ' + (b.ties - 1) + ' 篇并列第一。' : '排第一。'))
+    add(9, '收到最多赞的那篇帖子', b.label?.trim() ? '《' + b.label + '》' : dateLabel(b.stamp) + ' 的无题帖', dateLabel(b.stamp) + '，你按下了发布。后来，这篇帖子收到了 ' + b.hits + ' 个赞。' + (b.ties > 1 ? '还有 ' + (b.ties - 1) + ' 篇和它并列。' : ''))
   if (d.responses)
-    add(10, '帖子下的回信', d.visitors + ' 位留言人', '今年有 ' + d.responses + ' 条评论直接写在你的帖子下。这里没算你自己的留言，也没把楼中楼算进去。')
+    add(10, '帖子下的回信', d.visitors + ' 人留言', '这一年，你收到了 ' + d.responses + ' 条留言。还记得哪一句让你忍不住回了话？')
   add(11, '你的集市身份牌', title.value, d.days ? '天亮前，小黑猫把这枚徽章别在了你的衣领上。' : '小黑猫在长桌旁给你留了一个座位。')
   return pages
 })
@@ -68,14 +69,33 @@ async function load() {
   }
   catch { failed.value = true }
 }
-async function music() {
-  notice.value = ''
+// A direct visit may need one user gesture before the browser allows sound.
+let pendingPlay = true
+async function startMusic() {
+  const audio = song.value
+  if (!audio || !pendingPlay) return
+  pendingPlay = false
   try {
-    if (song.value?.paused) await song.value.play()
-    else song.value?.pause()
-  } catch { notice.value = '音乐暂时无法播放' }
+    await audio.play()
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'NotAllowedError')
+      pendingPlay = true
+    else if (err instanceof DOMException && err.name !== 'AbortError')
+      notice.value = '音乐暂时无法播放'
+  }
+}
+function music() {
+  notice.value = ''
+  if (!song.value?.paused) {
+    pendingPlay = false
+    song.value?.pause()
+  } else {
+    pendingPlay = true
+    void startMusic()
+  }
 }
 function step(n: number) {
+  void startMusic()
   if (data.value) page.value = Math.max(0, Math.min(last.value, page.value + n))
 }
 let y = 0
@@ -88,34 +108,17 @@ function keyboard(e: KeyboardEvent) {
   if (['ArrowRight', 'ArrowDown'].includes(e.key)) step(1)
   if (['ArrowLeft', 'ArrowUp'].includes(e.key)) step(-1)
 }
-async function save() {
-  const d = data.value!
-  const canvas = document.createElement('canvas')
-  canvas.width = 1080
-  canvas.height = 1440
-  const ctx = canvas.getContext('2d')!
-  const art = new Image()
-  art.src = '/market-night.svg'
+function save() {
   try {
-    await art.decode()
-    ctx.fillStyle = '#181937'
-    ctx.fillRect(0, 0, 1080, 1440)
-    ctx.drawImage(art, 0, 900, 1080, 540)
-    ctx.textAlign = 'center'
-    const lines = ['SSE MARKET   /   2026', title.value, '逛集市 ' + d.days + ' 天 · 看过 ' + d.reads + ' 篇帖子', '发帖 ' + d.posts + ' 篇   /   评论与回复 ' + d.comments + ' 条', '送出 ' + d.likes + ' 个赞   /   帖子收获 ' + d.received + ' 个赞', '集市夜游手记   ·   截至 ' + d.asOf]
-    lines.forEach((line, i) => {
-      ctx.fillStyle = i < 2 ? '#ffce89' : '#fff2db'
-      ctx.font = 'bold ' + [36, 106, 49, 44, 44, 32][i] + 'px sans-serif'
-      ctx.fillText(line, 540, [140, 330, 490, 595, 700, 795][i], 980)
-    })
     const a = document.createElement('a')
     a.download = 'SSEMarket-2026.png'
-    a.href = canvas.toDataURL()
+    a.href = makeAnnualCard(data.value!, title.value)
     a.click()
   } catch { notice.value = '图片生成失败，请尝试截图' }
 }
 onMounted(() => {
   load()
+  void startMusic()
   window.addEventListener('keydown', keyboard)
 })
 onUnmounted(() => {
@@ -126,7 +129,7 @@ onUnmounted(() => {
 
 <template>
   <main class="book" :style="{ '--tone': colors[data ? current.pic : 0] }" @touchstart="y=$event.touches[0].clientY" @touchend="swipe">
-    <audio ref="song" loop preload="none" src="/night-market.mp3" @play="playing=true" @pause="playing=false" />
+    <audio ref="song" loop preload="auto" src="/night-market.mp3" @play="playing=true" @pause="playing=false" />
     <div class="stars" aria-hidden="true"><i v-for="n in 33" :key="n" :style="{left:(n*37+n*n*2)%99+'%',top:(n*n*13+n*7)%97+'%',animationDelay:-n*.37+'s'}">✦</i></div>
     <header>
       <RouterLink to="/" aria-label="返回集市" title="返回集市">
@@ -204,8 +207,6 @@ onUnmounted(() => {
           看帖 {{data.days}} 天　·　发帖 {{data.posts}} 篇　·　评论与回复 {{data.comments}} 条<br>
           送出 {{data.likes}} 个赞　·　帖子获赞 {{data.received}} 次
         </div>
-        <small v-if="[8,9].includes(current.pic)">这一页仅自己可见，不印在分享卡上</small>
-        <small v-if="current.pic===11">分享卡不含昵称和帖名</small>
 
     </article>
     <div v-else class="waiting">{{failed?'手记暂时打不开':'正在装订你的故事…'}} <button v-if="failed" @click="load">重新加载</button></div>
@@ -290,7 +291,6 @@ li b{float:right;color:#ffca83}
 .seal{border-radius:50%;width:158px;height:158px;background:linear-gradient(120deg,#ffad65,#fff2ad,#ffa464);color:#582b40;border:7px double;display:grid;place-content:center;gap:7px;font:bold 20px/1.5 system-ui;box-shadow:0 0 42px #ffb34f88;animation:spin 1s}
 .seal small{color:inherit}
 .summary{font-size:14px;color:#ffcf8d;line-height:2}
-article>small:last-child{font-size:12px;letter-spacing:1px;color:#d3c4cc}
 @keyframes twinkle{from{opacity:.16;transform:translateY(6px) scale(.6)}to{opacity:1;transform:translateY(-6px)}}
 @keyframes rise{from{opacity:0;transform:translateY(15px)}}
 @keyframes bob{to{transform:translateY(-7px) rotate(4deg)}}
