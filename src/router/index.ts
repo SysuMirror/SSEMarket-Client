@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 import { installRouteScrollMemory } from '@/utils/routeScroll'
 import { setTitle } from '@/utils/title'
@@ -370,8 +369,9 @@ const router = createRouter({
       component: () => import('@/views/ConnectView.vue'),
     },
     {
-      path: '/annual2025',
-      name: 'AnnualReport2025',
+      path: '/annual2026',
+      alias: '/annual',
+      name: 'AnnualReport2026',
       component: () => import('@/views/AnnualReportView.vue'),
     },
     {
@@ -402,20 +402,6 @@ router.beforeEach(async (to, from, next) => {
     next()
     setTitle(to.name as string)
     return
-  }
-
-  // 2025年度报告时间检测
-  if (to.path === '/annual2025') {
-    const now = new Date().getTime()
-    const start = new Date('2026-01-20T00:00:00').getTime()
-    const end = new Date('2026-02-27T23:59:59').getTime()
-
-    if (now < start || now > end) {
-      // 路由守卫里不弹阻塞框，走全局提示条
-      showMsg('不在活动时间内', 'warning')
-      next('/')
-      return
-    }
   }
 
   if (!isLogin.value) {

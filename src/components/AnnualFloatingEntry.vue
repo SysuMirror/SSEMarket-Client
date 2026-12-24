@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { watch, ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useUserStore } from '@/store/userStore'
+import { useRoute } from 'vue-router'
+
+
 const entry = ref<HTMLElement | null>(null)
 const position = ref<{ x: number; y: number } | null>(null)
 const dragging = ref(false)
 const style = computed(() => position.value ? { left: `${position.value.x}px`, top: `${position.value.y}px`, right: 'auto', bottom: 'auto' } : {})
-const storageKey = 'iwiki-floating-position-v1'
-const dismissedKey = 'iwiki-floating-dismissed-until-v1'
+const storageKey = 'annual2026-floating-position-v1'
+const dismissedKey = 'annual2026-floating-dismissed-until-v1'
 const dismissedForMs = 24 * 60 * 60 * 1000
 function dismissedRecently(): boolean {
   try {
@@ -98,42 +102,63 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerup', finish)
   window.removeEventListener('pointercancel', finish)
 })
+const invite = ref<HTMLDialogElement>()
+const { userInfo } = useUserStore()
+const route = useRoute()
+watch(() => [route.path, userInfo.userID, invite.value], () => {
+  if (!invite.value || route.path !== '/' || !userInfo.userID || hidden.value)
+    return
+  const key = 'annual2026-seen-' + userInfo.userID
+  try {
+    if (!localStorage.getItem(key) && !document.querySelector('dialog[open]')) {
+      invite.value.showModal()
+      localStorage.setItem(key, '1')
+    }
+  } catch { /* Storage disabled: keep the floating entry. */ }
+}, { flush: 'post' })
 </script>
 
 <template>
+  <dialog ref="invite" class="invitation" aria-label="年度报告">
+    <img class="book-cover" src="/market-night.svg" alt="">
+    <small>SSE MARKET　 /　 2026</small>
+    <h2>你的集市夜游手记</h2>
+    <p>这一年，你在哪个月最常来逛？</p>
+    <RouterLink to="/annual2026">翻开年度报告</RouterLink>
+    <button @click="invite?.close()">稍后再看</button>
+  </dialog>
   <div
     v-if="!hidden"
     ref="entry"
-    class="iwiki-floating-entry"
+    class="annual2026-floating-entry"
     :class="{ 'is-dragging': dragging }"
     :style="style"
+    @click.capture="click"
     @pointerdown="start"
   >
-    <a
-      class="iwiki-floating-entry__link"
-      href="https://ssemarket.cn/iwiki/"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="打开 iWiki 校园知识库（新标签页）"
-      title="打开 iWiki 校园知识库"
-      @click="click"
+    <RouterLink
+      class="annual2026-floating-entry__link"
+      to="/annual2026"
+      aria-label="打开年度报告"
+      title="打开年度报告"
+
       @dragstart.prevent
     >
-      <span class="iwiki-floating-entry__logo" aria-hidden="true">
-        <img :src="'/iwiki/iwiki-logo.png'" alt="" width="28" height="28">
+      <span class="annual2026-floating-entry__logo" aria-hidden="true">
+        🌙
       </span>
-      <span class="iwiki-floating-entry__copy">
-        <strong>iWiki</strong>
-        <span class="iwiki-floating-entry__subtitle">校园知识库</span>
+      <span class="annual2026-floating-entry__copy">
+        <strong>年度报告</strong>
+        <span class="annual2026-floating-entry__subtitle">2026</span>
       </span>
-      <svg class="iwiki-floating-entry__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg class="annual2026-floating-entry__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M7 17 17 7M7 7h10v10" />
       </svg>
-    </a>
+    </RouterLink>
     <button
       type="button"
-      class="iwiki-floating-entry__close"
-      aria-label="隐藏 iWiki 入口"
+      class="annual2026-floating-entry__close"
+      aria-label="隐藏 年度报告 入口"
       title="隐藏"
       @pointerdown.stop
       @click.stop="dismiss"
@@ -146,7 +171,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.iwiki-floating-entry {
+.annual2026-floating-entry {
   position: fixed;
   touch-action: none;
   user-select: none;
@@ -170,11 +195,11 @@ onBeforeUnmount(() => {
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-.iwiki-floating-entry:hover {
+.annual2026-floating-entry:hover {
   box-shadow: 0 6px 22px rgba(44, 61, 86, 0.2);
 }
 
-.iwiki-floating-entry__link {
+.annual2026-floating-entry__link {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -182,7 +207,7 @@ onBeforeUnmount(() => {
   text-decoration: none;
 }
 
-.iwiki-floating-entry__close {
+.annual2026-floating-entry__close {
   position: absolute;
   top: -7px;
   right: -7px;
@@ -201,26 +226,26 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
 }
 
-.iwiki-floating-entry__close:hover {
+.annual2026-floating-entry__close:hover {
   background: var(--color-text-secondary, #475569);
 }
 
-.iwiki-floating-entry__close:focus-visible {
+.annual2026-floating-entry__close:focus-visible {
   outline: 3px solid #3b82f6;
   outline-offset: 2px;
 }
 
-.iwiki-floating-entry.is-dragging {
+.annual2026-floating-entry.is-dragging {
   cursor: grabbing;
   transition: none;
 }
 
-.iwiki-floating-entry:focus-visible {
+.annual2026-floating-entry:focus-visible {
   outline: 3px solid #3b82f6;
   outline-offset: 4px;
 }
 
-.iwiki-floating-entry__logo {
+.annual2026-floating-entry__logo {
   display: grid;
   place-items: center;
   width: 36px;
@@ -228,36 +253,36 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
 }
 
-.iwiki-floating-entry__logo img {
+.annual2026-floating-entry__logo img {
   display: block;
   object-fit: contain;
 }
 
-.iwiki-floating-entry__copy {
+.annual2026-floating-entry__copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
   line-height: 1.2;
 }
 
-.iwiki-floating-entry__copy strong {
+.annual2026-floating-entry__copy strong {
   font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.2px;
 }
 
-.iwiki-floating-entry__subtitle {
+.annual2026-floating-entry__subtitle {
   color: var(--color-text-secondary, #475569);
   font-size: 10px;
 }
 
-.iwiki-floating-entry__arrow {
+.annual2026-floating-entry__arrow {
   margin-left: 2px;
   opacity: 0.55;
 }
 
 @media (max-width: 768px) {
-  .iwiki-floating-entry {
+  .annual2026-floating-entry {
     right: max(12px, env(safe-area-inset-right, 0px));
     bottom: calc(var(--layout-bottom-nav-h, calc(52px + env(safe-area-inset-bottom, 0px))) + 14px);
     flex-direction: column;
@@ -270,7 +295,7 @@ onBeforeUnmount(() => {
     border-radius: 50%;
   }
 
-  .iwiki-floating-entry__link {
+  .annual2026-floating-entry__link {
     flex-direction: column;
     justify-content: center;
     gap: 2px;
@@ -278,40 +303,52 @@ onBeforeUnmount(() => {
     height: 100%;
   }
 
-  .iwiki-floating-entry__close {
+  .annual2026-floating-entry__close {
     top: -5px;
     right: -5px;
     width: 18px;
     height: 18px;
   }
 
-  .iwiki-floating-entry__logo {
+  .annual2026-floating-entry__logo {
     width: 24px;
     height: 24px;
   }
 
-  .iwiki-floating-entry__logo img {
+  .annual2026-floating-entry__logo img {
     width: 24px;
     height: 24px;
   }
 
-  .iwiki-floating-entry__copy strong {
+  .annual2026-floating-entry__copy strong {
     font-size: 10px;
   }
 
-  .iwiki-floating-entry__subtitle,
-  .iwiki-floating-entry__arrow {
+  .annual2026-floating-entry__subtitle,
+  .annual2026-floating-entry__arrow {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iwiki-floating-entry {
+  .annual2026-floating-entry {
     transition: none;
   }
 
-  .iwiki-floating-entry:hover {
+  .annual2026-floating-entry:hover {
     transform: none;
   }
 }
+</style>
+
+<style scoped>
+.invitation { margin:auto; padding:0 0 16px; width:min(350px,90vw); background:#171938; color:#fff3dc; border:1px solid #55527a; border-radius:28px; text-align:center }
+.invitation::backdrop { background:#08091d99; backdrop-filter:blur(5px) }
+.book-cover { width:100%; margin-bottom:22px }
+.invitation small {letter-spacing:3px;color:#ffcc83}
+.invitation h2 {font-weight:800;font-size:26px;margin:10px 0}
+.invitation p {font-size:14px;color:#ccc8e1}
+.invitation a {display:block;background:#ffcb85;color:#201833;border-radius:30px;padding:13px;margin:22px 28px 8px;font-weight:bold}
+.invitation button {padding:10px;color:#ccc8e1;cursor:pointer}
+.annual2026-floating-entry {background:#1e2046;color:#ffcf86}
 </style>

@@ -21,7 +21,7 @@ import { useNoticeStore } from '@/store/noticeStore'
 import { useMailboxStore } from '@/store/mailboxStore'
 import { useUserStore } from '@/store/userStore'
 import { showSnackbar } from '@/utils/snackbar'
-import IWikiFloatingEntry from '@/components/IWikiFloatingEntry.vue'
+import AnnualFloatingEntry from '@/components/AnnualFloatingEntry.vue'
 import XiaoxiFloatingEntry from '@/components/XiaoxiFloatingEntry.vue'
 
 const BottomNavbar = defineAsyncComponent(
@@ -253,7 +253,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
         </router-view>
       </div>
     </main>
-    <IWikiFloatingEntry v-if="!layoutFill && !isAnyInputFocused" />
+    <AnnualFloatingEntry v-if="isLogin && !layoutFill && !isAnyInputFocused" />
     <XiaoxiFloatingEntry v-if="route.path === '/' && !isAnyInputFocused" />
   </div>
 </template>

@@ -80,7 +80,7 @@ export function useHeaderSearch(inputRef: Readonly<Ref<HTMLInputElement | null>>
       searchInputValue.value = value
     }
     if (value === '年度报告') {
-      router.push('/annual2025')
+      router.push('/annual2026')
       if (el)
         el.value = ''
       searchInputValue.value = ''
