@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getAnnualReport, type AnnualReportData } from '@/api/info/getAnnualReport'
+import { useAnnualMusic } from './useAnnualMusic'
 import { makeAnnualCard } from './annualCard'
 import { useUserStore } from '@/store/userStore'
 
@@ -8,9 +9,6 @@ const { userInfo } = useUserStore()
 const data = ref<AnnualReportData>()
 const failed = ref(false)
 const page = ref(0)
-const musicUrl = import.meta.env.BASE_URL + 'night-market.mp3'
-const song = ref<HTMLAudioElement>()
-const playing = ref(false)
 const notice = ref('')
 
 const title = computed(() => {
@@ -70,30 +68,12 @@ async function load() {
   }
   catch { failed.value = true }
 }
-// A direct visit may need one user gesture before the browser allows sound.
-let pendingPlay = true
-async function startMusic() {
-  const audio = song.value
-  if (!audio || !pendingPlay) return
-  pendingPlay = false
-  try {
-    await audio.play()
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'NotAllowedError')
-      pendingPlay = true
-    else if (err instanceof DOMException && err.name !== 'AbortError')
-      notice.value = '音乐暂时无法播放'
-  }
-}
+const { playing, toggleMusic, startMusic } = useAnnualMusic(() => {
+  notice.value = '音乐暂时无法播放'
+})
 function music() {
   notice.value = ''
-  if (!song.value?.paused) {
-    pendingPlay = false
-    song.value?.pause()
-  } else {
-    pendingPlay = true
-    void startMusic()
-  }
+  toggleMusic()
 }
 function step(n: number) {
   void startMusic()
@@ -124,13 +104,11 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', keyboard)
-  song.value?.pause()
 })
 </script>
 
 <template>
   <main class="book" :style="{ '--tone': colors[data ? current.pic : 0] }" @touchstart="y=$event.touches[0].clientY" @touchend="swipe">
-    <audio ref="song" loop preload="auto" :src="musicUrl" @play="playing=true" @pause="playing=false" />
     <div class="stars" aria-hidden="true"><i v-for="n in 33" :key="n" :style="{left:(n*37+n*n*2)%99+'%',top:(n*n*13+n*7)%97+'%',animationDelay:-n*.37+'s'}">✦</i></div>
     <header>
       <RouterLink to="/" aria-label="返回集市" title="返回集市">
