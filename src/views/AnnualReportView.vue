@@ -8,6 +8,7 @@ const { userInfo } = useUserStore()
 const data = ref<AnnualReportData>()
 const failed = ref(false)
 const page = ref(0)
+const musicUrl = import.meta.env.BASE_URL + 'night-market.mp3'
 const song = ref<HTMLAudioElement>()
 const playing = ref(false)
 const notice = ref('')
@@ -129,7 +130,7 @@ onUnmounted(() => {
 
 <template>
   <main class="book" :style="{ '--tone': colors[data ? current.pic : 0] }" @touchstart="y=$event.touches[0].clientY" @touchend="swipe">
-    <audio ref="song" loop preload="auto" src="/night-market.mp3" @play="playing=true" @pause="playing=false" />
+    <audio ref="song" loop preload="auto" :src="musicUrl" @play="playing=true" @pause="playing=false" />
     <div class="stars" aria-hidden="true"><i v-for="n in 33" :key="n" :style="{left:(n*37+n*n*2)%99+'%',top:(n*n*13+n*7)%97+'%',animationDelay:-n*.37+'s'}">✦</i></div>
     <header>
       <RouterLink to="/" aria-label="返回集市" title="返回集市">
