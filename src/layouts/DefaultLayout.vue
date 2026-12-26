@@ -22,6 +22,7 @@ import { useMailboxStore } from '@/store/mailboxStore'
 import { useUserStore } from '@/store/userStore'
 import { showSnackbar } from '@/utils/snackbar'
 import AnnualFloatingEntry from '@/components/AnnualFloatingEntry.vue'
+import XiaoxiEntranceDialog from '@/components/XiaoxiEntranceDialog.vue'
 import XiaoxiFloatingEntry from '@/components/XiaoxiFloatingEntry.vue'
 
 const BottomNavbar = defineAsyncComponent(
@@ -255,6 +256,7 @@ watch(() => newPostsNotification.updatedAt, (updatedAt: number) => {
     </main>
     <AnnualFloatingEntry v-if="isLogin && !layoutFill && !isAnyInputFocused" />
     <XiaoxiFloatingEntry v-if="route.path === '/' && !isAnyInputFocused" />
+    <XiaoxiEntranceDialog />
   </div>
 </template>
 

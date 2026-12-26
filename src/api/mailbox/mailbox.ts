@@ -28,6 +28,14 @@ export interface NormalMailSendPayload {
   images: string[]
 }
 
+export interface NormalMailBulkSendPayload {
+  recipientIDs?: number[]
+  allUsers?: boolean
+  subject: string
+  content: string
+  images: string[]
+}
+
 async function parseJson(res: Response | null) {
   if (!res)
     return null
@@ -67,6 +75,18 @@ export async function sendNormalMail(payload: NormalMailSendPayload): Promise<{ 
   if (!data || data.code !== 200)
     return { ok: false, message: data?.msg || '寄信失败，请稍后重试' }
   return { ok: true, id: data.data?.id, message: data.msg || '信件已寄出' }
+}
+
+export async function sendNormalMailBulk(payload: NormalMailBulkSendPayload): Promise<{ ok: boolean, count?: number, message: string }> {
+  const res = await requestFunc('/auth/mailbox/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: payload,
+  }, true)
+  const data = await parseJson(res)
+  if (!data || data.code !== 200)
+    return { ok: false, message: data?.msg || '批量寄信失败，请稍后重试' }
+  return { ok: true, count: Number(data.data?.count) || 0, message: data.msg || '信件已批量寄出' }
 }
 
 export async function replyNormalMail(letterID: number, content: string): Promise<{ ok: boolean, id?: number, message: string }> {

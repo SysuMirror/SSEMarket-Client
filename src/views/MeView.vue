@@ -13,6 +13,7 @@ import { confirmDialog } from '@/components/ConfirmDialog'
 import { showMsg } from '@/components/MessageBox'
 import { SettingsHero } from '@/components/settings'
 import { useUserStore } from '@/store/userStore'
+import { useXiaoxiLetterActivity } from '@/store/xiaoxiLetterActivity'
 import { APP_PLATFORM_LABELS, APP_RELEASE_PLATFORM_ORDER } from '@/utils/appRelease'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 import { switchFrontendPackage } from '@/utils/frontendPackage'
@@ -20,6 +21,7 @@ import { levelClassHandler, levelExpHandler, titleNameHandler } from '@/utils/le
 
 const router = useRouter()
 const { userInfo, setToken, setRefreshToken } = useUserStore()
+const { active: xiaoxiLetterActive } = useXiaoxiLetterActivity()
 
 const allInfo = ref<AllInfo>({
   avatarURL: '',
@@ -133,18 +135,24 @@ interface QuickItem {
   action: () => void
 }
 
-const quickItems = computed<QuickItem[]>(() => [
-  { key: 'home', label: '我的主页', icon: 'tabler:user-circle', action: () => go(profilePath.value) },
-  { key: 'save', label: '我的收藏', icon: 'tabler:bookmark', action: () => go('/save') },
-  { key: 'history', label: '发帖历史', icon: 'tabler:history', action: () => go('/history') },
-  { key: 'coin', label: '币中心', icon: 'tabler:coin', action: () => go('/coin') },
-  { key: 'app', label: '下载 App', icon: 'tabler:device-mobile-down', action: () => go('/me/download') },
-  { key: 'ranking', label: '排行榜', icon: 'tabler:chart-bar', action: () => go('/ranking') },
-  { key: 'feedback', label: '反馈', icon: 'tabler:message-circle', action: () => go('/feedback') },
-  { key: 'xiaoxi-letter', label: '新年信箱', icon: 'tabler:mail-heart', action: () => go('/xiaoxi-letter') },
-  { key: 'mailbox', label: '信箱', icon: 'tabler:mailbox', action: () => go('/mailbox') },
-  { key: 'appearance', label: '外观与皮肤', icon: 'tabler:palette', action: () => go('/me/appearance') },
-])
+const quickItems = computed<QuickItem[]>(() => {
+  const items: QuickItem[] = [
+    { key: 'home', label: '我的主页', icon: 'tabler:user-circle', action: () => go(profilePath.value) },
+    { key: 'save', label: '我的收藏', icon: 'tabler:bookmark', action: () => go('/save') },
+    { key: 'history', label: '发帖历史', icon: 'tabler:history', action: () => go('/history') },
+    { key: 'coin', label: '币中心', icon: 'tabler:coin', action: () => go('/coin') },
+    { key: 'app', label: '下载 App', icon: 'tabler:device-mobile-down', action: () => go('/me/download') },
+    { key: 'ranking', label: '排行榜', icon: 'tabler:chart-bar', action: () => go('/ranking') },
+    { key: 'feedback', label: '反馈', icon: 'tabler:message-circle', action: () => go('/feedback') },
+  ]
+  if (xiaoxiLetterActive.value)
+    items.push({ key: 'xiaoxi-letter', label: '新年信箱', icon: 'tabler:mail-heart', action: () => go('/xiaoxi-letter') })
+  items.push(
+    { key: 'mailbox', label: '信箱', icon: 'tabler:mailbox', action: () => go('/mailbox') },
+    { key: 'appearance', label: '外观与皮肤', icon: 'tabler:palette', action: () => go('/me/appearance') },
+  )
+  return items
+})
 
 // —— 分组入口 ——
 interface MenuItem {

@@ -3,6 +3,7 @@ import { Icon } from '@iconify/vue'
 import { useTemplateRef } from 'vue'
 import ModeButton from '@/components/ModeButton.vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
+import { useXiaoxiLetterActivity } from '@/store/xiaoxiLetterActivity'
 
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
 const {
@@ -13,6 +14,7 @@ const {
   showRollingPlaceholder,
   toggleSearchMode,
 } = useHeaderSearch(sinfo)
+const { active: xiaoxiLetterActive } = useXiaoxiLetterActivity()
 </script>
 
 <template>
@@ -49,6 +51,7 @@ const {
       <Icon icon="tabler:sparkles" width="22" height="22" aria-hidden="true" />
     </RouterLink>
     <RouterLink
+      v-if="xiaoxiLetterActive"
       to="/xiaoxi-letter"
       class="header-icon"
       aria-label="新年信箱"

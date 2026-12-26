@@ -18,8 +18,10 @@ import {
   markNormalMailRead,
   replyNormalMail,
   sendNormalMail,
+  sendNormalMailBulk,
 } from '@/api/mailbox/mailbox'
 import { searchUsers } from '@/api/search/searchUsers'
+import LetterParagraphs from '@/components/LetterParagraphs.vue'
 import { showMsg } from '@/components/MessageBox'
 import { useMailboxStore } from '@/store/mailboxStore'
 import { useUserStore } from '@/store/userStore'
@@ -63,8 +65,15 @@ interface UnifiedItem {
   activity?: XiaoxiLetterInboxItem | XiaoxiLetterItem
 }
 
+const OFFICIAL_MAIL_ACCOUNT = 'ssemarket@163.com'
 const config = ref<LetterActivityConfig | null>(null)
-const canReview = computed(() => config.value?.canReview ?? false)
+const canBulkSend = computed(() => (userInfo.email || '').trim().toLowerCase() === OFFICIAL_MAIL_ACCOUNT)
+// 活动开始前（upcoming）邮件系统里不出现任何活动痕迹；活动进行中/结束后才处理活动信件。
+const activityAvailable = computed(() => {
+  const phase = config.value?.phase
+  return phase === 'active' || phase === 'ended'
+})
+const canReview = computed(() => activityAvailable.value && (config.value?.canReview ?? false))
 const allowedBoxes = computed<LetterRecipient[]>(() => config.value?.boxes ?? [])
 const eventCover = xiaoxiLetterCoverURL()
 
@@ -88,6 +97,9 @@ const composeRecipientQuery = ref('')
 const composeRecipientResults = ref<UserSearchUser[]>([])
 const composeRecipientSearching = ref(false)
 const composeSelectedRecipient = ref<UserSearchUser | null>(null)
+interface ComposeRecipient { userID: number, name: string, avatarURL: string }
+const composeRecipients = ref<ComposeRecipient[]>([])
+const composeBulkAll = ref(false)
 const composeContent = ref('')
 const composeSending = ref(false)
 let composeRecipientTimer: ReturnType<typeof setTimeout> | undefined
@@ -217,13 +229,19 @@ async function reload() {
     const [nIn, nSent, aSent] = await Promise.all([
       fetchMailboxInbox(),
       fetchMailboxSent(),
-      fetchMyLetters(),
+      activityAvailable.value ? fetchMyLetters() : Promise.resolve([]),
     ])
     normalInbox.value = nIn
     normalSent.value = nSent
     setMailboxUnread(nIn.filter(m => !m.isRead).length)
     activitySent.value = aSent
-    await loadActivityInbox()
+    if (canReview.value) {
+      await loadActivityInbox()
+    }
+    else {
+      activityInbox.value = []
+      activityPending.value = []
+    }
     const list = currentList.value
     if (!list.some(x => x.key === selectedKey.value))
       selectedKey.value = list.length ? list[0].key : ''
@@ -297,6 +315,8 @@ function openCompose() {
   composeRecipientQuery.value = ''
   composeRecipientResults.value = []
   composeSelectedRecipient.value = null
+  composeRecipients.value = []
+  composeBulkAll.value = false
   composeContent.value = ''
   replyDraft.value = ''
 }
@@ -328,15 +348,76 @@ function onComposeRecipientInput(e: Event) {
 }
 
 function chooseComposeRecipient(user: UserSearchUser) {
+  if (canBulkSend.value) {
+    if (!composeRecipients.value.some(x => x.userID === user.userID))
+      composeRecipients.value.push({ userID: user.userID, name: user.name, avatarURL: user.avatarURL })
+    composeRecipientQuery.value = ''
+    composeRecipientResults.value = []
+    composeRecipientSearching.value = false
+    return
+  }
   composeSelectedRecipient.value = user
   composeRecipientQuery.value = user.name
   composeRecipientResults.value = []
   composeRecipientSearching.value = false
 }
 
+function removeComposeRecipient(id: number) {
+  composeRecipients.value = composeRecipients.value.filter(x => x.userID !== id)
+}
+
+function addComposeTypedRecipient() {
+  if (!canBulkSend.value)
+    return
+  const id = Number.parseInt(composeRecipientQuery.value.trim(), 10)
+  if (!Number.isFinite(id) || id <= 0) {
+    showMsg('请输入有效的用户 ID')
+    return
+  }
+  if (id === userInfo.userID) {
+    showMsg('不能给自己写信')
+    return
+  }
+  if (!composeRecipients.value.some(x => x.userID === id))
+    composeRecipients.value.push({ userID: id, name: `用户 ${id}`, avatarURL: '' })
+  composeRecipientQuery.value = ''
+  composeRecipientResults.value = []
+}
+
 async function submitCompose() {
   if (composeSending.value)
     return
+  const content = composeContent.value.trim()
+  if (!content) {
+    showMsg('请填写正文')
+    return
+  }
+  if (canBulkSend.value && (composeBulkAll.value || composeRecipients.value.length > 0)) {
+    composeSending.value = true
+    try {
+      const res = await sendNormalMailBulk({
+        recipientIDs: composeBulkAll.value ? [] : composeRecipients.value.map(u => u.userID),
+        allUsers: composeBulkAll.value,
+        subject: '站内信',
+        content,
+        images: [],
+      })
+      const count = res.count ?? 0
+      showMsg(count > 0 ? `${res.message}（共 ${count} 位）` : res.message)
+      if (!res.ok)
+        return
+      composing.value = false
+      mobileDetail.value = true
+      activeFolder.value = 'sent'
+      await reload()
+      const list = currentList.value
+      selectedKey.value = list.length ? list[0].key : ''
+    }
+    finally {
+      composeSending.value = false
+    }
+    return
+  }
   if (!composeSelectedRecipient.value && composeRecipientResults.value.length) {
     showMsg('请从搜索结果中选择收信人')
     return
@@ -350,11 +431,6 @@ async function submitCompose() {
   }
   if (recipientID === userInfo.userID) {
     showMsg('不能给自己写信')
-    return
-  }
-  const content = composeContent.value.trim()
-  if (!content) {
-    showMsg('请填写正文')
     return
   }
   composeSending.value = true
@@ -427,13 +503,9 @@ onMounted(async () => {
     <header class="mailbox-head">
       <div class="mailbox-head__title">
         <h1>信箱</h1>
-        <p>普通信件与「小汐有话说 · 2027 新年信箱」活动信件</p>
+        <p>{{ activityAvailable ? '普通信件与活动信件' : '与同学互寄的站内信件' }}</p>
       </div>
       <div class="mailbox-head__actions">
-        <RouterLink to="/xiaoxi-letter" class="mailbox-activity">
-          <Icon icon="tabler:mail-heart" width="16" height="16" aria-hidden="true" />
-          <span>小汐信箱</span>
-        </RouterLink>
         <button type="button" class="mailbox-compose" @click="openCompose">
           <Icon icon="tabler:pencil-plus" width="16" height="16" aria-hidden="true" />
           写一封信
@@ -561,15 +633,33 @@ onMounted(async () => {
               返回
             </button>
             <h2>写一封站内信</h2>
-            <p class="mail-hint">搜索用户名选择收信人，也可以直接填写对方用户 ID；普通信件直接进入对方收件箱，不参与活动审核/徽章/信箱墙。</p>
-            <div class="mail-field">
-              <label>收信人</label>
-              <input
-                :value="composeRecipientQuery"
-                class="mail-input"
-                placeholder="搜索用户名，或直接输入用户 ID"
-                @input="onComposeRecipientInput"
-              >
+            <p class="mail-hint">
+              {{ canBulkSend ? '官方账号支持批量发信：可多选收信人，或直接群发全体用户。' : '搜索用户名选择收信人，也可以直接填写对方用户 ID。' }}
+              普通信件直接进入对方收件箱。
+            </p>
+            <label v-if="canBulkSend" class="mail-bulk-toggle">
+              <input v-model="composeBulkAll" type="checkbox">
+              <span>群发全体用户（不含自己）</span>
+            </label>
+            <div v-if="!composeBulkAll" class="mail-field">
+              <label>{{ canBulkSend ? '收信人（可多选）' : '收信人' }}</label>
+              <div class="mail-recipient-input-row">
+                <input
+                  :value="composeRecipientQuery"
+                  class="mail-input"
+                  :placeholder="canBulkSend ? '搜索用户名添加，或输入用户 ID 后添加' : '搜索用户名，或直接输入用户 ID'"
+                  @input="onComposeRecipientInput"
+                  @keydown.enter.prevent="addComposeTypedRecipient"
+                >
+                <button
+                  v-if="canBulkSend && /^\d+$/.test(composeRecipientQuery.trim())"
+                  type="button"
+                  class="mail-btn"
+                  @click="addComposeTypedRecipient"
+                >
+                  添加
+                </button>
+              </div>
               <div v-if="composeRecipientSearching" class="mail-hint">搜索中…</div>
               <div v-if="composeRecipientResults.length" class="mail-recipient-results">
                 <button
@@ -584,7 +674,14 @@ onMounted(async () => {
                   <small>ID {{ u.userID }}</small>
                 </button>
               </div>
-              <div v-if="composeSelectedRecipient" class="mail-selected-recipient">
+              <div v-if="canBulkSend && composeRecipients.length" class="mail-recipient-chips">
+                <span v-for="u in composeRecipients" :key="u.userID" class="mail-recipient-chip">
+                  <img :src="avatarOf(u)" alt="">
+                  <span>{{ u.name }}（ID {{ u.userID }}）</span>
+                  <button type="button" aria-label="移除收信人" @click="removeComposeRecipient(u.userID)">×</button>
+                </span>
+              </div>
+              <div v-if="!canBulkSend && composeSelectedRecipient" class="mail-selected-recipient">
                 <img :src="avatarOf(composeSelectedRecipient)" alt="">
                 <span>寄给：{{ composeSelectedRecipient.name }}（ID {{ composeSelectedRecipient.userID }}）</span>
               </div>
@@ -618,7 +715,7 @@ onMounted(async () => {
                 <span class="mail-tag mail-tag--normal">普通信件</span>
               </div>
             </header>
-            <p class="mail-content">{{ selectedNormal.content }}</p>
+            <LetterParagraphs class="mail-content" :text="selectedNormal.content" />
             <div v-if="selectedNormal.images.length" class="mail-images">
               <img v-for="url in selectedNormal.images" :key="url" :src="url" alt="信件附图">
             </div>
@@ -679,7 +776,7 @@ onMounted(async () => {
               <Icon icon="tabler:alert-circle" width="16" height="16" aria-hidden="true" />
               含不当用语，可修改后再寄
             </div>
-            <p v-else class="mail-content">{{ selectedActivity.content }}</p>
+            <LetterParagraphs v-else class="mail-content" :text="selectedActivity.content" />
 
             <div v-if="selectedActivity.images.length" class="mail-images">
               <img v-for="url in selectedActivity.images" :key="url" :src="url" alt="信件附图">
@@ -708,9 +805,10 @@ onMounted(async () => {
 
             <div v-if="activeFolder === 'inbox' && selectedActivity.status === 'approved'" class="mail-reply">
               <h3><Icon icon="tabler:reply" width="16" height="16" aria-hidden="true" /> 回信</h3>
-              <p v-if="selectedActivity.reply" class="mail-reply__existing">
-                已回信：{{ selectedActivity.reply }}
-              </p>
+              <div v-if="selectedActivity.reply" class="mail-reply__existing">
+                <span class="mail-reply__existing-label">已回信</span>
+                <LetterParagraphs :text="selectedActivity.reply" />
+              </div>
               <div class="mail-quick-replies">
                 <button v-for="text in ACTIVITY_QUICK_REPLIES" :key="text" type="button" @click="useQuickReply(text)">
                   {{ text }}
@@ -720,7 +818,6 @@ onMounted(async () => {
                 v-model="replyDraft"
                 class="mail-textarea"
                 rows="4"
-                maxlength="500"
                 :placeholder="selectedActivity.reply ? '可以修改已有回复…' : '写一句回信，写信人会在信箱里看到…'"
               />
               <div class="mail-actions">
@@ -732,7 +829,7 @@ onMounted(async () => {
 
             <div v-if="activeFolder === 'sent' && selectedActivity.reply" class="mail-reply mail-reply--received">
               <h3><Icon icon="tabler:message-2-heart" width="16" height="16" aria-hidden="true" /> 收信人的回信</h3>
-              <p>{{ selectedActivity.reply }}</p>
+              <LetterParagraphs :text="selectedActivity.reply" />
             </div>
           </div>
 
@@ -1125,9 +1222,7 @@ onMounted(async () => {
 .mail-content {
   margin: 16px 0 0;
   font-size: 15px;
-  line-height: 1.8;
-  white-space: pre-wrap;
-  word-break: break-word;
+  line-height: 1.85;
 }
 .mail-reject-notice {
   display: flex;
@@ -1177,17 +1272,22 @@ onMounted(async () => {
 }
 .mail-reply__existing {
   margin: 0 0 10px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 8px;
   background: var(--accent-soft, rgba(44, 61, 86, 0.08));
-  font-size: 13px;
-  line-height: 1.6;
-}
-.mail-reply--received p {
-  margin: 0;
   font-size: 14px;
-  line-height: 1.7;
-  white-space: pre-wrap;
+  line-height: 1.85;
+}
+.mail-reply__existing-label {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary, #475569);
+}
+.mail-reply--received :deep(.letter-paragraphs) {
+  font-size: 14px;
+  line-height: 1.85;
 }
 .mail-quick-replies {
   display: flex;
@@ -1320,6 +1420,58 @@ onMounted(async () => {
   border-radius: 8px;
   background: var(--accent-soft, rgba(44, 61, 86, 0.08));
   font-size: 13px;
+}
+.mail-bulk-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary, #475569);
+  cursor: pointer;
+}
+.mail-recipient-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mail-recipient-input-row .mail-input {
+  flex: 1;
+  min-width: 0;
+}
+.mail-recipient-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mail-recipient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--color-text, #1e293b);
+  font-size: 12px;
+}
+.mail-recipient-chip img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.mail-recipient-chip button {
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted, #64748b);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.mail-recipient-chip button:hover {
+  color: var(--color-error, #ef4444);
 }
 .mail-images-row {
   display: flex;

@@ -34,6 +34,7 @@ export interface XiaoxiLetterWallItem {
   id: number
   recipientType: LetterRecipient
   content: string
+  reply?: string
   images: string[]
   displayName: string
   anonymous: boolean

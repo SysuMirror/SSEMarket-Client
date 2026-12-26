@@ -10,6 +10,7 @@ import {
   uploadLetterImage,
   xiaoxiLetterCoverURL,
 } from '@/api/letter/letter'
+import LetterParagraphs from '@/components/LetterParagraphs.vue'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
 
@@ -80,14 +81,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 
 function onContentInput(e: Event) {
   const el = e.target as HTMLTextAreaElement
-  const chars = Array.from(el.value)
-  if (chars.length > 300) {
-    content.value = chars.slice(0, 300).join('')
-    el.value = content.value
-  }
-  else {
-    content.value = el.value
-  }
+  content.value = el.value
 }
 
 async function onPickImages(e: Event) {
@@ -138,9 +132,8 @@ async function submitLetter() {
   }
   formError.value = ''
   const text = content.value.trim()
-  const count = Array.from(text).length
-  if (count < 1 || count > 300) {
-    formError.value = '写点想说的话吧（1~300 字）'
+  if (Array.from(text).length < 1) {
+    formError.value = '写点想说的话吧'
     return
   }
   sending.value = true
@@ -183,6 +176,14 @@ async function submitLetter() {
 // ---------------- 信箱墙 ----------------
 const wallLetters = ref<XiaoxiLetterWallItem[]>([])
 const loadingWall = ref(false)
+const expandedReplyIds = ref<Record<number, boolean>>({})
+
+function toggleReply(id: number) {
+  expandedReplyIds.value = {
+    ...expandedReplyIds.value,
+    [id]: !expandedReplyIds.value[id],
+  }
+}
 
 async function loadWall() {
   loadingWall.value = true
@@ -296,7 +297,7 @@ onMounted(async () => {
       <section v-if="activeTab === 'write'" class="letter-card">
         <div class="letter-section-title">
           <h2>把这封信交给小汐</h2>
-          <span class="letter-count" :class="{ 'is-over': charCount > 300 }">{{ charCount }} / 300</span>
+          <span class="letter-count">{{ charCount }} 字</span>
         </div>
 
         <div class="letter-recipient-grid">
@@ -323,7 +324,6 @@ onMounted(async () => {
           :value="content"
           class="letter-textarea"
           rows="6"
-          maxlength="300"
           placeholder="嗨小汐，我想说……"
           @input="onContentInput"
         />
@@ -435,7 +435,27 @@ onMounted(async () => {
               <span class="letter-wall__author">{{ item.displayName }}</span>
               <span class="letter-tag">致 {{ RECIPIENT_LABELS[item.recipientType] }}</span>
             </header>
-            <p>{{ item.content }}</p>
+            <LetterParagraphs :text="item.content" />
+            <div v-if="item.reply" class="letter-wall__reply">
+              <button
+                type="button"
+                class="letter-wall__reply-toggle"
+                :aria-expanded="!!expandedReplyIds[item.id]"
+                @click="toggleReply(item.id)"
+              >
+                <Icon icon="tabler:message-2-heart" width="15" height="15" aria-hidden="true" />
+                <span>{{ expandedReplyIds[item.id] ? '收起老师回信' : '查看老师回信' }}</span>
+                <Icon
+                  :icon="expandedReplyIds[item.id] ? 'tabler:chevron-up' : 'tabler:chevron-down'"
+                  width="15"
+                  height="15"
+                  aria-hidden="true"
+                />
+              </button>
+              <div v-if="expandedReplyIds[item.id]" class="letter-wall__reply-body">
+                <LetterParagraphs :text="item.reply" />
+              </div>
+            </div>
             <div v-if="item.images.length" class="letter-item__images">
               <img v-for="url in item.images" :key="url" :src="url" alt="信件附图">
             </div>
@@ -999,12 +1019,43 @@ onMounted(async () => {
   font-weight: 700;
   color: var(--accent, #2c3d56);
 }
-.letter-wall__card p {
-  margin: 0;
+.letter-wall__card :deep(.letter-paragraphs) {
   font-size: 14px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  word-break: break-word;
+  line-height: 1.8;
+}
+.letter-wall__reply {
+  margin-top: 10px;
+}
+.letter-wall__reply-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border, rgba(71, 85, 105, 0.16));
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  color: var(--accent, #2c3d56);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.letter-wall__reply-toggle:hover {
+  background: color-mix(in srgb, var(--accent, #2c3d56) 14%, transparent);
+}
+.letter-wall__reply-body {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft, rgba(44, 61, 86, 0.08));
+  border-left: 3px solid var(--accent, #2c3d56);
+}
+.letter-wall__reply-body :deep(.letter-paragraphs) {
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--color-text-secondary, #475569);
 }
 .letter-wall__card time {
   display: block;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { fetchLetterConfig } from '@/api/letter/letter'
 import { useUserStore } from '@/store/userStore'
 
@@ -14,7 +14,7 @@ const style = computed(() => position.value
 const base = import.meta.env.BASE_URL
 const logo = `${base}badges/xiaoxi-postman-2027-1.png`
 const storageKey = 'xiaoxi-floating-position-v1'
-const dismissedKey = 'xiaoxi-floating-dismissed-until-v1'
+const dismissedKey = 'xiaoxi-floating-dismissed-until-v2'
 const dismissedForMs = 7 * 24 * 60 * 60 * 1000
 
 function dismissedRecently(): boolean {
@@ -175,6 +175,11 @@ function resized() {
   if (position.value)
     restore()
 }
+
+// 首屏 userInfo 是异步拉取的，挂载时 isLogin 可能还是 false；登录态恢复后要重新判断活动入口。
+watch(isLogin, () => {
+  void syncActivityVisibility()
+})
 
 onMounted(() => {
   restore()
@@ -358,10 +363,11 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .xiaoxi-floating-entry {
-    right: 14px;
-    bottom: calc(var(--layout-bottom-nav-h, 56px) + 14px + env(safe-area-inset-bottom, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    /* 叠在「年度报告」圆形浮窗上方，避免两者在手机右下角重叠 */
+    bottom: calc(var(--layout-bottom-nav-h, 56px) + 78px + env(safe-area-inset-bottom, 0px));
     min-height: 50px;
     padding: 5px 10px 5px 6px;
   }

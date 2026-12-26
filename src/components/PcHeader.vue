@@ -3,6 +3,7 @@ import { computed, useTemplateRef } from 'vue'
 import ModeButton from '@/components/ModeButton.vue'
 import { useHeaderSearch } from '@/composables/useHeaderSearch'
 import { useUserStore } from '@/store/userStore'
+import { useXiaoxiLetterActivity } from '@/store/xiaoxiLetterActivity'
 
 const props = defineProps<{
   unreadNoticeNum: number
@@ -15,6 +16,7 @@ const mailUnreadNum = computed(() => props.unreadMailNum || 0)
 
 const sinfo = useTemplateRef<HTMLInputElement>('sinfo')
 const { userInfo } = useUserStore()
+const { active: xiaoxiLetterActive } = useXiaoxiLetterActivity()
 const {
   onSearchInput,
   search,
@@ -74,7 +76,7 @@ const {
         />
         反馈
       </router-link>
-      <router-link to="/xiaoxi-letter">
+      <router-link v-if="xiaoxiLetterActive" to="/xiaoxi-letter">
         <div
           class="icon"
           style="
