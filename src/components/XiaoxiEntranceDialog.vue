@@ -59,6 +59,8 @@ function tryShow() {
   if (route.path === '/xiaoxi-letter') {
     if (!seen.value)
       markSeen()
+    if (dialog.value?.open)
+      dialog.value.close()
     return
   }
   if (!eligible() || !dialog.value)
@@ -80,6 +82,12 @@ function close() {
     dialog.value.close()
   else
     markSeen()
+}
+
+function onEnterActivity() {
+  markSeen()
+  if (dialog.value?.open)
+    dialog.value.close()
 }
 
 function onBackdropClick(event: MouseEvent) {
@@ -120,7 +128,7 @@ onBeforeUnmount(clearRetry)
       <li>审核通过后送达，还能领取限定「小汐信使」徽章</li>
       <li>愿意的话，你的信也可以登上公开信箱墙</li>
     </ul>
-    <RouterLink to="/xiaoxi-letter" class="xiaoxi-invite__cta" @click="markSeen">
+    <RouterLink to="/xiaoxi-letter" class="xiaoxi-invite__cta" @click="onEnterActivity">
       去写一封信
     </RouterLink>
     <button type="button" class="xiaoxi-invite__close" @click="close">
