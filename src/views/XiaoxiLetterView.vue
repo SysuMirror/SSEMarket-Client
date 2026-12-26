@@ -10,6 +10,7 @@ import {
   uploadLetterImage,
   xiaoxiLetterCoverURL,
 } from '@/api/letter/letter'
+import { showImg } from '@/components/ImageShower'
 import LetterParagraphs from '@/components/LetterParagraphs.vue'
 import { showMsg } from '@/components/MessageBox'
 import { useUserStore } from '@/store/userStore'
@@ -174,6 +175,15 @@ async function submitLetter() {
 }
 
 // ---------------- 信箱墙 ----------------
+let imagePreviewGuard = 0
+function previewImage(url: string) {
+  const now = Date.now()
+  if (now - imagePreviewGuard < 400)
+    return
+  imagePreviewGuard = now
+  showImg(url)
+}
+
 const wallLetters = ref<XiaoxiLetterWallItem[]>([])
 const loadingWall = ref(false)
 const expandedReplyIds = ref<Record<number, boolean>>({})
@@ -457,7 +467,7 @@ onMounted(async () => {
               </div>
             </div>
             <div v-if="item.images.length" class="letter-item__images">
-              <img v-for="url in item.images" :key="url" :src="url" alt="信件附图">
+              <img v-for="url in item.images" :key="url" :src="url" alt="信件附图" title="点击查看大图" @click.stop="previewImage(url)">
             </div>
             <time>{{ formatTime(item.createdAt) }}</time>
           </article>
@@ -980,6 +990,7 @@ onMounted(async () => {
   max-height: 180px;
   border-radius: 8px;
   object-fit: cover;
+  cursor: zoom-in;
 }
 .letter-reply {
   display: flex;

@@ -21,6 +21,7 @@ import {
   sendNormalMailBulk,
 } from '@/api/mailbox/mailbox'
 import { searchUsers } from '@/api/search/searchUsers'
+import { showImg } from '@/components/ImageShower'
 import LetterParagraphs from '@/components/LetterParagraphs.vue'
 import { showMsg } from '@/components/MessageBox'
 import { useMailboxStore } from '@/store/mailboxStore'
@@ -28,6 +29,15 @@ import { useUserStore } from '@/store/userStore'
 import { defaultAvatarFor } from '@/utils/defaultAvatar'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
+let imagePreviewGuard = 0
+function previewImage(url: string) {
+  const now = Date.now()
+  if (now - imagePreviewGuard < 400)
+    return
+  imagePreviewGuard = now
+  showImg(url)
+}
 
 const { userInfo, isLogin } = useUserStore()
 const { setMailboxUnread } = useMailboxStore()
@@ -717,7 +727,7 @@ onMounted(async () => {
             </header>
             <LetterParagraphs class="mail-content" :text="selectedNormal.content" />
             <div v-if="selectedNormal.images.length" class="mail-images">
-              <img v-for="url in selectedNormal.images" :key="url" :src="url" alt="信件附图">
+              <img v-for="url in selectedNormal.images" :key="url" :src="url" alt="信件附图" title="点击查看大图" @click.stop="previewImage(url)">
             </div>
 
             <div v-if="normalIsReceived" class="mail-reply">
@@ -779,7 +789,7 @@ onMounted(async () => {
             <LetterParagraphs v-else class="mail-content" :text="selectedActivity.content" />
 
             <div v-if="selectedActivity.images.length" class="mail-images">
-              <img v-for="url in selectedActivity.images" :key="url" :src="url" alt="信件附图">
+              <img v-for="url in selectedActivity.images" :key="url" :src="url" alt="信件附图" title="点击查看大图" @click.stop="previewImage(url)">
             </div>
 
             <p v-if="activeFolder !== 'sent' && selectedActivity.reason" class="mail-hint">
@@ -1247,6 +1257,7 @@ onMounted(async () => {
   max-height: 180px;
   border-radius: 8px;
   object-fit: cover;
+  cursor: zoom-in;
 }
 .mail-hint {
   margin: 12px 0 0;
