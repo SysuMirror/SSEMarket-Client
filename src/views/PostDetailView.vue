@@ -10,6 +10,7 @@ import { Icon } from '@iconify/vue'
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchAssistPost } from '@/api/assist'
+import { streamPostComments } from '@/api/browse/commentStream'
 import { getCommentsByPostID } from '@/api/browse/getComment'
 import { getPostByID } from '@/api/browse/getPost'
 import { getDigestPref } from '@/api/digestPref'
@@ -568,18 +569,27 @@ const sortedComments = computed(() => {
   return list
 })
 
-async function commentHandler() {
-  if (!post.value)
-    return
-  overlayCompose.value = false
-  await getCommentList()
+function syncCommentCount() {
   let len = 0
   for (const comment of comments.value) {
     if (comment.SubComments)
       len += comment.SubComments.length
     len += 1
   }
-  post.value.Comment = len
+  if (post.value)
+    post.value.Comment = len
+}
+
+function commentsSignature(list: Comment[]): string {
+  return list.map(c => `${c.PcommentID}:${c.Content}:${(c.SubComments ?? []).map(sc => `${sc.ccommentID}:${sc.content}`).join(',')}`).join('|')
+}
+
+async function commentHandler() {
+  if (!post.value)
+    return
+  overlayCompose.value = false
+  await getCommentList()
+  syncCommentCount()
 }
 
 async function loadLottery() {
@@ -600,6 +610,105 @@ async function getCommentList() {
   catch (e) {
     showMsg(`获取评论失败: ${e}`)
   }
+}
+
+/* ---------- 评论区实时更新（SSE 推送，小秋异步回帖无需手动刷新） ---------- */
+let commentStreamAbort: AbortController | null = null
+let commentStreamRetryTimer: number | null = null
+let commentStreamRetry = 0
+let commentRefreshTimer: number | null = null
+let commentRefreshRunning = false
+let commentRefreshAgain = false
+
+function stopCommentStreamConnection() {
+  if (commentStreamAbort) {
+    commentStreamAbort.abort()
+    commentStreamAbort = null
+  }
+  if (commentStreamRetryTimer !== null) {
+    clearTimeout(commentStreamRetryTimer)
+    commentStreamRetryTimer = null
+  }
+}
+
+function stopCommentRealtime() {
+  stopCommentStreamConnection()
+  if (commentRefreshTimer !== null) {
+    clearTimeout(commentRefreshTimer)
+    commentRefreshTimer = null
+  }
+}
+
+async function refreshCommentsSilently() {
+  if (commentRefreshRunning) {
+    commentRefreshAgain = true
+    return
+  }
+  const ID = currentPostId()
+  if (!ID)
+    return
+  commentRefreshRunning = true
+  try {
+    const raw = await getCommentsByPostID(ID, userInfo.phone)
+    const next = (raw ?? []) as Comment[]
+    // 只在评论结构/正文真的变化时替换，避免无谓重渲染或冲掉本地交互状态
+    if (commentsSignature(next) !== commentsSignature(comments.value)) {
+      comments.value = next
+      syncCommentCount()
+    }
+  }
+  finally {
+    commentRefreshRunning = false
+    if (commentRefreshAgain) {
+      commentRefreshAgain = false
+      void refreshCommentsSilently()
+    }
+  }
+}
+
+function scheduleCommentRefresh() {
+  if (commentRefreshTimer !== null)
+    return
+  commentRefreshTimer = window.setTimeout(() => {
+    commentRefreshTimer = null
+    void refreshCommentsSilently()
+  }, 120)
+}
+
+async function connectCommentStream() {
+  stopCommentStreamConnection()
+  const ID = currentPostId()
+  if (!ID || document.hidden)
+    return
+  const ctrl = new AbortController()
+  commentStreamAbort = ctrl
+  try {
+    await streamPostComments(ID, {
+      onOpen: () => { commentStreamRetry = 0 },
+      onComment: () => scheduleCommentRefresh(),
+    }, ctrl.signal)
+    if (ctrl.signal.aborted)
+      return
+    throw new Error('comment stream closed')
+  }
+  catch {
+    if (ctrl.signal.aborted)
+      return
+    commentStreamRetry = Math.min(commentStreamRetry + 1, 5)
+    commentStreamRetryTimer = window.setTimeout(() => {
+      commentStreamRetryTimer = null
+      void connectCommentStream()
+    }, 1000 * commentStreamRetry)
+  }
+}
+
+function onCommentVisibilityChange() {
+  if (document.hidden) {
+    stopCommentStreamConnection()
+    return
+  }
+  void refreshCommentsSilently()
+  void connectCommentStream()
 }
 
 async function clickHandler(event: MouseEvent) {
@@ -652,6 +761,7 @@ async function loadPostData(ID: number) {
   void refreshDigestPref()
   await loadLottery()
   removeNewPostId(ID)
+  void connectCommentStream()
 }
 
 /** 详情间跳转（/postdetail/1 → /postdetail/2）：布局层挂载的实例不随路由重挂，主动换数据 */
@@ -660,6 +770,7 @@ watch(() => route.params.id, (nid, oid) => {
   if (oid === undefined || !Number.isFinite(n) || n <= 0 || n === Number(oid))
     return
   overlayCompose.value = false
+  stopCommentRealtime()
   applyPostPreview()
   window.scrollTo({ top: 0, behavior: 'auto' })
   loadPostData(n).catch((e) => {
@@ -669,6 +780,7 @@ watch(() => route.params.id, (nid, oid) => {
 
 onMounted(async () => {
   window.addEventListener('keydown', onOverlayKeydown)
+  document.addEventListener('visibilitychange', onCommentVisibilityChange)
   window.visualViewport?.addEventListener('resize', syncKeyboardInset)
   window.visualViewport?.addEventListener('scroll', syncKeyboardInset)
   void runOverlayIntro()
@@ -700,6 +812,8 @@ function applyPostPreview() {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onOverlayKeydown)
+  document.removeEventListener('visibilitychange', onCommentVisibilityChange)
+  stopCommentRealtime()
   window.visualViewport?.removeEventListener('resize', syncKeyboardInset)
   window.visualViewport?.removeEventListener('scroll', syncKeyboardInset)
   pdBottomRO?.disconnect()
